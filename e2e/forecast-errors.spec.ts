@@ -91,6 +91,13 @@ async function mockLocationsAndSelectUtrecht(page: Page) {
 
 test.describe("48h forecast and errors", () => {
   test.beforeEach(async ({ page }) => {
+    await page.route("**/api/station?*", async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: "{}",
+      });
+    });
     await page.route("**/api/radar/times", async (route) => {
       await route.fulfill({
         status: 200,
@@ -248,6 +255,7 @@ test.describe("48h forecast and errors", () => {
   });
 
   test("keeps stale forecast on failed refresh", async ({ page }) => {
+    test.setTimeout(60_000);
     let callCount = 0;
     await page.route("**/api/weather?*", async (route) => {
       callCount += 1;
@@ -269,17 +277,21 @@ test.describe("48h forecast and errors", () => {
     });
 
     await mockLocationsAndSelectUtrecht(page);
-    await expect(page.getByTestId("current-weather-card")).toBeVisible({
-      timeout: 15_000,
+    const weatherScope = visibleWeatherScope(page);
+    await expect(weatherScope.getByTestId("current-weather-card")).toBeVisible({
+      timeout: 20_000,
     });
 
-    await page.getByTestId("location-search-input").fill("Utre");
-    await page.getByRole("option").first().click();
-    await expect(page.getByTestId("stale-data-notice")).toBeVisible({
-      timeout: 15_000,
+    const search = page.getByTestId("location-search-input");
+    await search.fill("Utre");
+    await expect(page.getByTestId("location-suggestions")).toBeVisible();
+    await search.press("Enter");
+    await ensureWeatherDetailsVisible(page);
+    await expect(weatherScope.getByTestId("stale-data-notice")).toBeVisible({
+      timeout: 20_000,
     });
-    await expect(page.getByTestId("current-weather-card")).toBeVisible();
-    await expect(page.getByTestId("forecast-48h")).toBeVisible();
+    await expect(weatherScope.getByTestId("current-weather-card")).toBeVisible();
+    await expect(weatherScope.getByTestId("forecast-48h")).toBeVisible();
   });
 
   test("shows offline error when navigator is offline", async ({ page }) => {

@@ -342,25 +342,27 @@ export function RainRadarSection({
     return (
       <section
         aria-labelledby="radar-heading"
-        className="rain-radar-section--map-first relative h-full w-full"
+        className="rain-radar-section--map-first"
         data-testid="rain-radar-section"
       >
         <h2 id="radar-heading" className="sr-only">
           Regenradar
         </h2>
-        {mapNode}
-        <div className="rain-radar-status-overlay" data-testid="rain-radar-status">
-          {statusBlocks}
-        </div>
-        {loadState.status === "ready" && times.length > 0 ? (
-          <div
-            className="rain-radar-chrome-overlay"
-            data-testid="rain-radar-chrome"
-          >
-            {controls}
-            <RainRadarLegend />
+        <div className="map-first-map-surface">{mapNode}</div>
+        <div className="map-first-chrome-layer" data-testid="rain-radar-ui-layer">
+          <div className="rain-radar-status-overlay" data-testid="rain-radar-status">
+            {statusBlocks}
           </div>
-        ) : null}
+          {loadState.status === "ready" && times.length > 0 ? (
+            <div
+              className="rain-radar-chrome-overlay"
+              data-testid="rain-radar-chrome"
+            >
+              {controls}
+              <RainRadarLegend />
+            </div>
+          ) : null}
+        </div>
       </section>
     );
   }

@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
 
 import { chromium, expect } from "@playwright/test";
@@ -8,47 +6,112 @@ const baseURL =
   process.env.SCREENSHOT_BASE_URL ?? "http://127.0.0.1:3100";
 
 const outDir = "/opt/cursor/artifacts";
-const radarPng = readFileSync(
-  join(process.cwd(), "e2e/fixtures/radar-frame.png"),
-);
 
-const radarTimes = {
-  times: [
-    "2026-11-19T18:40:00Z",
-    "2026-11-19T18:45:00Z",
-    "2026-11-19T18:50:00Z",
-  ],
-  defaultTime: "2026-11-19T18:50:00Z",
-  layer: "precipitation_real_time",
-  style: "rainrate-blue-to-purple/shaded",
-  bbox: {
-    minLon: 0,
-    minLat: 48.895305,
-    maxLon: 10.856454,
-    maxLat: 55.973601,
+const mockForecast = {
+  location: {
+    latitude: 52.37,
+    longitude: 4.9,
+    timezone: "Europe/Amsterdam",
   },
-  intervalMinutes: 5,
-  usingApiKey: true,
+  current: {
+    time: "2026-11-19T14:00",
+    temperature2m: 7,
+    precipitation: 0,
+    windSpeed10m: 18,
+    windDirection10m: 225,
+    cloudCover: 100,
+    weatherCode: 3,
+  },
+  hourly: [
+    {
+      time: "2026-11-19T15:00",
+      temperature2m: 8,
+      precipitation: 0,
+      windSpeed10m: 15,
+      windDirection10m: 200,
+      cloudCover: 100,
+      weatherCode: 3,
+    },
+  ],
   source: {
-    dataset: "nl_rdr_data_rtcor_5m_1.0",
-    retrievedAt: "2026-11-19T18:55:00.000Z",
+    provider: "open-meteo",
+    model: "knmi_harmonie_arome_netherlands",
+    retrievedAt: "2026-11-19T22:00:00.000Z",
   },
 };
 
-async function mockRadarOnly(page) {
-  await page.route("**/api/radar/times", async (route) => {
+const amsterdamSuggestion = {
+  id: "wpl-test",
+  label: "Amsterdam, Amsterdam, Noord-Holland",
+  name: "Amsterdam",
+  subtitle: "Woonplaats · Noord-Holland",
+  type: "woonplaats",
+};
+
+async function mockAppApisExceptRadar(page) {
+  await page.route("**/api/locations?q=*", async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(radarTimes),
+      body: JSON.stringify({ results: [amsterdamSuggestion] }),
     });
   });
-  await page.route("**/api/radar/frame?*", async (route) => {
+  await page.route("**/api/weather?*", async (route) => {
     await route.fulfill({
       status: 200,
-      contentType: "image/png",
-      body: radarPng,
+      contentType: "application/json",
+      body: JSON.stringify(mockForecast),
     });
+  });
+  await page.route("**/api/station?*", async (route) => {
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: "{}",
+    });
+  });
+}
+
+async function assertLiveRadarFrame(page) {
+  const radarImg = page.getByTestId("rain-radar-overlay-img");
+  await expect(radarImg).toBeVisible({ timeout: 45_000 });
+  await expect
+    .poll(
+      () =>
+        radarImg.evaluate((el) => {
+          const img = el;
+          return img.complete && img.naturalWidth > 0;
+        }),
+      { timeout: 45_000 },
+    )
+    .toBe(true);
+
+  const opaque = await radarImg.evaluate((el) => {
+    const img = el;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.min(img.naturalWidth, 64);
+    canvas.height = Math.min(img.naturalHeight, 64);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      return true;
+    }
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 250) {
+        return false;
+      }
+    }
+    return true;
+  });
+  if (opaque) {
+    throw new Error(
+      "Radar frame looks fully opaque (mock fill?). Use live KNMI WMS or a transparent fixture.",
+    );
+  }
+
+  await expect(page.getByTestId("rain-radar-clock")).toContainText("·", {
+    timeout: 30_000,
   });
 }
 
@@ -63,10 +126,10 @@ async function capture(viewport, path, waitForMobilePeek) {
     hasTouch: viewport.width < 1024,
   });
   const page = await context.newPage();
-  await mockRadarOnly(page);
+  await mockAppApisExceptRadar(page);
   await page.goto(`${baseURL}/?lat=52.37&lon=4.9&naam=Amsterdam`, {
     waitUntil: "networkidle",
-    timeout: 60_000,
+    timeout: 90_000,
   });
   await page.getByTestId("rain-radar-map").waitFor({
     state: "visible",
@@ -76,10 +139,7 @@ async function capture(viewport, path, waitForMobilePeek) {
     state: "visible",
     timeout: 45_000,
   });
-  await page.getByTestId("rain-radar-overlay-img").waitFor({
-    state: "visible",
-    timeout: 45_000,
-  });
+  await assertLiveRadarFrame(page);
   if (waitForMobilePeek) {
     await page.getByTestId("weather-peek-bar").waitFor({
       state: "visible",
@@ -96,9 +156,11 @@ async function capture(viewport, path, waitForMobilePeek) {
     throw new Error(`Map zoom ${zoom} below minimum 6`);
   }
   if (zoom < 7) {
-    throw new Error(`Map zoom ${zoom} too far out; Netherlands should fill the viewport`);
+    throw new Error(
+      `Map zoom ${zoom} too far out; Netherlands should fill the viewport`,
+    );
   }
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(3500);
   await page.screenshot({ path, fullPage: false });
   await context.close();
   return path;

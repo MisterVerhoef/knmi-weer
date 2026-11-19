@@ -55,12 +55,31 @@ body {
   height: 100%;
 }
 
+/* Leaflet panes use z-index 200–700 inside the map; trap them in this layer. */
+.map-first-map-surface {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.map-first-chrome-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.map-first-chrome-layer > * {
+  pointer-events: auto;
+}
+
 .map-first-search-overlay {
   position: absolute;
   top: 0.75rem;
   left: 0.75rem;
   right: 0.75rem;
-  z-index: 25;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -117,7 +136,7 @@ body {
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
-  z-index: 26;
+  z-index: 2;
   border-radius: 0.5rem;
   border: 1px solid var(--border);
   background: color-mix(in srgb, var(--card) 92%, transparent);
@@ -129,6 +148,8 @@ body {
 
 .rain-radar-section--map-first {
   position: relative;
+  height: 100%;
+  width: 100%;
 }
 
 .rain-radar-status-overlay {
@@ -136,7 +157,6 @@ body {
   top: 7.5rem;
   left: 0.75rem;
   right: 0.75rem;
-  z-index: 22;
   max-width: 28rem;
   display: flex;
   flex-direction: column;
@@ -152,7 +172,6 @@ body {
   position: absolute;
   left: 0.75rem;
   right: 0.75rem;
-  z-index: 800;
   max-width: min(36rem, calc(100% - 1.5rem));
   display: flex;
   flex-direction: column;
@@ -168,7 +187,6 @@ body {
 
 @media (max-width: 1023px) {
   .rain-radar-chrome-overlay {
-    position: fixed;
     left: 0.75rem;
     right: 0.75rem;
     max-width: none;
@@ -176,8 +194,16 @@ body {
     max-height: min(42vh, 22rem);
     overflow: auto;
     overscroll-behavior: contain;
-    z-index: 30;
   }
+}
+
+.map-first-app .weather-bottom-sheet {
+  z-index: 2;
+}
+
+.map-first-app .weather-side-panel {
+  position: relative;
+  z-index: 2;
 }
 
 .weather-side-panel {
@@ -241,7 +267,6 @@ body {
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 20;
   border-top: 1px solid var(--border);
   background: color-mix(in srgb, var(--card) 98%, transparent);
   box-shadow: 0 -8px 24px rgb(0 0 0 / 12%);

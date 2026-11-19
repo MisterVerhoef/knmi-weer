@@ -324,31 +324,33 @@ export function WeatherApp() {
           fitPadding={mapFitPadding}
         />
 
-        <div className="map-first-search-overlay" data-testid="map-search-overlay">
-          <p className="map-first-brand">
-            <span className="map-first-brand__mark" aria-hidden>
-              K
-            </span>
-            <span>
-              <span className="map-first-brand__title">KNMI Weer</span>
-              <span className="map-first-brand__subtitle">
-                Persoonlijk weeroverzicht
+        <div className="map-first-chrome-layer" data-testid="map-first-chrome-layer">
+          <div className="map-first-search-overlay" data-testid="map-search-overlay">
+            <p className="map-first-brand">
+              <span className="map-first-brand__mark" aria-hidden>
+                K
               </span>
-            </span>
-          </p>
-          <LocationSearch
-            onSelect={handleSelect}
-            disabled={loading}
-            selectedPlaceName={location?.name ?? null}
-            inputRef={locationSearchRef}
-          />
-          <div className="map-first-search-geo flex flex-col gap-2">
-            <GeolocationButton
+              <span>
+                <span className="map-first-brand__title">KNMI Weer</span>
+                <span className="map-first-brand__subtitle">
+                  Persoonlijk weeroverzicht
+                </span>
+              </span>
+            </p>
+            <LocationSearch
+              onSelect={handleSelect}
               disabled={loading}
-              onError={setGeoError}
-              onResult={handleGeoResult}
+              selectedPlaceName={location?.name ?? null}
+              inputRef={locationSearchRef}
             />
-            <GeolocationAlert message={geoError} />
+            <div className="map-first-search-geo flex flex-col gap-2">
+              <GeolocationButton
+                disabled={loading}
+                onError={setGeoError}
+                onResult={handleGeoResult}
+              />
+              <GeolocationAlert message={geoError} />
+            </div>
           </div>
         </div>
       </div>

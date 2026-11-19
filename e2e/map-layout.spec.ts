@@ -6,6 +6,7 @@ import {
   openWeatherPanelDesktop,
   registerBaselineMocks,
 } from "./helpers/weather-mocks";
+import { expectHitTargetAboveRadar } from "./helpers/stacking";
 
 test.describe("map-first layout @desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
@@ -72,6 +73,15 @@ test.describe("map-first layout @desktop", () => {
     expect(zoomBox).not.toBeNull();
     expect(zoomBox!.x).toBeGreaterThan(searchBox!.x + searchBox!.width * 0.45);
     expect(zoomBox!.y).toBeGreaterThanOrEqual(searchBox!.y + searchBox!.height - 4);
+
+    await expectHitTargetAboveRadar(
+      page,
+      page.getByTestId("rain-radar-play"),
+    );
+    await expectHitTargetAboveRadar(
+      page,
+      page.getByTestId("location-search-input"),
+    );
   });
 
   test("paneel openen en sluiten met Escape", async ({ page }) => {
@@ -134,6 +144,16 @@ test.describe("map-first layout @mobile", () => {
     expect(chromeBox).not.toBeNull();
     expect(peekBox).not.toBeNull();
     expect(chromeBox!.y + chromeBox!.height).toBeLessThanOrEqual(peekBox!.y + 2);
+
+    await expectHitTargetAboveRadar(
+      page,
+      page.getByTestId("rain-radar-play"),
+    );
+    await expectHitTargetAboveRadar(
+      page,
+      page.getByTestId("location-search-input"),
+    );
+    await expectHitTargetAboveRadar(page, page.getByTestId("weather-peek-bar"));
 
     await page.getByTestId("weather-sheet-expand").click();
     await expect(page.getByTestId("weather-bottom-sheet")).toHaveAttribute(
