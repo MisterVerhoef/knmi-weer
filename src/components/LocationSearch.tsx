@@ -32,11 +32,14 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
     LocationSuggestResponse["results"]
   >([]);
   const [open, setOpen] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [fetching, setFetching] = useState(false);
+  const [selecting, setSelecting] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [status, setStatus] = useState<string | null>(null);
+  const [lastFetchedQuery, setLastFetchedQuery] = useState<string | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const suppressListUntilEditRef = useRef(false);
 
   const closeList = useCallback(() => {
     setOpen(false);
@@ -62,12 +65,13 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
     if (trimmed.length < 2) {
       setSuggestions([]);
       setOpen(false);
-      setLoading(false);
+      setFetching(false);
+      setLastFetchedQuery(null);
       setStatus(trimmed.length === 0 ? null : "Typ minimaal 2 tekens.");
       return;
     }
 
-    setLoading(true);
+    setFetching(true);
     setStatus("Zoeken…");
 
     debounceRef.current = setTimeout(async () => {
@@ -77,14 +81,24 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
         );
         if (!response.ok) {
           setSuggestions([]);
+          setLastFetchedQuery(trimmed);
           setStatus("Zoeken mislukt. Probeer het opnieuw.");
-          setOpen(false);
+          if (!suppressListUntilEditRef.current) {
+            setOpen(false);
+          }
           return;
         }
         const data = (await response.json()) as LocationSuggestResponse;
         setSuggestions(data.results);
-        setOpen(data.results.length > 0);
-        setActiveIndex(data.results.length > 0 ? 0 : -1);
+        setLastFetchedQuery(trimmed);
+
+        if (suppressListUntilEditRef.current) {
+          setOpen(false);
+        } else {
+          setOpen(true);
+          setActiveIndex(data.results.length > 0 ? 0 : -1);
+        }
+
         setStatus(
           data.results.length === 0
             ? "Geen resultaten."
@@ -92,10 +106,11 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
         );
       } catch {
         setSuggestions([]);
+        setLastFetchedQuery(trimmed);
         setStatus("Zoeken mislukt. Probeer het opnieuw.");
         setOpen(false);
       } finally {
-        setLoading(false);
+        setFetching(false);
       }
     }, DEBOUNCE_MS);
 
@@ -107,19 +122,22 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
   }, [query]);
 
   const selectById = async (id: string, label: string) => {
-    setLoading(true);
+    setSelecting(true);
     setStatus("Locatie laden…");
+    suppressListUntilEditRef.current = true;
+    closeList();
+
     try {
       const response = await fetch(
         `/api/locations?${new URLSearchParams({ id })}`,
       );
       if (!response.ok) {
         setStatus("Locatie niet gevonden.");
+        suppressListUntilEditRef.current = false;
         return;
       }
       const data = (await response.json()) as LocationLookupResponse;
       setQuery(label);
-      closeList();
       setStatus(null);
       onSelect({
         name: data.location.name,
@@ -128,8 +146,9 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
       });
     } catch {
       setStatus("Locatie niet gevonden.");
+      suppressListUntilEditRef.current = false;
     } finally {
-      setLoading(false);
+      setSelecting(false);
     }
   };
 
@@ -156,6 +175,13 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
     }
   };
 
+  const showNoResults =
+    !fetching &&
+    lastFetchedQuery !== null &&
+    lastFetchedQuery === query.trim() &&
+    query.trim().length >= 2 &&
+    suggestions.length === 0;
+
   return (
     <div ref={containerRef} className="relative w-full">
       <label htmlFor={inputId} className="sr-only">
@@ -165,19 +191,27 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
         id={inputId}
         type="search"
         role="combobox"
-        aria-expanded={open}
+        aria-expanded={open && suggestions.length > 0}
         aria-controls={listboxId}
         aria-activedescendant={
           activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined
         }
         aria-autocomplete="list"
+        aria-busy={fetching || selecting}
         autoComplete="off"
-        disabled={disabled || loading}
+        disabled={disabled}
         placeholder="Zoek woonplaats, gemeente of adres…"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          suppressListUntilEditRef.current = false;
+          setQuery(e.target.value);
+        }}
         onFocus={() => {
-          if (suggestions.length > 0) {
+          if (
+            !suppressListUntilEditRef.current &&
+            suggestions.length > 0 &&
+            query.trim().length >= 2
+          ) {
             setOpen(true);
           }
         }}
@@ -185,9 +219,19 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
         className="focus-ring w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-[var(--foreground)] placeholder:text-[var(--muted)] disabled:opacity-50"
         data-testid="location-search-input"
       />
+
       <p className="sr-only" aria-live="polite">
         {status}
       </p>
+
+      {showNoResults ? (
+        <p
+          className="mt-2 text-sm text-[var(--muted)]"
+          data-testid="location-no-results"
+        >
+          Geen plaats gevonden voor &lsquo;{query.trim()}&rsquo;
+        </p>
+      ) : null}
 
       {open && suggestions.length > 0 ? (
         <ul
@@ -205,16 +249,19 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
             >
               <button
                 type="button"
-                className={`focus-ring w-full px-4 py-2 text-left text-sm hover:bg-[var(--background)] ${
+                tabIndex={-1}
+                className={`w-full px-4 py-2 text-left text-sm hover:bg-[var(--background)] ${
                   index === activeIndex ? "bg-[var(--background)]" : ""
                 }`}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => void selectById(item.id, item.label)}
               >
-                <span className="block font-medium">{item.label}</span>
-                <span className="text-xs capitalize text-[var(--muted)]">
-                  {item.type}
-                </span>
+                <span className="block font-medium">{item.name}</span>
+                {item.subtitle ? (
+                  <span className="text-xs text-[var(--muted)]">
+                    {item.subtitle}
+                  </span>
+                ) : null}
               </button>
             </li>
           ))}

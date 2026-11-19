@@ -8,12 +8,14 @@ import {
   windSpeedToBeaufort,
 } from "@/lib/weather/format";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
+import { describeWeather } from "@/lib/weather/weather-code";
 
 import {
   IconCloud,
   IconPrecipitation,
   IconWind,
   IconWindArrow,
+  WeatherConditionIcon,
 } from "./icons/WeatherIcons";
 
 type CurrentWeatherCardProps = {
@@ -32,6 +34,7 @@ export function CurrentWeatherCard({
   const beaufort = windSpeedToBeaufort(windKmh);
   const compass = windDirectionToCompass(current.windDirection10m);
   const updated = formatUpdatedClock(current.time);
+  const weather = describeWeather(current.weatherCode);
 
   return (
     <section
@@ -49,10 +52,22 @@ export function CurrentWeatherCard({
         Bijgewerkt {updated}
       </p>
 
-      <p className="mt-4 text-5xl font-bold tracking-tight tabular-nums">
-        {temp}
-        <span className="text-3xl font-semibold text-[var(--muted)]">°C</span>
-      </p>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <p className="text-5xl font-bold tracking-tight tabular-nums">
+          {temp}
+          <span className="text-3xl font-semibold text-[var(--muted)]">°C</span>
+        </p>
+        <div
+          className="flex items-center gap-2 text-[var(--foreground)]"
+          data-testid="weather-description"
+        >
+          <WeatherConditionIcon
+            kind={weather.icon}
+            className="text-[var(--accent)]"
+          />
+          <span className="text-lg font-medium">{weather.label}</span>
+        </div>
+      </div>
 
       <ul className="mt-8 grid gap-3 sm:grid-cols-2">
         <MetricItem

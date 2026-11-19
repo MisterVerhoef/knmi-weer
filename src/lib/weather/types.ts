@@ -26,6 +26,7 @@ export type WeatherConditions = {
   windSpeed10m: number;
   windDirection10m: number;
   cloudCover: number;
+  weatherCode: number;
 };
 
 export type WeatherForecastResponse = {
@@ -50,6 +51,7 @@ export type OpenMeteoForecastPayload = {
     wind_speed_10m?: number;
     wind_direction_10m?: number;
     cloud_cover?: number;
+    weather_code?: number;
   };
   hourly?: {
     time?: string[];
@@ -58,5 +60,6 @@ export type OpenMeteoForecastPayload = {
     wind_speed_10m?: (number | null)[];
     wind_direction_10m?: (number | null)[];
     cloud_cover?: (number | null)[];
+    weather_code?: (number | null)[];
   };
 };

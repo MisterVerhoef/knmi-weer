@@ -12,7 +12,12 @@ export type LocationErrorBody = {
 
 export type LocationSuggestion = {
   id: string;
+  /** Raw PDOK weergavenaam (for lookup display in input). */
   label: string;
+  /** Primary line: plaats- or gemeentenaam. */
+  name: string;
+  /** Secondary line: gemeente, provincie (deduped). */
+  subtitle: string;
   type: string;
 };
 
@@ -22,7 +27,9 @@ export type LocationSuggestResponse = {
 
 export type ResolvedLocation = {
   id: string;
+  /** Clean name for card title and URL. */
   name: string;
+  label: string;
   latitude: number;
   longitude: number;
 };
@@ -42,4 +49,5 @@ export type PdokLookupDoc = {
   id?: string;
   weergavenaam?: string;
   centroide_ll?: string;
+  type?: string;
 };

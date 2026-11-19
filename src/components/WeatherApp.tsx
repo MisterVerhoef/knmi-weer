@@ -13,6 +13,7 @@ import {
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
 import { CurrentWeatherCard } from "./CurrentWeatherCard";
+import { GeolocationAlert } from "./GeolocationAlert";
 import { GeolocationButton } from "./GeolocationButton";
 import { LocationSearch } from "./LocationSearch";
 import { WeatherErrorBanner } from "./WeatherErrorBanner";
@@ -36,7 +37,7 @@ export function WeatherApp() {
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [geoHint, setGeoHint] = useState<string | null>(null);
+  const [geoError, setGeoError] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
 
   const applyLocation = useCallback(
@@ -109,7 +110,7 @@ export function WeatherApp() {
     latitude: number;
     longitude: number;
   }) => {
-    setGeoHint(null);
+    setGeoError(null);
     applyLocation({
       name: next.name,
       latitude: next.latitude,
@@ -126,22 +127,14 @@ export function WeatherApp() {
         <LocationSearch onSelect={handleSelect} disabled={loading} />
         <GeolocationButton
           disabled={loading}
-          onStatusMessage={setGeoHint}
+          onError={setGeoError}
           onResult={(result) => {
             if (result.ok) {
               handleSelect(result);
             }
           }}
         />
-        {geoHint ? (
-          <p
-            className="text-sm text-[var(--muted)]"
-            role="status"
-            data-testid="geolocation-status"
-          >
-            {geoHint}
-          </p>
-        ) : null}
+        <GeolocationAlert message={geoError} />
       </section>
 
       {!location ? (

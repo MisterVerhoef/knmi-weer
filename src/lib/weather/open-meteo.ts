@@ -17,6 +17,7 @@ import type {
   WeatherConditions,
   WeatherForecastResponse,
 } from "./types";
+import { resolveWeatherCode } from "./weather-code";
 import { roundCoordinate } from "./validation";
 
 function requireNumber(value: number | null | undefined, field: string): number {
@@ -79,18 +80,34 @@ export function mapOpenMeteoPayload(
 
   const hourlyRows: WeatherConditions[] = [];
   for (let i = 0; i < sliceCount; i++) {
+    const precipitation = requireNumber(
+      hourly.precipitation?.[i],
+      "precipitation",
+    );
+    const cloudCover = requireNumber(hourly.cloud_cover?.[i], "cloud_cover");
     hourlyRows.push({
       time: requireString(hourly.time[i], `hourly.time[${i}]`),
       temperature2m: requireNumber(hourly.temperature_2m?.[i], "temperature_2m"),
-      precipitation: requireNumber(hourly.precipitation?.[i], "precipitation"),
+      precipitation,
       windSpeed10m: requireNumber(hourly.wind_speed_10m?.[i], "wind_speed_10m"),
       windDirection10m: requireNumber(
         hourly.wind_direction_10m?.[i],
         "wind_direction_10m",
       ),
-      cloudCover: requireNumber(hourly.cloud_cover?.[i], "cloud_cover"),
+      cloudCover,
+      weatherCode: resolveWeatherCode(
+        hourly.weather_code?.[i] ?? undefined,
+        precipitation,
+        cloudCover,
+      ),
     });
   }
+
+  const currentPrecipitation = requireNumber(
+    current.precipitation,
+    "precipitation",
+  );
+  const currentCloudCover = requireNumber(current.cloud_cover, "cloud_cover");
 
   return {
     location: {
@@ -101,13 +118,18 @@ export function mapOpenMeteoPayload(
     current: {
       time: requireString(current.time, "current.time"),
       temperature2m: requireNumber(current.temperature_2m, "temperature_2m"),
-      precipitation: requireNumber(current.precipitation, "precipitation"),
+      precipitation: currentPrecipitation,
       windSpeed10m: requireNumber(current.wind_speed_10m, "wind_speed_10m"),
       windDirection10m: requireNumber(
         current.wind_direction_10m,
         "wind_direction_10m",
       ),
-      cloudCover: requireNumber(current.cloud_cover, "cloud_cover"),
+      cloudCover: currentCloudCover,
+      weatherCode: resolveWeatherCode(
+        current.weather_code,
+        currentPrecipitation,
+        currentCloudCover,
+      ),
     },
     hourly: hourlyRows,
     source: {

@@ -1,6 +1,11 @@
 import { unstable_cache } from "next/cache";
 
 import { LocationUpstreamError } from "./errors";
+import {
+  buildSuggestionFromWeergavenaam,
+  formatPlaceLabel,
+  rankSuggestions,
+} from "./suggest";
 import type {
   LocationSuggestion,
   PdokLookupDoc,
@@ -59,11 +64,11 @@ function mapSuggestDoc(doc: PdokSuggestDoc): LocationSuggestion | null {
   if (!doc.id || !doc.weergavenaam) {
     return null;
   }
-  return {
-    id: doc.id,
-    label: doc.weergavenaam,
-    type: doc.type ?? "unknown",
-  };
+  return buildSuggestionFromWeergavenaam(
+    doc.id,
+    doc.weergavenaam,
+    doc.type ?? "unknown",
+  );
 }
 
 function parseCentroideLl(centroide: string): { lat: number; lon: number } {
@@ -89,9 +94,10 @@ async function fetchSuggestUncached(q: string): Promise<LocationSuggestion[]> {
   })) as { response?: { docs?: PdokSuggestDoc[] } };
 
   const docs = payload.response?.docs ?? [];
-  return docs
+  const mapped = docs
     .map(mapSuggestDoc)
     .filter((item): item is LocationSuggestion => item !== null);
+  return rankSuggestions(mapped, q);
 }
 
 async function fetchLookupUncached(id: string): Promise<ResolvedLocation> {
@@ -105,10 +111,13 @@ async function fetchLookupUncached(id: string): Promise<ResolvedLocation> {
   }
 
   const { lat, lon } = parseCentroideLl(doc.centroide_ll);
+  const type = doc.type ?? "unknown";
+  const { name } = formatPlaceLabel(doc.weergavenaam, type);
 
   return {
     id: doc.id,
-    name: doc.weergavenaam,
+    name,
+    label: doc.weergavenaam,
     latitude: lat,
     longitude: lon,
   };

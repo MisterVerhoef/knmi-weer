@@ -45,6 +45,7 @@ describe("buildOpenMeteoUrl", () => {
     expect(url.searchParams.get("forecast_hours")).toBe("48");
     expect(url.searchParams.get("current")).toContain("temperature_2m");
     expect(url.searchParams.get("hourly")).toContain("cloud_cover");
+    expect(url.searchParams.get("current")).toContain("weather_code");
   });
 
   it("uses the customer endpoint when OPEN_METEO_API_KEY is set", () => {
@@ -70,7 +71,9 @@ describe("mapOpenMeteoPayload", () => {
       timezone: "Europe/Amsterdam",
     });
     expect(mapped.current.temperature2m).toBe(9.7);
+    expect(mapped.current.weatherCode).toBe(3);
     expect(mapped.hourly).toHaveLength(2);
+    expect(mapped.hourly[0]?.weatherCode).toBe(3);
     expect(mapped.hourly[1]?.precipitation).toBe(0.3);
     expect(mapped.source).toMatchObject({
       provider: "open-meteo",

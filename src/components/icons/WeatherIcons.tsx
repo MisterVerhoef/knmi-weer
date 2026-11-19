@@ -1,3 +1,5 @@
+import type { WeatherIconKind } from "@/lib/weather/weather-code";
+
 type IconProps = {
   className?: string;
   "aria-hidden"?: boolean;
@@ -81,6 +83,56 @@ export function IconLocate({ className }: IconProps) {
       <path d="m4.93 4.93 1.41 1.41M17.66 17.66l1.41 1.41M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
     </svg>
   );
+}
+
+export function IconAlert({ className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v5M12 16h.01" />
+    </svg>
+  );
+}
+
+export function WeatherConditionIcon({
+  kind,
+  className,
+}: {
+  kind: WeatherIconKind;
+  className?: string;
+}) {
+  if (kind === "clear") {
+    return (
+      <svg
+        className={className}
+        width="32"
+        height="32"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        aria-hidden
+      >
+        <circle cx="12" cy="12" r="4" fill="currentColor" opacity="0.2" />
+        <path d="M12 2v2M12 20v2M2 12h2M20 12h2" />
+      </svg>
+    );
+  }
+  if (kind === "rain" || kind === "drizzle") {
+    return <IconPrecipitation className={className} />;
+  }
+  return <IconCloud className={className} />;
 }
 
 export function IconWindArrow({

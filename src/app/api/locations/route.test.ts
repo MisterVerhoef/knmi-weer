@@ -43,7 +43,13 @@ describe("GET /api/locations", () => {
 
   it("returns suggestions with cache headers", async () => {
     vi.mocked(getLocationSuggestions).mockResolvedValue([
-      { id: "wpl-1", label: "Amsterdam", type: "woonplaats" },
+      {
+        id: "wpl-1",
+        label: "Amsterdam, Amsterdam, Noord-Holland",
+        name: "Amsterdam",
+        subtitle: "Amsterdam, Noord-Holland",
+        type: "woonplaats",
+      },
     ]);
 
     const response = await GET(
@@ -53,7 +59,15 @@ describe("GET /api/locations", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toContain("s-maxage=300");
     await expect(response.json()).resolves.toEqual({
-      results: [{ id: "wpl-1", label: "Amsterdam", type: "woonplaats" }],
+      results: [
+        {
+          id: "wpl-1",
+          label: "Amsterdam, Amsterdam, Noord-Holland",
+          name: "Amsterdam",
+          subtitle: "Amsterdam, Noord-Holland",
+          type: "woonplaats",
+        },
+      ],
     });
   });
 
@@ -61,6 +75,7 @@ describe("GET /api/locations", () => {
     vi.mocked(lookupLocation).mockResolvedValue({
       id: "wpl-1",
       name: "Amsterdam",
+      label: "Amsterdam, Amsterdam, Noord-Holland",
       latitude: 52.37,
       longitude: 4.9,
     });

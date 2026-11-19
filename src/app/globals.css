@@ -8,7 +8,8 @@
   --border: #d8dee6;
   --accent: #0066a1;
   --error-bg: #fde8e8;
-  --error-border: #e8a0a0;
+  --error-border: #b42318;
+  --error-fg: #5c1010;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -20,7 +21,8 @@
     --border: #2d3a4a;
     --accent: #4da3d9;
     --error-bg: #3a2228;
-    --error-border: #8b4554;
+    --error-border: #f1998f;
+    --error-fg: #ffe8e6;
   }
 }
 
