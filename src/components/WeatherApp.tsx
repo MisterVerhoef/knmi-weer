@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import {
@@ -10,22 +10,24 @@ import {
   writeSavedLocation,
   type ChosenLocation,
 } from "@/lib/location/persist";
+import {
+  resolveWeatherErrorMessage,
+  weatherErrorAllowsRetry,
+} from "@/lib/weather/errors-client";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
 import { CurrentWeatherCard } from "./CurrentWeatherCard";
+import { Forecast48h } from "./Forecast48h";
 import { GeolocationAlert } from "./GeolocationAlert";
 import { GeolocationButton } from "./GeolocationButton";
 import { LocationSearch } from "./LocationSearch";
+import { StaleDataNotice } from "./StaleDataNotice";
 import { WeatherErrorBanner } from "./WeatherErrorBanner";
 import { WeatherSkeleton } from "./WeatherSkeleton";
 
-const ERROR_MESSAGES: Record<string, string> = {
-  out_of_domain:
-    "Deze plek valt buiten het Nederlandse KNMI-modelgebied. Kies een locatie in Nederland.",
-  invalid_params: "Ongeldige coördinaten.",
-  upstream_error:
-    "Het weermodel is tijdelijk niet bereikbaar. Probeer het later opnieuw.",
-  rate_limited: "Te veel verzoeken. Wacht even en probeer opnieuw.",
+type WeatherFetchError = {
+  code: import("@/lib/weather/types").WeatherErrorCode | "offline";
+  message: string;
 };
 
 export function WeatherApp() {
@@ -36,9 +38,15 @@ export function WeatherApp() {
     null,
   );
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<WeatherFetchError | null>(null);
+  const [stale, setStale] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
+  const forecastRef = useRef<WeatherForecastResponse | null>(null);
+
+  useEffect(() => {
+    forecastRef.current = forecast;
+  }, [forecast]);
 
   const applyLocation = useCallback(
     (next: ChosenLocation) => {
@@ -53,7 +61,20 @@ export function WeatherApp() {
   const fetchWeather = useCallback(async (loc: ChosenLocation) => {
     setLoading(true);
     setError(null);
-    setForecast(null);
+
+    const hadData = forecastRef.current !== null;
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError({
+        code: "offline",
+        message: resolveWeatherErrorMessage("offline"),
+      });
+      if (hadData) {
+        setStale(true);
+      }
+      setLoading(false);
+      return;
+    }
 
     try {
       const params = new URLSearchParams({
@@ -67,23 +88,42 @@ export function WeatherApp() {
 
       if (!response.ok) {
         const code =
-          "error" in body ? body.error.code : "upstream_error";
-        setError(
-          ERROR_MESSAGES[code] ??
-            ("error" in body
-              ? body.error.message
-              : "Onbekende fout bij het ophalen van het weer."),
-        );
+          "error" in body ? body.error.code : ("upstream_error" as const);
+        setError({
+          code,
+          message: resolveWeatherErrorMessage(code),
+        });
+        if (hadData) {
+          setStale(true);
+        }
+        setLoading(false);
         return;
       }
 
       setForecast(body as WeatherForecastResponse);
+      setStale(false);
     } catch {
-      setError(ERROR_MESSAGES.upstream_error);
+      setError({
+        code: "upstream_error",
+        message: resolveWeatherErrorMessage("upstream_error"),
+      });
+      if (hadData) {
+        setStale(true);
+      }
     } finally {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    const onOnline = () => {
+      if (location && error?.code === "offline") {
+        void fetchWeather(location);
+      }
+    };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [location, error?.code, fetchWeather]);
 
   useEffect(() => {
     if (initialized) {
@@ -111,6 +151,14 @@ export function WeatherApp() {
     longitude: number;
   }) => {
     setGeoError(null);
+    const sameCoords =
+      location &&
+      location.latitude === next.latitude &&
+      location.longitude === next.longitude;
+    if (!sameCoords) {
+      setForecast(null);
+      setStale(false);
+    }
     applyLocation({
       name: next.name,
       latitude: next.latitude,
@@ -118,13 +166,21 @@ export function WeatherApp() {
     });
   };
 
+  const showSkeleton = location && loading && !forecast;
+  const showContent = location && forecast;
+  const showInitialLoadOverlay = location && loading && forecast !== null;
+
   return (
     <div className="flex flex-col gap-6" data-testid="weather-app">
       <section aria-labelledby="location-heading" className="flex flex-col gap-3">
         <h2 id="location-heading" className="text-base font-semibold">
           Locatie
         </h2>
-        <LocationSearch onSelect={handleSelect} disabled={loading} />
+        <LocationSearch
+          onSelect={handleSelect}
+          disabled={loading}
+          selectedPlaceName={location?.name ?? null}
+        />
         <GeolocationButton
           disabled={loading}
           onError={setGeoError}
@@ -143,17 +199,29 @@ export function WeatherApp() {
         </p>
       ) : null}
 
-      {location && loading ? <WeatherSkeleton /> : null}
+      {showSkeleton ? <WeatherSkeleton /> : null}
 
-      {location && error ? (
+      {error ? (
         <WeatherErrorBanner
-          message={error}
-          onRetry={() => void fetchWeather(location)}
+          message={error.message}
+          onRetry={
+            location && weatherErrorAllowsRetry(error.code)
+              ? () => void fetchWeather(location)
+              : undefined
+          }
         />
       ) : null}
 
-      {location && forecast && !loading && !error ? (
-        <CurrentWeatherCard placeName={location.name} forecast={forecast} />
+      <StaleDataNotice visible={Boolean(showContent && stale)} />
+
+      {showContent ? (
+        <div
+          className={`flex flex-col gap-6 ${showInitialLoadOverlay ? "opacity-60" : ""}`}
+          aria-busy={showInitialLoadOverlay || undefined}
+        >
+          <CurrentWeatherCard placeName={location.name} forecast={forecast} />
+          <Forecast48h forecast={forecast} />
+        </div>
       ) : null}
     </div>
   );

@@ -5,7 +5,26 @@ export type ParsedPlaceLabel = {
   subtitle: string;
 };
 
-/** Parses PDOK weergavenaam into display name and gemeente/provincie subtitle. */
+const TYPE_LABELS: Record<string, string> = {
+  woonplaats: "Woonplaats",
+  gemeente: "Gemeente",
+  adres: "Adres",
+};
+
+function typeLabel(type: string): string {
+  return TYPE_LABELS[type] ?? type;
+}
+
+function formatTypeProvinceSubtitle(type: string, provincie: string): string {
+  const label = typeLabel(type);
+  const region = provincie.trim();
+  if (!region) {
+    return label;
+  }
+  return `${label} · ${region}`;
+}
+
+/** Parses PDOK weergavenaam into clean name and type · provincie subtitle. */
 export function formatPlaceLabel(
   weergavenaam: string,
   type: string,
@@ -14,21 +33,27 @@ export function formatPlaceLabel(
 
   if (type === "gemeente") {
     const name = trimmed.replace(/^Gemeente\s+/i, "").trim() || trimmed;
-    return { name, subtitle: "Gemeente" };
+    return {
+      name,
+      subtitle: formatTypeProvinceSubtitle("gemeente", name),
+    };
   }
 
   const parts = trimmed.split(",").map((p) => p.trim()).filter(Boolean);
   const name = parts[0] ?? trimmed;
 
   if (parts.length < 2) {
-    return { name, subtitle: type === "adres" ? "Adres" : "" };
+    return {
+      name,
+      subtitle: typeLabel(type === "adres" ? "adres" : type),
+    };
   }
 
-  const gemeente = parts[1] ?? name;
   const provincie = parts[2] ?? parts[parts.length - 1] ?? "";
-
-  const subtitle = formatGemeenteProvincie(name, gemeente, provincie);
-  return { name, subtitle };
+  return {
+    name,
+    subtitle: formatTypeProvinceSubtitle(type, provincie),
+  };
 }
 
 export function formatGemeenteProvincie(

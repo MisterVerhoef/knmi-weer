@@ -1,0 +1,235 @@
+import { useMemo } from "react";
+
+import {
+  formatHourlyClock,
+  groupHourlyByDay,
+  takeNextHours,
+} from "@/lib/weather/hourly";
+import {
+  roundToOneDecimal,
+  roundWindSpeedKmh,
+  windDirectionToCompass,
+  windSpeedToBeaufort,
+} from "@/lib/weather/format";
+import type { WeatherConditions, WeatherForecastResponse } from "@/lib/weather/types";
+import { describeWeather } from "@/lib/weather/weather-code";
+
+import { ForecastChart } from "./ForecastChart";
+import { IconWindArrow, WeatherConditionIcon } from "./icons/WeatherIcons";
+
+type Forecast48hProps = {
+  forecast: WeatherForecastResponse;
+};
+
+export function Forecast48h({ forecast }: Forecast48hProps) {
+  const slice = useMemo(
+    () => takeNextHours(forecast.hourly),
+    [forecast.hourly],
+  );
+  const dayGroups = useMemo(
+    () => groupHourlyByDay(forecast.hourly),
+    [forecast.hourly],
+  );
+
+  if (slice.length === 0) {
+    return null;
+  }
+
+  return (
+    <section
+      aria-labelledby="forecast-48h-heading"
+      className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm sm:p-6"
+      data-testid="forecast-48h"
+    >
+      <h2 id="forecast-48h-heading" className="text-lg font-semibold">
+        Verwachting · 48 uur
+      </h2>
+
+      <div className="mt-4">
+        <ForecastChart hourly={forecast.hourly} />
+      </div>
+
+      <ForecastMobile dayGroups={dayGroups} />
+      <ForecastDesktopTable dayGroups={dayGroups} slice={slice} />
+    </section>
+  );
+}
+
+function ForecastMobile({
+  dayGroups,
+}: {
+  dayGroups: ReturnType<typeof groupHourlyByDay>;
+}) {
+  return (
+    <div className="mt-6 md:hidden" data-testid="forecast-mobile">
+      <MotionStrip dayGroups={dayGroups} />
+    </div>
+  );
+}
+
+function MotionStrip({
+  dayGroups,
+}: {
+  dayGroups: ReturnType<typeof groupHourlyByDay>;
+}) {
+  return (
+    <div
+      className="focus-ring -mx-1 flex gap-2 overflow-x-auto pb-2 snap-x snap-mandatory"
+      tabIndex={0}
+      role="region"
+      aria-label="Uurlijkse verwachting, horizontaal scrollen"
+    >
+      {dayGroups.flatMap((group) =>
+        group.hours.map((hour) => (
+          <HourCard key={hour.time} hour={hour} compact />
+        )),
+      )}
+    </div>
+  );
+}
+
+function ForecastDesktopTable({
+  dayGroups,
+  slice,
+}: {
+  dayGroups: ReturnType<typeof groupHourlyByDay>;
+  slice: WeatherConditions[];
+}) {
+  return (
+    <div className="mt-6 hidden md:block" data-testid="forecast-table-wrap">
+      <div className="overflow-x-auto">
+        <table
+          className="w-full min-w-[640px] border-collapse text-left text-sm"
+          data-testid="forecast-table"
+        >
+          <caption className="sr-only">
+            48-uurs verwachting per uur
+          </caption>
+          <thead>
+            <tr className="border-b border-[var(--border)] text-xs uppercase tracking-wide text-[var(--muted)]">
+              <th scope="col" className="py-2 pr-3 font-medium">
+                Tijd
+              </th>
+              <th scope="col" className="py-2 pr-3 font-medium">
+                Weer
+              </th>
+              <th scope="col" className="py-2 pr-3 font-medium">
+                Temp.
+              </th>
+              <th scope="col" className="py-2 pr-3 font-medium">
+                Neerslag
+              </th>
+              <th scope="col" className="py-2 pr-3 font-medium">
+                Wind
+              </th>
+              <th scope="col" className="py-2 font-medium">
+                Bewolking
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {dayGroups.map((group) => (
+              <DayTableSection key={group.dayKey} group={group} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="sr-only">{slice.length} uren weergegeven</p>
+    </div>
+  );
+}
+
+function DayTableSection({
+  group,
+}: {
+  group: ReturnType<typeof groupHourlyByDay>[number];
+}) {
+  return (
+    <>
+      <tr data-testid={`day-separator-${group.dayKey}`}>
+        <th
+          scope="colgroup"
+          colSpan={6}
+          className="bg-[var(--background)]/60 px-2 py-2 text-left text-sm font-semibold text-[var(--accent)]"
+        >
+          {group.dayLabel}
+        </th>
+      </tr>
+      {group.hours.map((hour) => (
+        <HourTableRow key={hour.time} hour={hour} />
+      ))}
+    </>
+  );
+}
+
+function HourTableRow({ hour }: { hour: WeatherConditions }) {
+  const weather = describeWeather(hour.weatherCode);
+  const precip = roundToOneDecimal(hour.precipitation);
+  const windKmh = roundWindSpeedKmh(hour.windSpeed10m);
+  const bft = windSpeedToBeaufort(windKmh);
+  const compass = windDirectionToCompass(hour.windDirection10m);
+  const hasRain = hour.precipitation > 0;
+
+  return (
+    <tr className="border-b border-[var(--border)]/70">
+      <td className="py-2 pr-3 tabular-nums">{formatHourlyClock(hour.time)}</td>
+      <td className="py-2 pr-3">
+        <span className="inline-flex items-center gap-2">
+          <WeatherConditionIcon kind={weather.icon} className="text-[var(--accent)]" />
+          <span>{weather.label}</span>
+        </span>
+      </td>
+      <td className="py-2 pr-3 font-medium tabular-nums">
+        {Math.round(hour.temperature2m)}°
+      </td>
+      <td
+        className={`py-2 pr-3 tabular-nums ${hasRain ? "font-semibold text-[var(--accent)]" : ""}`}
+      >
+        {precip} mm
+      </td>
+      <td className="py-2 pr-3">
+        <span className="inline-flex items-center gap-1.5">
+          <IconWindArrow
+            className="shrink-0 text-[var(--accent)]"
+            directionDeg={hour.windDirection10m}
+          />
+          <span className="tabular-nums">
+            {windKmh} km/u · Bft {bft} · {compass}
+          </span>
+        </span>
+      </td>
+      <td className="py-2 tabular-nums">{Math.round(hour.cloudCover)} %</td>
+    </tr>
+  );
+}
+
+function HourCard({
+  hour,
+  compact,
+}: {
+  hour: WeatherConditions;
+  compact?: boolean;
+}) {
+  const weather = describeWeather(hour.weatherCode);
+  const precip = roundToOneDecimal(hour.precipitation);
+  const hasRain = hour.precipitation > 0;
+
+  return (
+    <article
+      className={`snap-start shrink-0 rounded-lg border border-[var(--border)] bg-[var(--background)]/50 px-3 py-2 ${compact ? "w-28" : ""}`}
+    >
+      <p className="text-xs font-medium tabular-nums">{formatHourlyClock(hour.time)}</p>
+      <div className="mt-1 flex justify-center">
+        <WeatherConditionIcon kind={weather.icon} className="text-[var(--accent)]" />
+      </div>
+      <p className="mt-1 text-center text-lg font-bold tabular-nums">
+        {Math.round(hour.temperature2m)}°
+      </p>
+      <p
+        className={`text-center text-xs tabular-nums ${hasRain ? "font-semibold text-[var(--accent)]" : "text-[var(--muted)]"}`}
+      >
+        {precip} mm
+      </p>
+    </article>
+  );
+}

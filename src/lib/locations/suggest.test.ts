@@ -9,22 +9,22 @@ import {
 import type { LocationSuggestion } from "./types";
 
 describe("formatPlaceLabel", () => {
-  it("collapses Utrecht, Utrecht, Utrecht", () => {
+  it("shows clean name and type · provincie for woonplaats", () => {
     expect(
       formatPlaceLabel("Utrecht, Utrecht, Utrecht", "woonplaats"),
-    ).toEqual({ name: "Utrecht", subtitle: "Utrecht" });
+    ).toEqual({ name: "Utrecht", subtitle: "Woonplaats · Utrecht" });
   });
 
-  it("shows gemeente and provincie without duplicate plaats", () => {
+  it("distinguishes Amsterdam with provincie subtitle", () => {
     expect(
       formatPlaceLabel("Amsterdam, Amsterdam, Noord-Holland", "woonplaats"),
-    ).toEqual({ name: "Amsterdam", subtitle: "Amsterdam, Noord-Holland" });
+    ).toEqual({ name: "Amsterdam", subtitle: "Woonplaats · Noord-Holland" });
   });
 
-  it("parses gemeente prefix", () => {
+  it("parses gemeente prefix with type · name", () => {
     expect(formatPlaceLabel("Gemeente Utrecht", "gemeente")).toEqual({
       name: "Utrecht",
-      subtitle: "Gemeente",
+      subtitle: "Gemeente · Utrecht",
     });
   });
 });
