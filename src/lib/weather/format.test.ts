@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatDistanceKmNl,
   formatIntegerNl,
+  formatMeasuredClock,
   formatMmNl,
   formatNumberNl,
   formatOneDecimalNl,
+  formatPressureHpaNl,
   formatUpdatedClock,
   roundToOneDecimal,
   roundWindSpeedKmh,
@@ -68,5 +71,14 @@ describe("nl-NL number formatting", () => {
 
   it("formats integers", () => {
     expect(formatIntegerNl(18)).toBe("18");
+  });
+
+  it("formats distance in km", () => {
+    expect(formatDistanceKmNl(11.6)).toBe("12 km");
+  });
+
+  it("formats pressure and measured clock", () => {
+    expect(formatPressureHpaNl(1013.2)).toBe("1.013,2 hPa");
+    expect(formatMeasuredClock("2026-11-19T18:20")).toBe("gemeten 18:20");
   });
 });

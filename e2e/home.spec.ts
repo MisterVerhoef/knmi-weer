@@ -18,6 +18,9 @@ test.describe("home", () => {
     await expect(footer).toContainText(
       "Bron: KNMI (HARMONIE-AROME, via Open-Meteo)",
     );
+    await expect(footer).toContainText(
+      "Metingen: KNMI-stations (KNMI Data Platform)",
+    );
     await expect(page.getByTestId("disclaimer")).toContainText(
       "Geen officieel KNMI-product",
     );

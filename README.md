@@ -42,7 +42,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk (optioneel tot latere 
 2. **Server weather route + cache** — Beveiligde server route, caching, nog geen volledige UI.
 3. **Locatiezoeker (PDOK) + “nu”-weer** — Plaats kiezen, actueel weer tonen.
 4. **48-uurs verwachting + foutstaten** — Uitgebreide forecast en nette error handling.
-5. **Dichtstbijzijnde KNMI-station (EDR API)** — `KNMI_API_KEY` in Vercel door eigenaar.
+5. **Dichtstbijzijnde KNMI-station (EDR API)** — `/api/station`, meetwaarden in de UI; `KNMI_API_KEY` alleen server-side in Vercel.
 
 **Fase 2 (later):** regenradar via KNMI WMS.
 

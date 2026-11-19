@@ -83,6 +83,20 @@ export function formatWindKmhNl(kmh: number): string {
   return `${formatIntegerNl(roundWindSpeedKmh(kmh))} km/u`;
 }
 
+export function formatDistanceKmNl(km: number): string {
+  const rounded = Math.round(km);
+  return `${formatIntegerNl(rounded)} km`;
+}
+
+export function formatPressureHpaNl(hpa: number): string {
+  return `${formatOneDecimalNl(hpa)} hPa`;
+}
+
+export function formatMeasuredClock(time: string): string {
+  const clock = formatUpdatedClock(time);
+  return `gemeten ${clock}`;
+}
+
 /**
  * Formats model time for display (expects Europe/Amsterdam local ISO fragment).
  */
