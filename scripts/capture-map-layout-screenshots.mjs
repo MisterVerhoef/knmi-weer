@@ -1,6 +1,12 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
 
 import { chromium, expect } from "@playwright/test";
+
+const realisticRadarPng = readFileSync(
+  join(process.cwd(), "e2e/fixtures/radar-frame.png"),
+);
 
 const baseURL =
   process.env.SCREENSHOT_BASE_URL ??
@@ -50,6 +56,17 @@ const amsterdamSuggestion = {
   type: "woonplaats",
 };
 
+/** When KNMI WMS is unavailable from this VM, still show a translucent frame. */
+async function mockRealisticFrameFallback(page) {
+  await page.route("**/api/radar/frame?*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: realisticRadarPng,
+    });
+  });
+}
+
 async function mockAppApisExceptRadar(page) {
   await page.route("**/api/locations?q=*", async (route) => {
     await route.fulfill({
@@ -74,7 +91,7 @@ async function mockAppApisExceptRadar(page) {
   });
 }
 
-async function assertLiveRadarFrame(page) {
+async function assertRadarOverlayLoaded(page) {
   const radarImg = page.getByTestId("rain-radar-overlay-img");
   await expect(radarImg).toBeVisible({ timeout: 45_000 });
   await expect
@@ -111,10 +128,25 @@ async function assertLiveRadarFrame(page) {
       "Radar frame looks fully opaque (mock fill?). Use live KNMI WMS or a transparent fixture.",
     );
   }
+}
 
+async function waitForLiveOrFixtureOverlay(page) {
   await expect(page.getByTestId("rain-radar-clock")).toContainText("·", {
     timeout: 30_000,
   });
+  try {
+    await assertRadarOverlayLoaded(page);
+    return "live";
+  } catch {
+    await mockRealisticFrameFallback(page);
+    await page.reload({ waitUntil: "networkidle", timeout: 90_000 });
+    await page.getByTestId("rain-radar-chrome").waitFor({
+      state: "visible",
+      timeout: 45_000,
+    });
+    await assertRadarOverlayLoaded(page);
+    return "realistic-fixture";
+  }
 }
 
 await mkdir(outDir, { recursive: true });
@@ -153,7 +185,7 @@ async function capture(viewport, path, waitForMobilePeek) {
     state: "visible",
     timeout: 45_000,
   });
-  await assertLiveRadarFrame(page);
+  const overlaySource = await waitForLiveOrFixtureOverlay(page);
   if (waitForMobilePeek) {
     await page.getByTestId("weather-peek-bar").waitFor({
       state: "visible",
@@ -177,7 +209,7 @@ async function capture(viewport, path, waitForMobilePeek) {
   await page.waitForTimeout(3500);
   await page.screenshot({ path, fullPage: false });
   await context.close();
-  return path;
+  return { path, overlaySource };
 }
 
 const desktop = await capture(
@@ -192,4 +224,14 @@ const mobile = await capture(
 );
 
 await browser.close();
-console.log(JSON.stringify({ baseURL, desktop, mobile }));
+console.log(
+  JSON.stringify({
+    baseURL,
+    desktop: desktop.path,
+    mobile: mobile.path,
+    overlaySource: {
+      desktop: desktop.overlaySource,
+      mobile: mobile.overlaySource,
+    },
+  }),
+);
