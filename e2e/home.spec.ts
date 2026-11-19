@@ -1,0 +1,33 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("home", () => {
+  test("renders app shell and weather placeholder", async ({ page }) => {
+    await page.goto("/");
+    await expect(
+      page.getByRole("heading", { name: "KNMI Weer", level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByTestId("weather-placeholder")).toBeVisible();
+  });
+
+  test("shows footer source credit and disclaimer", async ({ page }) => {
+    await page.goto("/");
+
+    const footer = page.getByTestId("site-footer");
+    await expect(footer).toContainText(
+      "Bron: KNMI (HARMONIE-AROME, via Open-Meteo)",
+    );
+    await expect(page.getByTestId("disclaimer")).toContainText(
+      "Geen officieel KNMI-product",
+    );
+
+    await expect(
+      footer.getByRole("link", { name: /KNMI \(HARMONIE-AROME/i }),
+    ).toHaveAttribute(
+      "href",
+      "https://dataplatform.knmi.nl/dataset/harmonie-arome-cy43-p1-1-0",
+    );
+    await expect(
+      footer.getByRole("link", { name: "Open-Meteo KNMI API" }),
+    ).toHaveAttribute("href", "https://open-meteo.com/en/docs/knmi-api");
+  });
+});
