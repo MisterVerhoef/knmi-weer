@@ -1,0 +1,60 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mockTimes = {
+  times: ["2026-11-19T18:40:00Z", "2026-11-19T18:45:00Z", "2026-11-19T18:50:00Z"],
+  defaultTime: "2026-11-19T18:50:00Z",
+  layer: "precipitation_real_time",
+  style: "rainrate-blue-to-purple/shaded",
+  bbox: { minLon: 3.2, minLat: 50.65, maxLon: 7.35, maxLat: 53.75 },
+  intervalMinutes: 5,
+  usingApiKey: false,
+  source: { dataset: "nl_rdr_data_rtcor_5m_1.0", retrievedAt: "2026-11-19T18:55:00.000Z" },
+};
+
+vi.mock("@/lib/radar/wms", () => ({
+  isTimeInRecentRadarWindow: vi.fn(async (time: string) =>
+    mockTimes.times.includes(time),
+  ),
+  fetchRadarFramePng: vi.fn(async () => ({
+    body: new Uint8Array([137, 80, 78, 71]).buffer,
+    contentType: "image/png",
+  })),
+}));
+
+import { GET } from "./route";
+
+describe("GET /api/radar/frame", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("zet immutable cache headers", async () => {
+    const request = new Request(
+      "http://localhost/api/radar/frame?time=2026-11-19T18:50:00Z",
+    );
+    const response = await GET(request);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toContain("immutable");
+    expect(response.headers.get("Content-Type")).toBe("image/png");
+  });
+
+  it("weigert ongeldige tijd", async () => {
+    const request = new Request(
+      "http://localhost/api/radar/frame?time=invalid",
+    );
+    const response = await GET(request);
+    expect(response.status).toBe(400);
+  });
+
+  it("weigert tijd buiten venster", async () => {
+    const request = new Request(
+      "http://localhost/api/radar/frame?time=2020-01-01T00:00:00Z",
+    );
+    const response = await GET(request);
+    expect(response.status).toBe(400);
+  });
+});
