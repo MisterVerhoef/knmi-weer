@@ -11,12 +11,15 @@ export const WMS_ANONYMOUS_BASE =
 export const WMS_AUTH_BASE =
   "https://api.dataplatform.knmi.nl/wms/adaguc-server" as const;
 
-/** Full Netherlands frame (WMS 1.1.1 EPSG:4326: minLon, minLat, maxLon, maxLat). */
+/**
+ * Full KNMI radar composite extent (WMS 1.1.1 EPSG:4326:
+ * minLon, minLat, maxLon, maxLat — matches GetMap BBOX).
+ */
 export const RADAR_NL_BBOX = {
-  minLon: 3.2,
-  minLat: 50.65,
-  maxLon: 7.35,
-  maxLat: 53.75,
+  minLon: 0,
+  minLat: 48.895_305,
+  maxLon: 10.856_454,
+  maxLat: 55.973_601,
 } as const;
 
 export const RADAR_FRAME_WIDTH = 768;
@@ -38,3 +41,6 @@ export const RADAR_WMS_FETCH_TIMEOUT_MS = 12_000;
 export const RADAR_LAYER_WHITELIST = [RADAR_LAYER] as const;
 
 export const RADAR_STYLE_WHITELIST = [RADAR_STYLE] as const;
+
+export const FRAME_PLAY_MS = 500;
+export const FRAME_HOLD_LAST_MS = 1000;

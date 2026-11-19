@@ -296,6 +296,7 @@ export function WeatherApp() {
           <RainRadarLazy
             latitude={location.latitude}
             longitude={location.longitude}
+            placeName={location.name}
           />
         </div>
       ) : null}

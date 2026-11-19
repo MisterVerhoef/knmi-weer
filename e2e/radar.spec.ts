@@ -42,7 +42,12 @@ const radarTimes = {
   defaultTime: "2026-11-19T18:50:00Z",
   layer: "precipitation_real_time",
   style: "rainrate-blue-to-purple/shaded",
-  bbox: { minLon: 3.2, minLat: 50.65, maxLon: 7.35, maxLat: 53.75 },
+  bbox: {
+    minLon: 0,
+    minLat: 48.895305,
+    maxLon: 10.856454,
+    maxLat: 55.973601,
+  },
   intervalMinutes: 5,
   usingApiKey: true,
   source: {
@@ -51,8 +56,9 @@ const radarTimes = {
   },
 };
 
-const tinyPng = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+/** 2×2 PNG with a saturated blue pixel (counts as precipitation). */
+const precipPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABW08JjAAAAF0lEQVQI12P4z8BQz0AEYBxVSFUCAAQkBfgVn0HfAAAAAElFTkSuQmCC",
   "base64",
 );
 
@@ -99,14 +105,7 @@ async function openAmsterdamWithRadar(page: import("@playwright/test").Page) {
     await route.fulfill({
       status: 200,
       contentType: "image/png",
-      body: tinyPng,
-    });
-  });
-  await page.route("**/api/radar/legend", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "image/png",
-      body: tinyPng,
+      body: precipPng,
     });
   });
 
@@ -117,22 +116,44 @@ async function openAmsterdamWithRadar(page: import("@playwright/test").Page) {
 }
 
 test.describe("regenradar", () => {
-  test("toont kaart, slider en afspeelknop", async ({ page }) => {
+  test("toont kaart, HTML-legenda en tijd met leeftijd", async ({ page }) => {
     await openAmsterdamWithRadar(page);
     await expect(page.getByTestId("rain-radar-map")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-legend")).toBeVisible();
+    await expect(page.getByText("0,2")).toBeVisible();
     await expect(page.getByTestId("rain-radar-slider")).toBeVisible();
     await expect(page.getByTestId("rain-radar-play")).toBeEnabled();
-    await expect(page.getByTestId("rain-radar-clock")).toContainText(":" );
+    await expect(page.getByTestId("rain-radar-clock")).toContainText("·");
+    await expect(page.locator(".radar-marker-label")).toContainText("Amsterdam");
   });
 
-  test("schuifregelaar en pauze", async ({ page }) => {
+  test("loopt animatie en pauzeert", async ({ page }) => {
     await openAmsterdamWithRadar(page);
     const slider = page.getByTestId("rain-radar-slider");
     await slider.fill("0");
     await page.getByTestId("rain-radar-play").click();
     await expect(page.getByTestId("rain-radar-play")).toContainText("Pauze");
+    await expect(slider).not.toHaveValue("0", { timeout: 5_000 });
     await page.getByTestId("rain-radar-play").click();
     await expect(page.getByTestId("rain-radar-play")).toContainText("Afspelen");
+  });
+
+  test("toont lege staat zonder tijden", async ({ page }) => {
+    await registerBaselineMocks(page);
+    await page.route("**/api/radar/times", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ...radarTimes, times: [], defaultTime: "" }),
+      });
+    });
+    await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
+    await expect(page.getByTestId("rain-radar-empty")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId("rain-radar-empty")).toContainText(
+      "Geen neerslag",
+    );
   });
 
   test("foutstatus bij ontbrekende sleutel", async ({ page }) => {

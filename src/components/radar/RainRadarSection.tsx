@@ -1,18 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
+import { FRAME_HOLD_LAST_MS, FRAME_PLAY_MS } from "@/lib/radar/constants";
 import { resolveRadarErrorMessage } from "@/lib/radar/errors-client";
 import type { RadarErrorCode } from "@/lib/radar/errors";
+import { radarBlobHasPrecipitation } from "@/lib/radar/frame-precipitation";
 import type { RadarTimesPayload } from "@/lib/radar/wms";
 
 import { AppAlert } from "../AppAlert";
+import { StationDataNotice } from "../StationDataNotice";
 import { RainRadarControls } from "./RainRadarControls";
+import { RainRadarLegend } from "./RainRadarLegend";
 import { RainRadarMap } from "./RainRadarMap";
 
 type RainRadarSectionProps = {
   latitude: number;
   longitude: number;
+  placeName: string;
 };
 
 type RadarLoadState =
@@ -21,24 +26,39 @@ type RadarLoadState =
   | { status: "ready"; data: RadarTimesPayload }
   | { status: "error"; code: RadarErrorCode; message: string };
 
-const FRAME_PLAY_MS = 600;
+type PrecipitationWindowState = "unknown" | "empty" | "has_precip";
 
 function buildFrameUrl(time: string): string {
   const params = new URLSearchParams({ time });
   return `/api/radar/frame?${params.toString()}`;
 }
 
-export function RainRadarSection({ latitude, longitude }: RainRadarSectionProps) {
+export function RainRadarSection({
+  latitude,
+  longitude,
+  placeName,
+}: RainRadarSectionProps) {
   const [loadState, setLoadState] = useState<RadarLoadState>({ status: "idle" });
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const [frameLoadError, setFrameLoadError] = useState<string | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [precipState, setPrecipState] = useState<PrecipitationWindowState>("unknown");
+
+  const indexRef = useRef(0);
+  const playingRef = useRef(false);
 
   const times = loadState.status === "ready" ? loadState.data.times : [];
-
   const currentTime = times[index] ?? null;
+
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
+
+  useEffect(() => {
+    playingRef.current = playing;
+  }, [playing]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -51,6 +71,7 @@ export function RainRadarSection({ latitude, longitude }: RainRadarSectionProps)
   const fetchTimes = useCallback(async () => {
     setLoadState({ status: "loading" });
     setFrameLoadError(null);
+    setPrecipState("unknown");
 
     try {
       const response = await fetch("/api/radar/times");
@@ -75,6 +96,12 @@ export function RainRadarSection({ latitude, longitude }: RainRadarSectionProps)
       }
 
       const data = body as RadarTimesPayload;
+      if (data.times.length === 0) {
+        setLoadState({ status: "ready", data });
+        setPrecipState("empty");
+        return;
+      }
+
       setLoadState({ status: "ready", data });
       setIndex(Math.max(0, data.times.length - 1));
       setPlaying(false);
@@ -119,6 +146,14 @@ export function RainRadarSection({ latitude, longitude }: RainRadarSectionProps)
         if (cancelled) {
           return;
         }
+
+        if (indexRef.current === times.length - 1 && precipState === "unknown") {
+          const hasPrecip = await radarBlobHasPrecipitation(blob);
+          if (!cancelled) {
+            setPrecipState(hasPrecip ? "has_precip" : "empty");
+          }
+        }
+
         const objectUrl = URL.createObjectURL(blob);
         setFrameUrl((previous) => {
           if (previous?.startsWith("blob:")) {
@@ -139,7 +174,7 @@ export function RainRadarSection({ latitude, longitude }: RainRadarSectionProps)
     return () => {
       cancelled = true;
     };
-  }, [currentTime]);
+  }, [currentTime, times.length, precipState]);
 
   useEffect(() => {
     return () => {
@@ -150,24 +185,37 @@ export function RainRadarSection({ latitude, longitude }: RainRadarSectionProps)
   }, [frameUrl]);
 
   useEffect(() => {
-    if (!playing || times.length < 2) {
+    if (!playing || times.length < 2 || prefersReducedMotion) {
       return;
     }
 
-    const id = window.setInterval(() => {
-      setIndex((prev) => {
-        if (prev >= times.length - 1) {
-          setPlaying(false);
-          return prev;
+    let cancelled = false;
+    let timeoutId = 0;
+
+    const schedule = () => {
+      const currentIndex = indexRef.current;
+      const delay =
+        currentIndex >= times.length - 1 ? FRAME_HOLD_LAST_MS : FRAME_PLAY_MS;
+
+      timeoutId = window.setTimeout(() => {
+        if (cancelled || !playingRef.current) {
+          return;
         }
-        return prev + 1;
-      });
-    }, FRAME_PLAY_MS);
+        const next =
+          currentIndex >= times.length - 1 ? 0 : currentIndex + 1;
+        setIndex(next);
+        indexRef.current = next;
+        schedule();
+      }, delay);
+    };
 
-    return () => window.clearInterval(id);
-  }, [playing, times.length]);
+    schedule();
 
-  const legendUrl = useMemo(() => "/api/radar/legend", []);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [playing, times.length, prefersReducedMotion]);
 
   const handleTogglePlay = () => {
     if (prefersReducedMotion) {
@@ -175,6 +223,10 @@ export function RainRadarSection({ latitude, longitude }: RainRadarSectionProps)
     }
     setPlaying((value) => !value);
   };
+
+  const showEmptyWindow =
+    loadState.status === "ready" &&
+    (times.length === 0 || precipState === "empty");
 
   return (
     <section
@@ -197,9 +249,10 @@ export function RainRadarSection({ latitude, longitude }: RainRadarSectionProps)
       </header>
 
       {loadState.status === "loading" ? (
-        <p className="text-sm text-[var(--muted)]" data-testid="rain-radar-loading">
-          Regenradar laden…
-        </p>
+        <StationDataNotice
+          message="Regenradar laden…"
+          testId="rain-radar-loading"
+        />
       ) : null}
 
       {loadState.status === "error" ? (
@@ -218,11 +271,19 @@ export function RainRadarSection({ latitude, longitude }: RainRadarSectionProps)
         <AppAlert message={frameLoadError} testId="rain-radar-frame-error" />
       ) : null}
 
-      {loadState.status === "ready" ? (
+      {showEmptyWindow ? (
+        <StationDataNotice
+          message="Geen neerslag in de afgelopen 2 uur."
+          testId="rain-radar-empty"
+        />
+      ) : null}
+
+      {loadState.status === "ready" && times.length > 0 ? (
         <>
           <RainRadarMap
             latitude={latitude}
             longitude={longitude}
+            placeName={placeName}
             frameUrl={frameUrl}
             frameTime={currentTime}
           />
@@ -247,20 +308,7 @@ export function RainRadarSection({ latitude, longitude }: RainRadarSectionProps)
             playDisabled={prefersReducedMotion}
           />
 
-          <figure className="flex flex-col gap-2">
-            <figcaption className="text-xs font-medium text-[var(--muted)]">
-              Neerslagintensiteit (mm/u)
-            </figcaption>
-            {/* eslint-disable-next-line @next/next/no-img-element -- proxied KNMI legend */}
-            <img
-              src={legendUrl}
-              alt="Legenda neerslagintensiteit in millimeter per uur"
-              className="max-h-48 w-auto max-w-full self-start rounded border border-[var(--border)] bg-white"
-              loading="lazy"
-              decoding="async"
-              data-testid="rain-radar-legend"
-            />
-          </figure>
+          <RainRadarLegend />
 
           {!loadState.data.usingApiKey ? (
             <p className="text-xs text-[var(--muted)]" data-testid="rain-radar-anon-hint">

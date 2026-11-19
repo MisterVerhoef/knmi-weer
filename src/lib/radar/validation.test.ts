@@ -41,8 +41,8 @@ describe("parseRadarBboxQuery", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("weigert bbox buiten NL", () => {
-    const params = new URLSearchParams({ bbox: "1,50,12,54" });
+  it("weigert bbox buiten KNMI-radarextent", () => {
+    const params = new URLSearchParams({ bbox: "-1,50,12,54" });
     expect(parseRadarBboxQuery(params).ok).toBe(false);
   });
 });

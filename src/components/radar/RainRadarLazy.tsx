@@ -23,8 +23,19 @@ const RainRadarSection = dynamic(
 type RainRadarLazyProps = {
   latitude: number;
   longitude: number;
+  placeName: string;
 };
 
-export function RainRadarLazy({ latitude, longitude }: RainRadarLazyProps) {
-  return <RainRadarSection latitude={latitude} longitude={longitude} />;
+export function RainRadarLazy({
+  latitude,
+  longitude,
+  placeName,
+}: RainRadarLazyProps) {
+  return (
+    <RainRadarSection
+      latitude={latitude}
+      longitude={longitude}
+      placeName={placeName}
+    />
+  );
 }

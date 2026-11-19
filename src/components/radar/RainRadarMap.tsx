@@ -8,22 +8,63 @@ import { RADAR_NL_BBOX } from "@/lib/radar/constants";
 
 const PDOK_BRT_ATTRIBUTION =
   '<a href="https://www.pdok.nl" rel="noopener noreferrer" target="_blank">PDOK</a> · BRT Achtergrondkaart';
+const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a>';
 const KNMI_RADAR_ATTRIBUTION =
   '<a href="https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0" rel="noopener noreferrer" target="_blank">KNMI</a> neerslagradar';
 
 const PDOK_BRT_URL =
-  "https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/WMTS/GetTile?layer=achtergrondkaart&style=default&tilematrixset=EPSG:3857&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/png&TileMatrix={z}&TileCol={x}&TileRow={y}";
+  "https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png";
+
+const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+const NL_BOUNDS = L.latLngBounds(
+  [RADAR_NL_BBOX.minLat, RADAR_NL_BBOX.minLon],
+  [RADAR_NL_BBOX.maxLat, RADAR_NL_BBOX.maxLon],
+);
+
+const RADAR_OVERLAY_OPACITY = 0.7;
 
 type RainRadarMapProps = {
   latitude: number;
   longitude: number;
+  placeName: string;
   frameUrl: string | null;
   frameTime: string | null;
 };
 
+function addBaseMap(map: L.Map): { pdok: L.TileLayer; osm: L.TileLayer } {
+  const pdok = L.tileLayer(PDOK_BRT_URL, {
+    maxZoom: 19,
+    minZoom: 5,
+    attribution: PDOK_BRT_ATTRIBUTION,
+  });
+
+  const osm = L.tileLayer(OSM_URL, {
+    maxZoom: 19,
+    minZoom: 5,
+    attribution: OSM_ATTRIBUTION,
+  });
+
+  pdok.addTo(map);
+
+  let switched = false;
+  pdok.on("tileerror", () => {
+    if (switched) {
+      return;
+    }
+    switched = true;
+    map.removeLayer(pdok);
+    osm.addTo(map);
+  });
+
+  return { pdok, osm };
+}
+
 export function RainRadarMap({
   latitude,
   longitude,
+  placeName,
   frameUrl,
   frameTime,
 }: RainRadarMapProps) {
@@ -39,19 +80,18 @@ export function RainRadarMap({
 
     const map = L.map(containerRef.current, {
       center: [latitude, longitude],
-      zoom: 8,
+      zoom: 7,
       scrollWheelZoom: true,
       attributionControl: true,
     });
 
-    L.tileLayer(PDOK_BRT_URL, {
-      maxZoom: 19,
-      attribution: PDOK_BRT_ATTRIBUTION,
-    }).addTo(map);
+    addBaseMap(map);
 
     const attribution = L.control.attribution({ prefix: false });
     attribution.addAttribution(KNMI_RADAR_ATTRIBUTION);
     attribution.addTo(map);
+
+    map.fitBounds(NL_BOUNDS, { padding: [8, 8] });
 
     const marker = L.circleMarker([latitude, longitude], {
       radius: 8,
@@ -61,7 +101,13 @@ export function RainRadarMap({
       fillOpacity: 0.95,
     });
     marker.addTo(map);
-    marker.bindTooltip("Gekozen locatie", { permanent: false, direction: "top" });
+
+    marker.bindTooltip(placeName, {
+      permanent: true,
+      direction: "top",
+      offset: [0, -10],
+      className: "radar-marker-label",
+    });
 
     mapRef.current = map;
     markerRef.current = marker;
@@ -72,7 +118,7 @@ export function RainRadarMap({
       overlayRef.current = null;
       markerRef.current = null;
     };
-  }, [latitude, longitude]);
+  }, [latitude, longitude, placeName]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -80,8 +126,8 @@ export function RainRadarMap({
       return;
     }
     markerRef.current.setLatLng([latitude, longitude]);
-    map.panTo([latitude, longitude], { animate: false });
-  }, [latitude, longitude]);
+    markerRef.current.getTooltip()?.setContent(placeName);
+  }, [latitude, longitude, placeName]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -98,18 +144,8 @@ export function RainRadarMap({
       return;
     }
 
-    const southWest: L.LatLngTuple = [
-      RADAR_NL_BBOX.minLat,
-      RADAR_NL_BBOX.minLon,
-    ];
-    const northEast: L.LatLngTuple = [
-      RADAR_NL_BBOX.maxLat,
-      RADAR_NL_BBOX.maxLon,
-    ];
-    const bounds = L.latLngBounds(southWest, northEast);
-
-    const overlay = L.imageOverlay(frameUrl, bounds, {
-      opacity: 0.75,
+    const overlay = L.imageOverlay(frameUrl, NL_BOUNDS, {
+      opacity: RADAR_OVERLAY_OPACITY,
       interactive: false,
       alt: frameTime
         ? `Regenradar ${frameTime}`
