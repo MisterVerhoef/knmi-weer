@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
 
+import {
+  ensureWeatherDetailsVisible,
+  precipPng,
+  radarTimes,
+} from "./helpers/weather-mocks";
+
 const mockForecast = {
   location: {
     latitude: 52.09,
@@ -93,12 +99,35 @@ async function mockApis(
       body: JSON.stringify(stationBody),
     });
   });
+
+  await page.route("**/api/radar/times", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(radarTimes),
+    });
+  });
+  await page.route("**/api/radar/frame?*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: precipPng,
+    });
+  });
+  await page.route("**/service.pdok.nl/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: precipPng,
+    });
+  });
 }
 
 test.describe("measured station weather", () => {
   test("shows Gemeten card with mocked station data", async ({ page }) => {
     await mockApis(page, 200, mockStation);
     await page.goto("/?lat=52.09&lon=5.12&naam=Utrecht");
+    await ensureWeatherDetailsVisible(page);
 
     await expect(page.getByTestId("current-weather-card")).toBeVisible();
     const measured = page.getByTestId("measured-weather-card");
@@ -116,6 +145,7 @@ test.describe("measured station weather", () => {
       error: { code: "station_unavailable", message: "missing key" },
     });
     await page.goto("/?lat=52.09&lon=5.12&naam=Utrecht");
+    await ensureWeatherDetailsVisible(page);
 
     await expect(page.getByTestId("current-weather-card")).toBeVisible();
     await expect(page.getByTestId("measured-weather-card")).toHaveCount(0);

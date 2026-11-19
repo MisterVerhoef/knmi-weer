@@ -11,7 +11,7 @@ const RainRadarSection = dynamic(
     ssr: false,
     loading: () => (
       <section
-        className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 text-sm text-[var(--muted)]"
+        className="flex h-full w-full items-center justify-center bg-[var(--background)] p-4 text-sm text-[var(--muted)]"
         data-testid="rain-radar-lazy-placeholder"
       >
         Regenradar laden…
@@ -24,18 +24,24 @@ type RainRadarLazyProps = {
   latitude: number;
   longitude: number;
   placeName: string;
+  mapFirst?: boolean;
+  layoutEpoch?: number;
 };
 
 export function RainRadarLazy({
   latitude,
   longitude,
   placeName,
+  mapFirst,
+  layoutEpoch,
 }: RainRadarLazyProps) {
   return (
     <RainRadarSection
       latitude={latitude}
       longitude={longitude}
       placeName={placeName}
+      mapFirst={mapFirst}
+      layoutEpoch={layoutEpoch}
     />
   );
 }

@@ -1,0 +1,170 @@
+import { expect, type Page } from "@playwright/test";
+
+export const mockForecast = {
+  location: {
+    latitude: 52.37,
+    longitude: 4.9,
+    timezone: "Europe/Amsterdam",
+  },
+  current: {
+    time: "2026-11-19T14:00",
+    temperature2m: 11.2,
+    precipitation: 0.4,
+    windSpeed10m: 18.5,
+    windDirection10m: 225,
+    cloudCover: 72,
+    weatherCode: 3,
+  },
+  hourly: [
+    {
+      time: "2026-11-19T15:00",
+      temperature2m: 12,
+      precipitation: 0,
+      windSpeed10m: 15,
+      windDirection10m: 200,
+      cloudCover: 80,
+      weatherCode: 3,
+    },
+  ],
+  source: {
+    provider: "open-meteo",
+    model: "knmi_harmonie_arome_netherlands",
+    retrievedAt: "2026-11-19T13:00:00.000Z",
+  },
+};
+
+export const radarTimes = {
+  times: [
+    "2026-11-19T18:40:00Z",
+    "2026-11-19T18:45:00Z",
+    "2026-11-19T18:50:00Z",
+  ],
+  defaultTime: "2026-11-19T18:50:00Z",
+  layer: "precipitation_real_time",
+  style: "rainrate-blue-to-purple/shaded",
+  bbox: {
+    minLon: 0,
+    minLat: 48.895305,
+    maxLon: 10.856454,
+    maxLat: 55.973601,
+  },
+  intervalMinutes: 5,
+  usingApiKey: true,
+  source: {
+    dataset: "nl_rdr_data_rtcor_5m_1.0",
+    retrievedAt: "2026-11-19T18:55:00.000Z",
+  },
+};
+
+export const precipPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABW08JjAAAAF0lEQVQI12P4z8BQz0AEYBxVSFUCAAQkBfgVn0HfAAAAAElFTkSuQmCC",
+  "base64",
+);
+
+export const amsterdamSuggestion = {
+  id: "wpl-test",
+  label: "Amsterdam, Amsterdam, Noord-Holland",
+  name: "Amsterdam",
+  subtitle: "Woonplaats · Noord-Holland",
+  type: "woonplaats",
+};
+
+export async function registerBaselineMocks(page: Page) {
+  await Promise.all([
+    page.route("**/api/locations?q=*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ results: [amsterdamSuggestion] }),
+      });
+    }),
+    page.route("**/api/weather?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockForecast),
+      });
+    }),
+    page.route("**/api/station?*", async (route) => {
+      await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    }),
+    page.route("**/api/radar/times", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(radarTimes),
+      });
+    }),
+    page.route("**/api/radar/frame?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: precipPng,
+      });
+    }),
+    page.route("**/service.pdok.nl/**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: precipPng,
+      });
+    }),
+  ]);
+}
+
+export async function openAmsterdamOnMap(page: Page) {
+  await registerBaselineMocks(page);
+  await page.route("**/api/radar/times", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(radarTimes),
+    });
+  });
+  await page.route("**/api/radar/frame?*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: precipPng,
+    });
+  });
+  await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
+  await page.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 15_000 });
+}
+
+export async function openWeatherPanelDesktop(page: Page) {
+  const panel = page.getByTestId("weather-side-panel");
+  const toggle = page.getByTestId("weather-panel-toggle");
+  await toggle.waitFor({ state: "visible" });
+  const isOpen = await panel.evaluate((el) =>
+    el.classList.contains("weather-side-panel--open"),
+  );
+  if (!isOpen) {
+    await toggle.click();
+  }
+  await expect(panel).toHaveClass(/weather-side-panel--open/);
+}
+
+export function visibleWeatherScope(page: Page) {
+  const width = page.viewportSize()?.width ?? 1280;
+  if (width >= 1024) {
+    return page.getByTestId("weather-side-panel");
+  }
+  return page.getByTestId("weather-bottom-sheet");
+}
+
+export async function ensureWeatherDetailsVisible(page: Page) {
+  const viewport = page.viewportSize();
+  const width = viewport?.width ?? 1280;
+  if (width >= 1024) {
+    await openWeatherPanelDesktop(page);
+    return;
+  }
+  const sheet = page.getByTestId("weather-bottom-sheet");
+  await sheet.waitFor({ state: "visible" });
+  const snap = await sheet.getAttribute("data-sheet-snap");
+  if (snap !== "expanded") {
+    await sheet.getByTestId("weather-sheet-expand").click();
+    await expect(sheet).toHaveAttribute("data-sheet-snap", "expanded");
+  }
+}

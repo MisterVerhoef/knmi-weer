@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+import {
+  ensureWeatherDetailsVisible,
+  registerBaselineMocks,
+} from "./helpers/weather-mocks";
+
 const mockForecast = {
   location: {
     latitude: 52.37,
@@ -43,6 +48,7 @@ const amsterdamSuggestion = {
 
 test.describe("location search and current weather", () => {
   test.beforeEach(async ({ page }) => {
+    await registerBaselineMocks(page);
     await page.route("**/api/locations?q=*", async (route) => {
       const url = new URL(route.request().url());
       const q = url.searchParams.get("q") ?? "";
@@ -95,6 +101,7 @@ test.describe("location search and current weather", () => {
     await expect(page.getByTestId("location-suggestions")).toBeVisible();
     await page.getByRole("option").getByText("Amsterdam").first().click();
 
+    await ensureWeatherDetailsVisible(page);
     await expect(page.getByTestId("current-weather-card")).toBeVisible({
       timeout: 15_000,
     });
@@ -133,6 +140,7 @@ test.describe("location search and current weather", () => {
     await expect(page.getByTestId("location-suggestions")).toBeVisible();
     await page.getByRole("option").getByText("Amsterdam").first().click();
 
+    await ensureWeatherDetailsVisible(page);
     await expect(page.getByTestId("current-weather-card")).toBeVisible({
       timeout: 15_000,
     });

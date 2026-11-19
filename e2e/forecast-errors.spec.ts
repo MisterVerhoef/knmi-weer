@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  ensureWeatherDetailsVisible,
+  precipPng,
+  radarTimes,
+  visibleWeatherScope,
+} from "./helpers/weather-mocks";
+
 function buildHourly48() {
   const hours = [];
   for (let i = 0; i < 48; i++) {
@@ -79,9 +86,34 @@ async function mockLocationsAndSelectUtrecht(page: Page) {
   await input.fill("Utre");
   await expect(page.getByText("Woonplaats · Utrecht")).toBeVisible();
   await page.getByRole("option").first().click();
+  await ensureWeatherDetailsVisible(page);
 }
 
 test.describe("48h forecast and errors", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/radar/times", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(radarTimes),
+      });
+    });
+    await page.route("**/api/radar/frame?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: precipPng,
+      });
+    });
+    await page.route("**/service.pdok.nl/**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: precipPng,
+      });
+    });
+  });
+
   test("shows 48h forecast with chart and table after selection", async ({
     page,
   }) => {
@@ -267,8 +299,9 @@ test.describe("48h forecast and errors", () => {
     });
 
     await page.goto("/?lat=52.09&lon=5.12&naam=Utrecht");
+    await ensureWeatherDetailsVisible(page);
 
-    const alert = page.getByTestId("weather-error");
+    const alert = visibleWeatherScope(page).getByTestId("weather-error");
     await expect(alert).toBeVisible({ timeout: 15_000 });
     await expect(alert).toContainText("internetverbinding");
     await expect(

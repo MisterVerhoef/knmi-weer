@@ -1,7 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+
+import { useMediaQuery } from "@/lib/use-media-query";
 
 import {
   buildLocationSearchParams,
@@ -17,18 +26,21 @@ import {
 import type { StationObservationResponse } from "@/lib/station/types";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
-import { AppAlert } from "./AppAlert";
-import { CurrentWeatherCard } from "./CurrentWeatherCard";
-import { MeasuredWeatherCard } from "./MeasuredWeatherCard";
-import { StationDataNotice } from "./StationDataNotice";
-import { Forecast48h } from "./Forecast48h";
 import { GeolocationAlert } from "./GeolocationAlert";
 import { GeolocationButton } from "./GeolocationButton";
 import { LocationSearch } from "./LocationSearch";
-import { StaleDataNotice } from "./StaleDataNotice";
-import { WeatherErrorBanner } from "./WeatherErrorBanner";
-import { WeatherSkeleton } from "./WeatherSkeleton";
+import {
+  WeatherBottomSheet,
+  type BottomSheetSnap,
+} from "./layout/WeatherBottomSheet";
+import { WeatherDetailsContent } from "./layout/WeatherDetailsContent";
+import { WeatherPeekBar } from "./layout/WeatherPeekBar";
+import { WeatherSidePanel } from "./layout/WeatherSidePanel";
 import { RainRadarLazy } from "./radar/RainRadarLazy";
+
+const NL_MAP_LAT = 52.2;
+const NL_MAP_LON = 5.3;
+const DEFAULT_CHROME_BOTTOM_PX = 112;
 
 type WeatherFetchError = {
   code: import("@/lib/weather/types").WeatherErrorCode | "offline";
@@ -50,8 +62,24 @@ export function WeatherApp() {
     useState<StationObservationResponse | null>(null);
   const [stationNotice, setStationNotice] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [sheetSnap, setSheetSnap] = useState<BottomSheetSnap>("peek");
+  const [layoutEpoch, setLayoutEpoch] = useState(0);
+  const [chromeBottomPx, setChromeBottomPx] = useState(DEFAULT_CHROME_BOTTOM_PX);
+
   const forecastRef = useRef<WeatherForecastResponse | null>(null);
   const locationSearchRef = useRef<HTMLInputElement>(null);
+
+  const layoutReady = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+  const isDesktopLayout = useMediaQuery("(min-width: 1024px)");
+
+  const bumpLayout = useCallback(() => {
+    setLayoutEpoch((value) => value + 1);
+  }, []);
 
   useEffect(() => {
     forecastRef.current = forecast;
@@ -217,88 +245,123 @@ export function WeatherApp() {
     });
   };
 
-  const showSkeleton = location && loading && !forecast;
-  const showContent = location && forecast;
-  const showInitialLoadOverlay = location && loading && forecast !== null;
+  const handleGeoResult = (
+    result:
+      | { ok: true; name: string; latitude: number; longitude: number }
+      | { ok: false },
+  ) => {
+    if (result.ok) {
+      handleSelect(result);
+    }
+  };
+
+  const showInitialLoadOverlay = Boolean(location && loading && forecast);
+
+  const mapLatitude = location?.latitude ?? NL_MAP_LAT;
+  const mapLongitude = location?.longitude ?? NL_MAP_LON;
+  const mapPlaceName = location?.name ?? "";
+
+  const weatherDetailsProps = {
+    location,
+    forecast,
+    loading,
+    error,
+    stale,
+    stationData,
+    stationNotice,
+    showInitialLoadOverlay,
+    onRetryWeather:
+      location && error && weatherErrorAllowsRetry(error.code)
+        ? () => void fetchWeather(location)
+        : undefined,
+    onDomainSearchFocus: () => locationSearchRef.current?.focus(),
+  } as const;
 
   return (
-    <div className="flex flex-col gap-6" data-testid="weather-app">
-      <section aria-labelledby="location-heading" className="flex flex-col gap-3">
-        <h2 id="location-heading" className="text-base font-semibold">
-          Locatie
-        </h2>
-        <LocationSearch
-          onSelect={handleSelect}
-          disabled={loading}
-          selectedPlaceName={location?.name ?? null}
-          inputRef={locationSearchRef}
+    <div
+      className={`map-first-app ${panelOpen ? "map-first-app--panel-open" : ""}`}
+      style={
+        {
+          "--weather-chrome-bottom": `${chromeBottomPx}px`,
+        } as CSSProperties
+      }
+      data-testid="weather-app"
+    >
+      <div className="map-first-main" data-testid="map-first-main">
+        <RainRadarLazy
+          latitude={mapLatitude}
+          longitude={mapLongitude}
+          placeName={mapPlaceName}
+          mapFirst
+          layoutEpoch={layoutEpoch}
         />
-        <GeolocationButton
-          disabled={loading}
-          onError={setGeoError}
-          onResult={(result) => {
-            if (result.ok) {
-              handleSelect(result);
-            }
-          }}
-        />
-        <GeolocationAlert message={geoError} />
-      </section>
 
-      {!location ? (
-        <p className="text-sm text-[var(--muted)]" data-testid="weather-prompt">
-          Zoek een plaats of gebruik je locatie om het actuele weer te zien.
-        </p>
-      ) : null}
-
-      {showSkeleton ? <WeatherSkeleton /> : null}
-
-      {error?.code === "out_of_domain" ? (
-        <AppAlert
-          message={error.message}
-          testId="weather-domain-alert"
-        >
-          <button
-            type="button"
-            className="focus-ring text-left font-medium underline decoration-[var(--error-fg)] underline-offset-2"
-            onClick={() => locationSearchRef.current?.focus()}
-          >
-            Zoek een plaats in Nederland
-          </button>
-        </AppAlert>
-      ) : null}
-
-      {error && error.code !== "out_of_domain" ? (
-        <WeatherErrorBanner
-          message={error.message}
-          onRetry={
-            location && weatherErrorAllowsRetry(error.code)
-              ? () => void fetchWeather(location)
-              : undefined
-          }
-        />
-      ) : null}
-
-      <StaleDataNotice visible={Boolean(showContent && stale)} />
-
-      {showContent ? (
-        <div
-          className={`flex flex-col gap-6 ${showInitialLoadOverlay ? "opacity-60" : ""}`}
-          aria-busy={showInitialLoadOverlay || undefined}
-        >
-          <CurrentWeatherCard placeName={location.name} forecast={forecast} />
-          {stationData ? (
-            <MeasuredWeatherCard data={stationData} />
-          ) : stationNotice ? (
-            <StationDataNotice message={stationNotice} />
-          ) : null}
-          <Forecast48h forecast={forecast} />
-          <RainRadarLazy
-            latitude={location.latitude}
-            longitude={location.longitude}
-            placeName={location.name}
+        <div className="map-first-search-overlay" data-testid="map-search-overlay">
+          <p className="map-first-brand">
+            <span className="map-first-brand__mark" aria-hidden>
+              K
+            </span>
+            <span>
+              <span className="map-first-brand__title">KNMI Weer</span>
+              <span className="map-first-brand__subtitle">
+                Persoonlijk weeroverzicht
+              </span>
+            </span>
+          </p>
+          <LocationSearch
+            onSelect={handleSelect}
+            disabled={loading}
+            selectedPlaceName={location?.name ?? null}
+            inputRef={locationSearchRef}
           />
+          <div className="map-first-search-geo flex flex-col gap-2">
+            <GeolocationButton
+              disabled={loading}
+              onError={setGeoError}
+              onResult={handleGeoResult}
+            />
+            <GeolocationAlert message={geoError} />
+          </div>
         </div>
+      </div>
+
+      {layoutReady && isDesktopLayout ? (
+        <WeatherSidePanel
+          open={panelOpen}
+          onOpenChange={(open) => {
+            setPanelOpen(open);
+            window.requestAnimationFrame(() => bumpLayout());
+          }}
+          onLayoutSettled={bumpLayout}
+        >
+          <WeatherDetailsContent {...weatherDetailsProps} />
+        </WeatherSidePanel>
+      ) : null}
+
+      {layoutReady && !isDesktopLayout ? (
+        <WeatherBottomSheet
+          snap={sheetSnap}
+          onSnapChange={(next) => {
+            setSheetSnap(next);
+            window.requestAnimationFrame(() => bumpLayout());
+          }}
+          onLayoutSettled={bumpLayout}
+          onVisibleHeightChange={setChromeBottomPx}
+          peek={
+            location && forecast ? (
+              <WeatherPeekBar placeName={location.name} forecast={forecast} />
+            ) : (
+              <p
+                className="px-4 py-3 text-sm text-[var(--muted)]"
+                data-testid="weather-prompt"
+              >
+                Zoek een plaats of gebruik je locatie om het actuele weer te zien.
+              </p>
+            )
+          }
+        >
+          <WeatherDetailsContent {...weatherDetailsProps} />
+        </WeatherBottomSheet>
       ) : null}
     </div>
   );

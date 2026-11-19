@@ -115,7 +115,7 @@ function ForecastDesktopTable({
   totalHours: number;
 }) {
   return (
-    <div className="mt-6 hidden md:block" data-testid="forecast-table-wrap">
+    <div className="mt-6 overflow-x-auto" data-testid="forecast-table-wrap">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-[var(--muted)]">
           {showAllHours

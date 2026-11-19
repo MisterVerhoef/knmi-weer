@@ -34,6 +34,9 @@ type RainRadarMapProps = {
   placeName: string;
   frameUrl: string | null;
   frameTime: string | null;
+  className?: string;
+  /** Increment after surrounding layout changes (panel/sheet) to refit NL bounds. */
+  layoutEpoch?: number;
 };
 
 function addBaseMap(map: L.Map): { pdok: L.TileLayer; osm: L.TileLayer } {
@@ -91,6 +94,8 @@ export function RainRadarMap({
   placeName,
   frameUrl,
   frameTime,
+  className,
+  layoutEpoch,
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -120,21 +125,23 @@ export function RainRadarMap({
     map.attributionControl.setPrefix(false);
     map.attributionControl.addAttribution(MAP_ATTRIBUTION);
 
-    const marker = L.circleMarker([latitude, longitude], {
-      radius: 8,
-      color: "var(--foreground)",
-      weight: 2,
-      fillColor: "#ffffff",
-      fillOpacity: 0.95,
-    });
-    marker.addTo(map);
-
-    marker.bindTooltip(placeName, {
-      permanent: true,
-      direction: "top",
-      offset: [0, -10],
-      className: "radar-marker-label",
-    });
+    let marker: L.CircleMarker | null = null;
+    if (placeName) {
+      marker = L.circleMarker([latitude, longitude], {
+        radius: 8,
+        color: "var(--foreground)",
+        weight: 2,
+        fillColor: "#ffffff",
+        fillOpacity: 0.95,
+      });
+      marker.addTo(map);
+      marker.bindTooltip(placeName, {
+        permanent: true,
+        direction: "top",
+        offset: [0, -10],
+        className: "radar-marker-label",
+      });
+    }
 
     mapRef.current = map;
     markerRef.current = marker;
@@ -179,7 +186,32 @@ export function RainRadarMap({
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !markerRef.current) {
+    if (!map) {
+      return;
+    }
+    if (!placeName) {
+      if (markerRef.current) {
+        map.removeLayer(markerRef.current);
+        markerRef.current = null;
+      }
+      return;
+    }
+    if (!markerRef.current) {
+      const marker = L.circleMarker([latitude, longitude], {
+        radius: 8,
+        color: "var(--foreground)",
+        weight: 2,
+        fillColor: "#ffffff",
+        fillOpacity: 0.95,
+      });
+      marker.addTo(map);
+      marker.bindTooltip(placeName, {
+        permanent: true,
+        direction: "top",
+        offset: [0, -10],
+        className: "radar-marker-label",
+      });
+      markerRef.current = marker;
       return;
     }
     markerRef.current.setLatLng([latitude, longitude]);
@@ -212,10 +244,26 @@ export function RainRadarMap({
     overlayRef.current = overlay;
   }, [frameUrl, frameTime]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !container || layoutEpoch === undefined) {
+      return;
+    }
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        clampViewToNl(map, container);
+      });
+    });
+  }, [layoutEpoch]);
+
   return (
     <div
       ref={containerRef}
-      className="h-[min(55vh,22rem)] w-full overflow-hidden rounded-lg border border-[var(--border)]"
+      className={
+        className ??
+        "h-[min(55vh,22rem)] w-full overflow-hidden rounded-lg border border-[var(--border)]"
+      }
       data-testid="rain-radar-map"
       role="img"
       aria-label={
