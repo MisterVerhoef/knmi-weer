@@ -23,6 +23,7 @@ type RainRadarSectionProps = {
   mapFirst?: boolean;
   layoutEpoch?: number;
   fitPadding?: MapFitPadding;
+  hideMapChrome?: boolean;
 };
 
 type RadarLoadState =
@@ -45,6 +46,7 @@ export function RainRadarSection({
   mapFirst = false,
   layoutEpoch,
   fitPadding,
+  hideMapChrome,
 }: RainRadarSectionProps) {
   const [loadState, setLoadState] = useState<RadarLoadState>({ status: "idle" });
   const [index, setIndex] = useState(0);
@@ -268,34 +270,42 @@ export function RainRadarSection({
       ? "Radar loopt achter"
       : null;
 
-  const controls = loadState.status === "ready" && times.length > 0 && (
-    <RainRadarControls
-      times={times}
-      index={index}
-      playing={playing}
-      onIndexChange={(next) => {
-        setPlaying(false);
-        setIndex(next);
-      }}
-      onTogglePlay={handleTogglePlay}
-      onStepBack={() => {
-        setPlaying(false);
-        setIndex((value) => Math.max(0, value - 1));
-      }}
-      onStepForward={() => {
-        setPlaying(false);
-        setIndex((value) => Math.min(times.length - 1, value + 1));
-      }}
-      disabled={Boolean(frameLoadError)}
-      playDisabled={prefersReducedMotion}
-      lagNotice={frameLagNotice}
-      anonFootnote={
-        showAnonFootnote
-          ? "Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP)."
-          : null
-      }
-    />
-  );
+  const controlsProps = {
+    times,
+    index,
+    playing,
+    onIndexChange: (next: number) => {
+      setPlaying(false);
+      setIndex(next);
+    },
+    onTogglePlay: handleTogglePlay,
+    onStepBack: () => {
+      setPlaying(false);
+      setIndex((value) => Math.max(0, value - 1));
+    },
+    onStepForward: () => {
+      setPlaying(false);
+      setIndex((value) => Math.min(times.length - 1, value + 1));
+    },
+    disabled: Boolean(frameLoadError),
+    playDisabled: prefersReducedMotion,
+    lagNotice: frameLagNotice,
+    anonFootnote: showAnonFootnote
+      ? "Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP)."
+      : null,
+  } as const;
+
+  const controls =
+    loadState.status === "ready" && times.length > 0 ? (
+      <RainRadarControls {...controlsProps} mapFirst={mapFirst} />
+    ) : null;
+
+  const hasStatusNotices =
+    prefersReducedMotion ||
+    loadState.status === "loading" ||
+    loadState.status === "error" ||
+    Boolean(frameLoadError) ||
+    showEmptyWindow;
 
   const statusBlocks = (
     <>
@@ -388,7 +398,7 @@ export function RainRadarSection({
           Regenradar
         </h2>
         <div className="map-first-map-surface">{mapNode}</div>
-        {mapFirst && noticesHost
+        {mapFirst && noticesHost && hasStatusNotices
           ? createPortal(
               <div className="map-first-notices" data-testid="rain-radar-status">
                 {statusBlocks}
@@ -397,13 +407,13 @@ export function RainRadarSection({
             )
           : null}
         <div className="map-first-chrome-layer" data-testid="rain-radar-ui-layer">
-          {loadState.status === "ready" && times.length > 0 ? (
+          {loadState.status === "ready" && times.length > 0 && !hideMapChrome ? (
             <div
-              className="rain-radar-chrome-overlay"
+              className="rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first"
               data-testid="rain-radar-chrome"
             >
               {controls}
-              <RainRadarLegend />
+              <RainRadarLegend mapFirst />
             </div>
           ) : null}
         </div>

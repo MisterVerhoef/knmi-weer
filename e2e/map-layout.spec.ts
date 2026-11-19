@@ -110,12 +110,17 @@ test.describe("map-first layout @desktop", () => {
   }) => {
     await openAmsterdamOnMap(page);
     const geo = await page.getByTestId("geolocation-button").boundingBox();
-    const notices = await page
-      .getByTestId("map-first-notices-root")
-      .boundingBox();
     expect(geo).not.toBeNull();
-    expect(notices).not.toBeNull();
-    expect(notices!.y).toBeGreaterThanOrEqual(geo!.y + geo!.height - 2);
+    const hasNotices = await page
+      .getByTestId("map-first-notices-root")
+      .evaluate((el) => el.childElementCount > 0);
+    if (hasNotices) {
+      const notices = await page
+        .getByTestId("map-first-notices-root")
+        .boundingBox();
+      expect(notices).not.toBeNull();
+      expect(notices!.y).toBeGreaterThanOrEqual(geo!.y + geo!.height - 2);
+    }
 
     const status = page.getByTestId("rain-radar-status");
     if (await status.isVisible()) {
@@ -223,6 +228,11 @@ test.describe("map-first layout @mobile", () => {
       "data-sheet-snap",
       "expanded",
     );
+    await expect(page.getByTestId("weather-app")).toHaveAttribute(
+      "data-sheet-snap",
+      "expanded",
+    );
+    await expect(page.getByTestId("rain-radar-chrome")).toBeHidden();
     await expect(page.getByTestId("current-weather-card")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("weather-bottom-sheet")).toHaveAttribute(
@@ -240,5 +250,60 @@ test.describe("map-first layout @mobile", () => {
     await expect(page.getByTestId("disclaimer")).toContainText(
       "Geen officieel KNMI-product",
     );
+  });
+});
+
+test.describe("map-first mobile peek 375x667", () => {
+  test.use({ viewport: { width: 375, height: 667 } });
+
+  test.beforeEach(({ }, testInfo) => {
+    test.skip(
+      testInfo.project.name !== "mobile-chrome",
+      "Alleen op mobiel project",
+    );
+  });
+
+  test("laat minstens de helft van de kaart zichtbaar en zoom niet bedekt", async ({
+    page,
+  }) => {
+    await openAmsterdamOnMap(page);
+    await expect(page.getByTestId("weather-peek-bar")).toBeVisible();
+    await expect(
+      page.locator('[data-testid="rain-radar-controls"][data-variant="map-first"]'),
+    ).toBeVisible();
+
+    const viewportHeight = 667;
+    const search = page.getByTestId("map-search-overlay");
+    const chrome = page.getByTestId("rain-radar-chrome");
+    const peek = page.getByTestId("weather-bottom-sheet");
+    const searchBox = await search.boundingBox();
+    const chromeBox = await chrome.boundingBox();
+    expect(searchBox).not.toBeNull();
+    expect(chromeBox).not.toBeNull();
+
+    const visibleTop = searchBox!.y + searchBox!.height;
+    const visibleBottom = chromeBox!.y;
+    const visibleMapHeight = visibleBottom - visibleTop;
+    const peekBox = await peek.boundingBox();
+    expect(peekBox).not.toBeNull();
+    const mapStripHeight = peekBox!.y - (searchBox!.y + searchBox!.height);
+    expect(mapStripHeight).toBeGreaterThanOrEqual(viewportHeight * 0.5 - 6);
+    expect(visibleMapHeight).toBeGreaterThanOrEqual(viewportHeight * 0.38);
+
+    const zoomIn = page.locator(".leaflet-control-zoom-in");
+    await expect(zoomIn).toBeVisible();
+    const zoomHit = await zoomIn.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const top = document.elementFromPoint(x, y);
+      if (!top) {
+        return { ok: false };
+      }
+      return { ok: el.contains(top) || top === el, tag: top.tagName };
+    });
+    expect(zoomHit.ok, JSON.stringify(zoomHit)).toBe(true);
+
+    await expectHitTargetAboveRadar(page, zoomIn);
   });
 });

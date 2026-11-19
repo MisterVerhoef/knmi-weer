@@ -55,7 +55,12 @@ test.describe("regenradar", () => {
     await openAmsterdamOnMap(page);
     await expect(page.getByTestId("rain-radar-map")).toBeVisible();
     await expect(page.getByTestId("rain-radar-legend")).toBeVisible();
-    await expect(page.getByText("0,2")).toBeVisible();
+    const width = page.viewportSize()?.width ?? 1280;
+    if (width >= 1024) {
+      await expect(page.getByText("0,2")).toBeVisible();
+    } else {
+      await expect(page.getByTestId("rain-radar-legend-toggle")).toBeVisible();
+    }
     await expect(page.getByTestId("rain-radar-slider")).toBeVisible();
     await expect(page.getByTestId("rain-radar-play")).toBeEnabled({
       timeout: 15_000,

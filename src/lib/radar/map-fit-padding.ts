@@ -31,9 +31,9 @@ export function mapFitPaddingForLayout(options: {
   }
 
   return {
-    top: 168,
+    top: 72,
     right: 12,
-    bottom: chromeBottomPx + 220,
+    bottom: chromeBottomPx + 72,
     left: 12,
   };
 }

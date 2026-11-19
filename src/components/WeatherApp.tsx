@@ -312,6 +312,7 @@ export function WeatherApp() {
           "--weather-chrome-bottom": `${chromeBottomPx}px`,
         } as CSSProperties
       }
+      data-sheet-snap={sheetSnap}
       data-testid="weather-app"
     >
       <div className="map-first-main" data-testid="map-first-main">
@@ -332,7 +333,7 @@ export function WeatherApp() {
                 {panelOpen ? "Verberg weer" : "Toon weer"}
               </button>
             ) : null}
-            <p className="map-first-brand">
+            <p className="map-first-brand hidden lg:flex">
               <span className="map-first-brand__mark" aria-hidden>
                 K
               </span>
@@ -343,20 +344,42 @@ export function WeatherApp() {
                 </span>
               </span>
             </p>
-            <LocationSearch
-              onSelect={handleSelect}
-              disabled={loading}
-              selectedPlaceName={location?.name ?? null}
-              inputRef={locationSearchRef}
-            />
-            <div className="map-first-search-geo flex flex-col gap-2">
-              <GeolocationButton
-                disabled={loading}
-                onError={setGeoError}
-                onResult={handleGeoResult}
-              />
-              <GeolocationAlert message={geoError} />
-            </div>
+            {isDesktopLayout ? (
+              <>
+                <LocationSearch
+                  onSelect={handleSelect}
+                  disabled={loading}
+                  selectedPlaceName={location?.name ?? null}
+                  inputRef={locationSearchRef}
+                />
+                <div className="map-first-search-geo flex flex-col gap-2">
+                  <GeolocationButton
+                    disabled={loading}
+                    onError={setGeoError}
+                    onResult={handleGeoResult}
+                  />
+                  <GeolocationAlert message={geoError} />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="map-first-search-row">
+                  <LocationSearch
+                    onSelect={handleSelect}
+                    disabled={loading}
+                    selectedPlaceName={location?.name ?? null}
+                    inputRef={locationSearchRef}
+                  />
+                  <GeolocationButton
+                    disabled={loading}
+                    onError={setGeoError}
+                    onResult={handleGeoResult}
+                    variant="icon"
+                  />
+                </div>
+                <GeolocationAlert message={geoError} />
+              </>
+            )}
             <div
               id="map-first-notices-root"
               className="map-first-notices-root"
@@ -372,6 +395,7 @@ export function WeatherApp() {
           mapFirst
           layoutEpoch={layoutEpoch}
           fitPadding={mapFitPadding}
+          hideMapChrome={!isDesktopLayout && sheetSnap === "expanded"}
         />
       </div>
 

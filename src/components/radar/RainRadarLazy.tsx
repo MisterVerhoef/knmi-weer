@@ -29,6 +29,7 @@ type RainRadarLazyProps = {
   mapFirst?: boolean;
   layoutEpoch?: number;
   fitPadding?: MapFitPadding;
+  hideMapChrome?: boolean;
 };
 
 export function RainRadarLazy({
@@ -38,6 +39,7 @@ export function RainRadarLazy({
   mapFirst,
   layoutEpoch,
   fitPadding,
+  hideMapChrome,
 }: RainRadarLazyProps) {
   return (
     <RainRadarSection
@@ -47,6 +49,7 @@ export function RainRadarLazy({
       mapFirst={mapFirst}
       layoutEpoch={layoutEpoch}
       fitPadding={fitPadding}
+      hideMapChrome={hideMapChrome}
     />
   );
 }

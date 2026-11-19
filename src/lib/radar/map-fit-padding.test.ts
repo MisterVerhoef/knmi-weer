@@ -21,6 +21,6 @@ describe("mapFitPaddingForLayout", () => {
       chromeBottomPx: 140,
       viewportWidth: 390,
     });
-    expect(padding.bottom).toBeGreaterThan(300);
+    expect(padding.bottom).toBeGreaterThan(180);
   });
 });

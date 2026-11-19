@@ -14,12 +14,15 @@ type GeolocationButtonProps = {
   disabled?: boolean;
   onResult: (result: GeolocationResult) => void;
   onError?: (message: string | null) => void;
+  /** Icon-only control for compact map header */
+  variant?: "default" | "icon";
 };
 
 export function GeolocationButton({
   disabled,
   onResult,
   onError,
+  variant = "default",
 }: GeolocationButtonProps) {
   const [busy, setBusy] = useState(false);
 
@@ -83,19 +86,34 @@ export function GeolocationButton({
 
   const isDisabled = disabled || busy;
 
+  const isIcon = variant === "icon";
+
   return (
     <button
       type="button"
       disabled={isDisabled}
       onClick={handleClick}
       aria-busy={busy}
-      className="focus-ring inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--background)] disabled:opacity-60 sm:w-auto"
+      aria-label={isIcon ? (busy ? "Locatie ophalen" : "Gebruik mijn locatie") : undefined}
+      className={
+        isIcon
+          ? "focus-ring geolocation-button--icon inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] hover:bg-[var(--background)] disabled:opacity-60"
+          : "focus-ring inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-sm font-medium text-[var(--foreground)] hover:bg-[var(--background)] disabled:opacity-60 sm:w-auto"
+      }
       data-testid="geolocation-button"
     >
       <IconLocate
         className={`text-[var(--accent)] ${busy ? "animate-pulse" : ""}`}
       />
-      {busy ? "Locatie ophalen…" : "Gebruik mijn locatie"}
+      {isIcon ? (
+        <span className="sr-only">
+          {busy ? "Locatie ophalen…" : "Gebruik mijn locatie"}
+        </span>
+      ) : busy ? (
+        "Locatie ophalen…"
+      ) : (
+        "Gebruik mijn locatie"
+      )}
     </button>
   );
 }

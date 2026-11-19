@@ -7,15 +7,13 @@ type GeolocationAlertProps = {
 export function GeolocationAlert({ message }: GeolocationAlertProps) {
   return (
     <div
-      className="min-h-12"
+      className={message ? "min-h-12" : "min-h-0"}
       data-testid="geolocation-alert-slot"
       aria-hidden={!message}
     >
       {message ? (
         <AppAlert message={message} testId="geolocation-alert" />
-      ) : (
-        <div className="h-0" />
-      )}
+      ) : null}
     </div>
   );
 }
