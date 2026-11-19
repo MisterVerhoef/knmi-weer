@@ -1,37 +1,23 @@
-import { chromium } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
 
-const mockForecast = {
-  location: { latitude: 52.37, longitude: 4.9, timezone: "Europe/Amsterdam" },
-  current: {
-    time: "2026-11-19T14:00",
-    temperature2m: 11.2,
-    precipitation: 0.4,
-    windSpeed10m: 18.5,
-    windDirection10m: 225,
-    cloudCover: 72,
-    weatherCode: 3,
-  },
-  hourly: [
-    {
-      time: "2026-11-19T15:00",
-      temperature2m: 12,
-      precipitation: 0,
-      windSpeed10m: 15,
-      windDirection10m: 200,
-      cloudCover: 80,
-      weatherCode: 3,
-    },
-  ],
-  source: {
-    provider: "open-meteo",
-    model: "knmi_harmonie_arome_netherlands",
-    retrievedAt: "2026-11-19T13:00:00.000Z",
-  },
-};
+import { chromium, expect } from "@playwright/test";
+
+const baseURL =
+  process.env.SCREENSHOT_BASE_URL ?? "http://127.0.0.1:3100";
+
+const outDir = "/opt/cursor/artifacts";
+const radarPng = readFileSync(
+  join(process.cwd(), "e2e/fixtures/radar-frame.png"),
+);
 
 const radarTimes = {
-  times: ["2026-11-19T18:40:00Z", "2026-11-19T18:45:00Z", "2026-11-19T18:50:00Z"],
+  times: [
+    "2026-11-19T18:40:00Z",
+    "2026-11-19T18:45:00Z",
+    "2026-11-19T18:50:00Z",
+  ],
   defaultTime: "2026-11-19T18:50:00Z",
   layer: "precipitation_real_time",
   style: "rainrate-blue-to-purple/shaded",
@@ -49,22 +35,7 @@ const radarTimes = {
   },
 };
 
-const precipPng = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABW08JjAAAAF0lEQVQI12P4z8BQz0AEYBxVSFUCAAQkBfgVn0HfAAAAAElFTkSuQmCC",
-  "base64",
-);
-
-async function mockBaseline(page) {
-  await page.route("**/api/weather?*", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(mockForecast),
-    });
-  });
-  await page.route("**/api/station?*", async (route) => {
-    await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
-  });
+async function mockRadarOnly(page) {
   await page.route("**/api/radar/times", async (route) => {
     await route.fulfill({
       status: 200,
@@ -76,51 +47,70 @@ async function mockBaseline(page) {
     await route.fulfill({
       status: 200,
       contentType: "image/png",
-      body: precipPng,
-    });
-  });
-  await page.route("**/service.pdok.nl/**", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "image/png",
-      body: precipPng,
+      body: radarPng,
     });
   });
 }
 
-const baseURL = process.env.SCREENSHOT_BASE_URL ?? "http://127.0.0.1:3100";
-const outDir = "/opt/cursor/artifacts";
-
 await mkdir(outDir, { recursive: true });
 
 const browser = await chromium.launch();
-const ctxDesktop = await browser.newContext({
-  viewport: { width: 1280, height: 800 },
-});
-const desktop = await ctxDesktop.newPage();
-await mockBaseline(desktop);
-await desktop.goto(`${baseURL}/?lat=52.37&lon=4.9&naam=Amsterdam`);
-await desktop.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 20_000 });
-await desktop.waitForTimeout(1200);
-await desktop.screenshot({
-  path: `${outDir}/map-layout-desktop-1280x800.png`,
-  fullPage: false,
-});
 
-const ctxMobile = await browser.newContext({
-  viewport: { width: 390, height: 844 },
-  isMobile: true,
-  hasTouch: true,
-});
-const mobile = await ctxMobile.newPage();
-await mockBaseline(mobile);
-await mobile.goto(`${baseURL}/?lat=52.37&lon=4.9&naam=Amsterdam`);
-await mobile.getByTestId("weather-peek-bar").waitFor({ state: "visible", timeout: 20_000 });
-await mobile.waitForTimeout(1200);
-await mobile.screenshot({
-  path: `${outDir}/map-layout-mobile-390x844-peek.png`,
-  fullPage: false,
-});
+async function capture(viewport, path, waitForMobilePeek) {
+  const context = await browser.newContext({
+    viewport,
+    isMobile: viewport.width < 1024,
+    hasTouch: viewport.width < 1024,
+  });
+  const page = await context.newPage();
+  await mockRadarOnly(page);
+  await page.goto(`${baseURL}/?lat=52.37&lon=4.9&naam=Amsterdam`, {
+    waitUntil: "networkidle",
+    timeout: 60_000,
+  });
+  await page.getByTestId("rain-radar-map").waitFor({
+    state: "visible",
+    timeout: 45_000,
+  });
+  await page.getByTestId("rain-radar-chrome").waitFor({
+    state: "visible",
+    timeout: 45_000,
+  });
+  await page.getByTestId("rain-radar-overlay-img").waitFor({
+    state: "visible",
+    timeout: 45_000,
+  });
+  if (waitForMobilePeek) {
+    await page.getByTestId("weather-peek-bar").waitFor({
+      state: "visible",
+      timeout: 30_000,
+    });
+  }
+  await expect
+    .poll(() => page.getByTestId("rain-radar-map").getAttribute("data-map-zoom"))
+    .toBeTruthy();
+  const zoom = Number(
+    await page.getByTestId("rain-radar-map").getAttribute("data-map-zoom"),
+  );
+  if (zoom < 6) {
+    throw new Error(`Map zoom ${zoom} below minimum 6`);
+  }
+  await page.waitForTimeout(2500);
+  await page.screenshot({ path, fullPage: false });
+  await context.close();
+  return path;
+}
+
+const desktop = await capture(
+  { width: 1280, height: 800 },
+  `${outDir}/map-layout-desktop-1280x800.png`,
+  false,
+);
+const mobile = await capture(
+  { width: 390, height: 844 },
+  `${outDir}/map-layout-mobile-390x844-peek.png`,
+  true,
+);
 
 await browser.close();
-console.log("Saved desktop and mobile screenshots to", outDir);
+console.log(JSON.stringify({ baseURL, desktop, mobile }));

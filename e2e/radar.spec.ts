@@ -57,7 +57,9 @@ test.describe("regenradar", () => {
     await expect(page.getByTestId("rain-radar-legend")).toBeVisible();
     await expect(page.getByText("0,2")).toBeVisible();
     await expect(page.getByTestId("rain-radar-slider")).toBeVisible();
-    await expect(page.getByTestId("rain-radar-play")).toBeEnabled();
+    await expect(page.getByTestId("rain-radar-play")).toBeEnabled({
+      timeout: 15_000,
+    });
     await expect(page.getByTestId("rain-radar-clock")).toContainText("·");
     await expect(page.locator(".radar-marker-label")).toContainText("Amsterdam");
   });

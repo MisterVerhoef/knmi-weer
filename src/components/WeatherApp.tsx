@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -10,6 +11,7 @@ import {
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { mapFitPaddingForLayout } from "@/lib/radar/map-fit-padding";
 import { useMediaQuery } from "@/lib/use-media-query";
 
 import {
@@ -62,7 +64,7 @@ export function WeatherApp() {
     useState<StationObservationResponse | null>(null);
   const [stationNotice, setStationNotice] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(true);
   const [sheetSnap, setSheetSnap] = useState<BottomSheetSnap>("peek");
   const [layoutEpoch, setLayoutEpoch] = useState(0);
   const [chromeBottomPx, setChromeBottomPx] = useState(DEFAULT_CHROME_BOTTOM_PX);
@@ -80,6 +82,31 @@ export function WeatherApp() {
   const bumpLayout = useCallback(() => {
     setLayoutEpoch((value) => value + 1);
   }, []);
+
+  const mapFitPadding = useMemo(() => {
+    if (typeof window === "undefined") {
+      return mapFitPaddingForLayout({
+        isDesktop: true,
+        panelOpen: true,
+        chromeBottomPx,
+        viewportWidth: 1280,
+      });
+    }
+    return mapFitPaddingForLayout({
+      isDesktop: isDesktopLayout,
+      panelOpen,
+      chromeBottomPx,
+      viewportWidth: window.innerWidth,
+    });
+  }, [isDesktopLayout, panelOpen, chromeBottomPx]);
+
+  useEffect(() => {
+    if (!layoutReady) {
+      return;
+    }
+    const id = window.requestAnimationFrame(() => bumpLayout());
+    return () => window.cancelAnimationFrame(id);
+  }, [layoutReady, isDesktopLayout, panelOpen, chromeBottomPx, mapFitPadding, bumpLayout]);
 
   useEffect(() => {
     forecastRef.current = forecast;
@@ -294,6 +321,7 @@ export function WeatherApp() {
           placeName={mapPlaceName}
           mapFirst
           layoutEpoch={layoutEpoch}
+          fitPadding={mapFitPadding}
         />
 
         <div className="map-first-search-overlay" data-testid="map-search-overlay">

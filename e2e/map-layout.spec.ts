@@ -30,6 +30,42 @@ test.describe("map-first layout @desktop", () => {
     expect(mapBox!.height).toBeGreaterThan(500);
   });
 
+  test("zoomt NL in met minZoom en zichtbare radarbesturing", async ({
+    page,
+  }) => {
+    await openAmsterdamOnMap(page);
+    await expect(page.getByTestId("weather-panel-toggle")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    const map = page.getByTestId("rain-radar-map");
+    await expect
+      .poll(() => map.getAttribute("data-map-zoom"), { timeout: 10_000 })
+      .toBeTruthy();
+    const zoom = Number(await map.getAttribute("data-map-zoom"));
+    const minZoom = Number(await map.getAttribute("data-map-min-zoom"));
+    expect(zoom).toBeGreaterThanOrEqual(minZoom);
+
+    await expect(page.getByTestId("rain-radar-chrome")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-controls")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-legend")).toBeVisible();
+
+    const radarImg = page.getByTestId("rain-radar-overlay-img");
+    await expect(radarImg).toBeVisible();
+    await expect
+      .poll(async () => radarImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
+      .toBeGreaterThan(0);
+
+    const search = page.getByTestId("map-search-overlay");
+    const zoomCtl = page.locator(".leaflet-control-zoom");
+    const searchBox = await search.boundingBox();
+    const zoomBox = await zoomCtl.boundingBox();
+    expect(searchBox).not.toBeNull();
+    expect(zoomBox).not.toBeNull();
+    expect(zoomBox!.x).toBeGreaterThan(searchBox!.x + searchBox!.width * 0.45);
+    expect(zoomBox!.y).toBeGreaterThanOrEqual(searchBox!.y + searchBox!.height - 4);
+  });
+
   test("paneel openen en sluiten met Escape", async ({ page }) => {
     await openAmsterdamOnMap(page);
     await openWeatherPanelDesktop(page);
@@ -65,6 +101,13 @@ test.describe("map-first layout @mobile", () => {
   test("peek en sheet uitklappen", async ({ page }) => {
     await openAmsterdamOnMap(page);
     await expect(page.getByTestId("weather-peek-bar")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-chrome")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-controls")).toBeVisible();
+    const map = page.getByTestId("rain-radar-map");
+    const zoom = Number(await map.getAttribute("data-map-zoom"));
+    const minZoom = Number(await map.getAttribute("data-map-min-zoom"));
+    expect(zoom).toBeGreaterThanOrEqual(minZoom);
+
     const chrome = page.getByTestId("rain-radar-chrome");
     const peek = page.getByTestId("weather-bottom-sheet");
     const chromeBox = await chrome.boundingBox();

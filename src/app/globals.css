@@ -128,7 +128,7 @@ body {
 }
 
 .rain-radar-section--map-first {
-  isolation: isolate;
+  position: relative;
 }
 
 .rain-radar-status-overlay {
@@ -152,15 +152,15 @@ body {
   position: absolute;
   left: 0.75rem;
   right: 0.75rem;
-  z-index: 24;
-  max-width: 36rem;
+  z-index: 800;
+  max-width: min(36rem, calc(100% - 1.5rem));
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
   padding: 0.75rem;
   border-radius: 0.75rem;
   border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--card) 94%, transparent);
+  background: color-mix(in srgb, var(--card) 96%, transparent);
   box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
   pointer-events: auto;
   bottom: max(0.75rem, env(safe-area-inset-bottom));
@@ -168,10 +168,15 @@ body {
 
 @media (max-width: 1023px) {
   .rain-radar-chrome-overlay {
+    position: fixed;
+    left: 0.75rem;
+    right: 0.75rem;
+    max-width: none;
     bottom: calc(var(--weather-chrome-bottom, 7rem) + 0.5rem);
-    max-height: min(40vh, 20rem);
+    max-height: min(42vh, 22rem);
     overflow: auto;
     overscroll-behavior: contain;
+    z-index: 30;
   }
 }
 
@@ -314,6 +319,32 @@ body {
   margin: 0;
   padding: 2px 6px;
   border-radius: 0.25rem 0 0 0;
+}
+
+.rain-radar-map--fullscreen .leaflet-top.leaflet-right {
+  top: 14rem;
+  right: 0.75rem;
+  z-index: 700;
+}
+
+@media (min-width: 1024px) {
+  .map-first-app--panel-open .rain-radar-map--fullscreen .leaflet-top.leaflet-right {
+    right: 0.75rem;
+  }
+}
+
+.rain-radar-map--fullscreen .leaflet-control-zoom a {
+  background: color-mix(in srgb, var(--card) 96%, transparent);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+.rain-radar-map--fullscreen .leaflet-image-layer {
+  pointer-events: none;
+}
+
+.rain-radar-map--fullscreen .leaflet-image-layer img {
+  pointer-events: none;
 }
 
 .focus-ring:focus {

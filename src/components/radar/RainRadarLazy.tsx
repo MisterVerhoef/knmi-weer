@@ -20,12 +20,15 @@ const RainRadarSection = dynamic(
   },
 );
 
+import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
+
 type RainRadarLazyProps = {
   latitude: number;
   longitude: number;
   placeName: string;
   mapFirst?: boolean;
   layoutEpoch?: number;
+  fitPadding?: MapFitPadding;
 };
 
 export function RainRadarLazy({
@@ -34,6 +37,7 @@ export function RainRadarLazy({
   placeName,
   mapFirst,
   layoutEpoch,
+  fitPadding,
 }: RainRadarLazyProps) {
   return (
     <RainRadarSection
@@ -42,6 +46,7 @@ export function RainRadarLazy({
       placeName={placeName}
       mapFirst={mapFirst}
       layoutEpoch={layoutEpoch}
+      fitPadding={fitPadding}
     />
   );
 }

@@ -6,6 +6,7 @@ import { FRAME_HOLD_LAST_MS, FRAME_PLAY_MS } from "@/lib/radar/constants";
 import { resolveRadarErrorMessage } from "@/lib/radar/errors-client";
 import type { RadarErrorCode } from "@/lib/radar/errors";
 import { radarBlobHasPrecipitation } from "@/lib/radar/frame-precipitation";
+import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
 import type { RadarTimesPayload } from "@/lib/radar/wms";
 
 import { AppAlert } from "../AppAlert";
@@ -20,6 +21,7 @@ type RainRadarSectionProps = {
   placeName: string;
   mapFirst?: boolean;
   layoutEpoch?: number;
+  fitPadding?: MapFitPadding;
 };
 
 type RadarLoadState =
@@ -41,6 +43,7 @@ export function RainRadarSection({
   placeName,
   mapFirst = false,
   layoutEpoch,
+  fitPadding,
 }: RainRadarSectionProps) {
   const [loadState, setLoadState] = useState<RadarLoadState>({ status: "idle" });
   const [index, setIndex] = useState(0);
@@ -310,6 +313,10 @@ export function RainRadarSection({
         frameUrl={frameUrl}
         frameTime={currentTime}
         layoutEpoch={layoutEpoch}
+        fitPadding={fitPadding}
+        onFrameOverlayError={() =>
+          setFrameLoadError(resolveRadarErrorMessage("upstream_error"))
+        }
         className={
           mapFirst
             ? "rain-radar-map--fullscreen h-full w-full overflow-hidden rounded-none border-0"
@@ -324,6 +331,7 @@ export function RainRadarSection({
         frameUrl={null}
         frameTime={null}
         layoutEpoch={layoutEpoch}
+        fitPadding={fitPadding}
         className="rain-radar-map--fullscreen h-full w-full overflow-hidden rounded-none border-0"
       />
     ) : null;

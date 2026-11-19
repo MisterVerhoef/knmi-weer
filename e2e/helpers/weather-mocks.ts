@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, type Page } from "@playwright/test";
 
 export const mockForecast = {
@@ -56,9 +59,8 @@ export const radarTimes = {
   },
 };
 
-export const precipPng = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABW08JjAAAAF0lEQVQI12P4z8BQz0AEYBxVSFUCAAQkBfgVn0HfAAAAAElFTkSuQmCC",
-  "base64",
+export const precipPng = readFileSync(
+  join(process.cwd(), "e2e/fixtures/radar-frame.png"),
 );
 
 export const amsterdamSuggestion = {
@@ -130,6 +132,20 @@ export async function openAmsterdamOnMap(page: Page) {
   });
   await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
   await page.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 15_000 });
+  await expect(page.getByTestId("rain-radar-chrome")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("rain-radar-overlay-img")).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect
+    .poll(
+      () =>
+        page.getByTestId("rain-radar-overlay-img").evaluate((el) => {
+          const img = el as HTMLImageElement;
+          return img.complete && img.naturalWidth > 0;
+        }),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
 }
 
 export async function openWeatherPanelDesktop(page: Page) {

@@ -5,6 +5,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { RADAR_NL_BBOX } from "@/lib/radar/constants";
+import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
 import {
   RADAR_MAP_FIT_MAX_ZOOM,
   RADAR_MAP_MAX_ZOOM,
@@ -37,46 +38,75 @@ type RainRadarMapProps = {
   className?: string;
   /** Increment after surrounding layout changes (panel/sheet) to refit NL bounds. */
   layoutEpoch?: number;
+  fitPadding?: MapFitPadding;
+  onFrameOverlayError?: () => void;
 };
 
+const PDOK_TILE_ERROR_THRESHOLD = 8;
+
 function addBaseMap(map: L.Map): { pdok: L.TileLayer; osm: L.TileLayer } {
+  const osm = L.tileLayer(OSM_URL, {
+    maxZoom: RADAR_MAP_MAX_ZOOM,
+    minZoom: RADAR_MAP_MIN_ZOOM,
+    attribution: "",
+    opacity: 0.55,
+  });
+
   const pdok = L.tileLayer(PDOK_BRT_URL, {
     maxZoom: RADAR_MAP_MAX_ZOOM,
     minZoom: RADAR_MAP_MIN_ZOOM,
     attribution: "",
   });
 
-  const osm = L.tileLayer(OSM_URL, {
-    maxZoom: RADAR_MAP_MAX_ZOOM,
-    minZoom: RADAR_MAP_MIN_ZOOM,
-    attribution: "",
-  });
-
+  osm.addTo(map);
   pdok.addTo(map);
 
-  let switched = false;
+  let pdokErrors = 0;
+  let pdokRemoved = false;
   pdok.on("tileerror", () => {
-    if (switched) {
-      return;
+    pdokErrors += 1;
+    if (!pdokRemoved && pdokErrors >= PDOK_TILE_ERROR_THRESHOLD) {
+      pdokRemoved = true;
+      map.removeLayer(pdok);
+      osm.setOpacity(1);
     }
-    switched = true;
-    map.removeLayer(pdok);
-    osm.addTo(map);
   });
 
   return { pdok, osm };
 }
 
-function clampViewToNl(map: L.Map, container: HTMLElement): void {
+function clampViewToNl(
+  map: L.Map,
+  container: HTMLElement,
+  fitPadding?: MapFitPadding,
+): void {
   map.invalidateSize({ animate: false });
+  const pad = fitPadding ?? { top: 16, right: 16, bottom: 16, left: 16 };
   map.fitBounds(NL_BOUNDS, {
-    padding: [12, 12],
+    paddingTopLeft: [pad.left, pad.top],
+    paddingBottomRight: [pad.right, pad.bottom],
     maxZoom: RADAR_MAP_FIT_MAX_ZOOM,
     animate: false,
   });
 
   if (map.getZoom() < RADAR_MAP_MIN_ZOOM) {
     map.setZoom(RADAR_MAP_MIN_ZOOM);
+  }
+
+  const visible = map.getBounds();
+  const visibleSpan = visible
+    .getNorthEast()
+    .distanceTo(visible.getSouthWest());
+  const nlSpan = NL_BOUNDS.getNorthEast().distanceTo(NL_BOUNDS.getSouthWest());
+  if (visibleSpan > nlSpan * 2.2) {
+    map.fitBounds(NL_BOUNDS, {
+      padding: [48, 48],
+      maxZoom: RADAR_MAP_FIT_MAX_ZOOM,
+      animate: false,
+    });
+    if (map.getZoom() < RADAR_MAP_MIN_ZOOM) {
+      map.setZoom(RADAR_MAP_MIN_ZOOM);
+    }
   }
 
   const center = map.getCenter();
@@ -96,12 +126,25 @@ export function RainRadarMap({
   frameTime,
   className,
   layoutEpoch,
+  fitPadding,
+  onFrameOverlayError,
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const overlayRef = useRef<L.ImageOverlay | null>(null);
   const markerRef = useRef<L.CircleMarker | null>(null);
   const initialViewAppliedRef = useRef(false);
+  const lastLayoutWidthRef = useRef(0);
+  const fitPaddingRef = useRef(fitPadding);
+  const onFrameOverlayErrorRef = useRef(onFrameOverlayError);
+
+  useEffect(() => {
+    fitPaddingRef.current = fitPadding;
+  }, [fitPadding]);
+
+  useEffect(() => {
+    onFrameOverlayErrorRef.current = onFrameOverlayError;
+  }, [onFrameOverlayError]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -118,9 +161,16 @@ export function RainRadarMap({
       maxBoundsViscosity: 1,
       scrollWheelZoom: true,
       attributionControl: true,
+      zoomControl: false,
     });
 
     addBaseMap(map);
+
+    L.control
+      .zoom({
+        position: "topright",
+      })
+      .addTo(map);
 
     map.attributionControl.setPrefix(false);
     map.attributionControl.addAttribution(MAP_ATTRIBUTION);
@@ -155,7 +205,7 @@ export function RainRadarMap({
       if (clientWidth < 32 || clientHeight < 32) {
         return;
       }
-      clampViewToNl(map, container);
+      clampViewToNl(map, container, fitPaddingRef.current);
       initialViewAppliedRef.current = true;
     };
 
@@ -166,10 +216,16 @@ export function RainRadarMap({
     });
 
     const resizeObserver = new ResizeObserver(() => {
+      const { clientWidth } = container;
       if (!initialViewAppliedRef.current) {
         applyInitialView();
-      } else {
-        map.invalidateSize({ animate: false });
+        lastLayoutWidthRef.current = clientWidth;
+        return;
+      }
+      map.invalidateSize({ animate: false });
+      if (Math.abs(clientWidth - lastLayoutWidthRef.current) > 48) {
+        lastLayoutWidthRef.current = clientWidth;
+        clampViewToNl(map, container, fitPaddingRef.current);
       }
     });
     resizeObserver.observe(container);
@@ -236,11 +292,25 @@ export function RainRadarMap({
     const overlay = L.imageOverlay(frameUrl, NL_BOUNDS, {
       opacity: RADAR_OVERLAY_OPACITY,
       interactive: false,
-      alt: frameTime
-        ? `Regenradar ${frameTime}`
-        : "Regenradar neerslag intensiteit",
+      alt: "",
     });
     overlay.addTo(map);
+    const img = overlay.getElement() as HTMLImageElement | undefined;
+    if (img) {
+      img.alt = "";
+      img.title = "";
+      img.setAttribute("aria-hidden", "true");
+      img.dataset.testid = "rain-radar-overlay-img";
+      img.onerror = () => {
+        window.requestAnimationFrame(() => {
+          if (!img.complete || img.naturalWidth === 0) {
+            map.removeLayer(overlay);
+            overlayRef.current = null;
+            onFrameOverlayErrorRef.current?.();
+          }
+        });
+      };
+    }
     overlayRef.current = overlay;
   }, [frameUrl, frameTime]);
 
@@ -252,10 +322,10 @@ export function RainRadarMap({
     }
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
-        clampViewToNl(map, container);
+        clampViewToNl(map, container, fitPaddingRef.current);
       });
     });
-  }, [layoutEpoch]);
+  }, [layoutEpoch, fitPadding]);
 
   return (
     <div
