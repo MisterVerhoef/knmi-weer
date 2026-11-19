@@ -41,6 +41,48 @@ export function roundWindSpeedKmh(kmh: number): number {
   return Math.round(kmh);
 }
 
+const nlNumber = new Intl.NumberFormat("nl-NL");
+
+const nlOneDecimal = new Intl.NumberFormat("nl-NL", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
+/** Shared nl-NL number display (decimal comma). */
+export function formatNumberNl(
+  value: number,
+  options?: Intl.NumberFormatOptions,
+): string {
+  if (!options) {
+    return nlNumber.format(value);
+  }
+  return new Intl.NumberFormat("nl-NL", options).format(value);
+}
+
+export function formatIntegerNl(value: number): string {
+  return nlNumber.format(Math.round(value));
+}
+
+export function formatOneDecimalNl(value: number): string {
+  return nlOneDecimal.format(roundToOneDecimal(value));
+}
+
+export function formatMmNl(mm: number): string {
+  return `${formatOneDecimalNl(mm)} mm`;
+}
+
+export function formatTempIntegerNl(celsius: number): string {
+  return `${formatIntegerNl(celsius)}°`;
+}
+
+export function formatPercentNl(value: number): string {
+  return `${formatIntegerNl(value)} %`;
+}
+
+export function formatWindKmhNl(kmh: number): string {
+  return `${formatIntegerNl(roundWindSpeedKmh(kmh))} km/u`;
+}
+
 /**
  * Formats model time for display (expects Europe/Amsterdam local ISO fragment).
  */

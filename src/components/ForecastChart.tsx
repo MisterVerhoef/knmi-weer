@@ -1,57 +1,86 @@
 import { useMemo } from "react";
 
-import { roundToOneDecimal } from "@/lib/weather/format";
-import { takeNextHours } from "@/lib/weather/hourly";
+import { formatIntegerNl, formatOneDecimalNl } from "@/lib/weather/format";
+import {
+  chartDayBoundaryMarkers,
+  chartSixHourTickIndices,
+  takeNextHours,
+} from "@/lib/weather/hourly";
 import type { WeatherConditions } from "@/lib/weather/types";
 
 type ForecastChartProps = {
   hourly: WeatherConditions[];
 };
 
-const WIDTH = 480;
-const HEIGHT = 120;
-const PAD = { top: 12, right: 8, bottom: 24, left: 8 };
+const WIDTH = 720;
+const HEIGHT = 168;
+const PAD = { top: 28, right: 12, bottom: 40, left: 34 };
 
 export function ForecastChart({ hourly }: ForecastChartProps) {
   const slice = useMemo(() => takeNextHours(hourly), [hourly]);
 
-  const { temps, precips, tempPath, precipRects } =
-    useMemo(() => {
-      const temps = slice.map((h) => h.temperature2m);
-      const precips = slice.map((h) => h.precipitation);
-      const tempMin = Math.min(...temps);
-      const tempMax = Math.max(...temps);
-      const tempRange = Math.max(tempMax - tempMin, 1);
-      const maxPrecip = Math.max(...precips, 0.1);
+  const chart = useMemo(() => {
+    const temps = slice.map((h) => h.temperature2m);
+    const precips = slice.map((h) => h.precipitation);
+    const tempMin = Math.min(...temps);
+    const tempMax = Math.max(...temps);
+    const tempRange = Math.max(tempMax - tempMin, 1);
+    const maxPrecip = Math.max(...precips, 0.1);
 
-      const innerW = WIDTH - PAD.left - PAD.right;
-      const innerH = HEIGHT - PAD.top - PAD.bottom;
-      const barW = innerW / Math.max(slice.length, 1);
+    const innerW = WIDTH - PAD.left - PAD.right;
+    const innerH = HEIGHT - PAD.top - PAD.bottom;
+    const barW = innerW / Math.max(slice.length, 1);
 
-      const points = temps.map((t, i) => {
-        const x = PAD.left + (i + 0.5) * barW;
-        const y =
-          PAD.top + innerH - ((t - tempMin) / tempRange) * (innerH - 16) - 8;
-        return { x, y };
-      });
+    const yForTemp = (t: number) =>
+      PAD.top + innerH - ((t - tempMin) / tempRange) * (innerH - 20) - 10;
 
-      const tempPath =
-        points.length > 0
-          ? points
-              .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-              .join(" ")
-          : "";
+    const points = temps.map((t, i) => ({
+      x: PAD.left + (i + 0.5) * barW,
+      y: yForTemp(t),
+      t,
+    }));
 
-      const precipRects = precips.map((p, i) => {
-        const x = PAD.left + i * barW + barW * 0.15;
-        const w = barW * 0.7;
-        const h = (p / maxPrecip) * (innerH * 0.35);
-        const y = PAD.top + innerH - h;
-        return { x, y, w, h, p };
-      });
+    const tempPath =
+      points.length > 0
+        ? points
+            .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
+            .join(" ")
+        : "";
 
-      return { temps, precips, tempPath, precipRects };
-    }, [slice]);
+    const precipRects = precips.map((p, i) => {
+      const x = PAD.left + i * barW + barW * 0.15;
+      const w = barW * 0.7;
+      const h = (p / maxPrecip) * (innerH * 0.32);
+      const y = PAD.top + innerH - h;
+      return { x, y, w, h, p };
+    });
+
+    let minIdx = 0;
+    let maxIdx = 0;
+    temps.forEach((t, i) => {
+      if (t < temps[minIdx]!) minIdx = i;
+      if (t > temps[maxIdx]!) maxIdx = i;
+    });
+
+    const sixHourTicks = chartSixHourTickIndices(slice);
+    const dayBoundaries = chartDayBoundaryMarkers(slice);
+
+    return {
+      temps,
+      precips,
+      tempPath,
+      precipRects,
+      tempMin,
+      tempMax,
+      points,
+      minIdx,
+      maxIdx,
+      sixHourTicks,
+      dayBoundaries,
+      barW,
+      innerH,
+    };
+  }, [slice]);
 
   if (slice.length === 0) {
     return null;
@@ -66,13 +95,49 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
       <figcaption id="forecast-chart-caption" className="sr-only">
         Temperatuurverloop en neerslag voor de komende 48 uur
       </figcaption>
+      <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-[var(--muted)]">
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className="inline-block h-2.5 w-2.5 rounded-sm bg-[var(--accent)]"
+            aria-hidden
+          />
+          Temperatuur (°C)
+        </span>
+        <span
+          className="inline-flex items-center gap-1.5"
+          data-testid="forecast-chart-precip-legend"
+        >
+          <span
+            className="inline-block h-3 w-2 rounded-sm bg-[var(--accent)] opacity-30"
+            aria-hidden
+          />
+          Neerslag (mm)
+        </span>
+      </div>
       <svg
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-        className="h-auto w-full min-w-[280px] text-[var(--foreground)]"
+        className="h-auto w-full min-w-[320px] text-[var(--foreground)]"
         role="img"
         aria-hidden
       >
-        {precipRects.map((rect, i) => (
+        <text
+          x={PAD.left - 6}
+          y={chart.points[chart.minIdx]?.y ?? PAD.top}
+          textAnchor="end"
+          className="fill-[var(--muted)] text-[10px]"
+        >
+          {formatIntegerNl(chart.tempMin)}°
+        </text>
+        <text
+          x={PAD.left - 6}
+          y={chart.points[chart.maxIdx]?.y ?? PAD.top}
+          textAnchor="end"
+          className="fill-[var(--muted)] text-[10px]"
+        >
+          {formatIntegerNl(chart.tempMax)}°
+        </text>
+
+        {chart.precipRects.map((rect, i) => (
           <rect
             key={slice[i]?.time ?? i}
             x={rect.x}
@@ -83,9 +148,33 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
             rx={1}
           />
         ))}
-        {tempPath ? (
+
+        {chart.dayBoundaries.map((marker) => {
+          const x = PAD.left + marker.index * chart.barW;
+          return (
+            <g key={marker.dayKey}>
+              <line
+                x1={x}
+                x2={x}
+                y1={PAD.top}
+                y2={PAD.top + chart.innerH}
+                className="stroke-[var(--border)]"
+                strokeWidth={1}
+              />
+              <text
+                x={x + 3}
+                y={PAD.top - 8}
+                className="fill-[var(--accent)] text-[10px] font-medium"
+              >
+                {marker.label}
+              </text>
+            </g>
+          );
+        })}
+
+        {chart.tempPath ? (
           <path
-            d={tempPath}
+            d={chart.tempPath}
             fill="none"
             stroke="var(--accent)"
             strokeWidth={2}
@@ -93,6 +182,39 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
             strokeLinecap="round"
           />
         ) : null}
+
+        {chart.points.map((p, i) => {
+          if (i !== chart.minIdx && i !== chart.maxIdx) return null;
+          return (
+            <text
+              key={`${slice[i]?.time}-peak`}
+              x={p.x}
+              y={p.y - 6}
+              textAnchor="middle"
+              className="fill-[var(--foreground)] text-[10px] font-semibold"
+            >
+              {formatIntegerNl(p.t)}°
+            </text>
+          );
+        })}
+
+        {chart.sixHourTicks.map((index) => {
+          const time = slice[index]?.time ?? "";
+          const match = time.match(/T(\d{2}:\d{2})/);
+          const label = match?.[1] ?? "";
+          const x = PAD.left + (index + 0.5) * chart.barW;
+          return (
+            <text
+              key={time}
+              x={x}
+              y={HEIGHT - 10}
+              textAnchor="middle"
+              className="fill-[var(--muted)] text-[10px] tabular-nums"
+            >
+              {label}
+            </text>
+          );
+        })}
       </svg>
 
       <table className="sr-only">
@@ -108,8 +230,8 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
           {slice.map((h, i) => (
             <tr key={h.time}>
               <td>{h.time}</td>
-              <td>{Math.round(temps[i] ?? 0)}</td>
-              <td>{roundToOneDecimal(precips[i] ?? 0)}</td>
+              <td>{formatIntegerNl(chart.temps[i] ?? 0)}</td>
+              <td>{formatOneDecimalNl(chart.precips[i] ?? 0)}</td>
             </tr>
           ))}
         </tbody>

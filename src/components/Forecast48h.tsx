@@ -1,13 +1,16 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import {
+  filterThreeHourSlots,
   formatHourlyClock,
   groupHourlyByDay,
   takeNextHours,
 } from "@/lib/weather/hourly";
 import {
-  roundToOneDecimal,
-  roundWindSpeedKmh,
+  formatIntegerNl,
+  formatMmNl,
+  formatPercentNl,
+  formatWindKmhNl,
   windDirectionToCompass,
   windSpeedToBeaufort,
 } from "@/lib/weather/format";
@@ -26,9 +29,16 @@ export function Forecast48h({ forecast }: Forecast48hProps) {
     () => takeNextHours(forecast.hourly),
     [forecast.hourly],
   );
+  const [showAllHours, setShowAllHours] = useState(false);
+
+  const tableHours = useMemo(
+    () => (showAllHours ? slice : filterThreeHourSlots(slice)),
+    [showAllHours, slice],
+  );
+
   const dayGroups = useMemo(
-    () => groupHourlyByDay(forecast.hourly),
-    [forecast.hourly],
+    () => groupHourlyByDay(tableHours),
+    [tableHours],
   );
 
   if (slice.length === 0) {
@@ -49,17 +59,20 @@ export function Forecast48h({ forecast }: Forecast48hProps) {
         <ForecastChart hourly={forecast.hourly} />
       </div>
 
-      <ForecastMobile dayGroups={dayGroups} />
-      <ForecastDesktopTable dayGroups={dayGroups} slice={slice} />
+      <ForecastMobile hourly={forecast.hourly} />
+      <ForecastDesktopTable
+        dayGroups={dayGroups}
+        showAllHours={showAllHours}
+        onToggle={() => setShowAllHours((v) => !v)}
+        rowCount={tableHours.length}
+        totalHours={slice.length}
+      />
     </section>
   );
 }
 
-function ForecastMobile({
-  dayGroups,
-}: {
-  dayGroups: ReturnType<typeof groupHourlyByDay>;
-}) {
+function ForecastMobile({ hourly }: { hourly: WeatherConditions[] }) {
+  const dayGroups = useMemo(() => groupHourlyByDay(hourly), [hourly]);
   return (
     <div className="mt-6 md:hidden" data-testid="forecast-mobile">
       <MotionStrip dayGroups={dayGroups} />
@@ -90,13 +103,35 @@ function MotionStrip({
 
 function ForecastDesktopTable({
   dayGroups,
-  slice,
+  showAllHours,
+  onToggle,
+  rowCount,
+  totalHours,
 }: {
   dayGroups: ReturnType<typeof groupHourlyByDay>;
-  slice: WeatherConditions[];
+  showAllHours: boolean;
+  onToggle: () => void;
+  rowCount: number;
+  totalHours: number;
 }) {
   return (
     <div className="mt-6 hidden md:block" data-testid="forecast-table-wrap">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-[var(--muted)]">
+          {showAllHours
+            ? `Alle ${formatIntegerNl(totalHours)} uren`
+            : `Elke 3 uur (${formatIntegerNl(rowCount)} regels)`}
+        </p>
+        <button
+          type="button"
+          className="focus-ring rounded-lg border border-[var(--border)] bg-[var(--background)] px-3 py-1.5 text-sm font-medium"
+          aria-expanded={showAllHours}
+          data-testid="forecast-hour-toggle"
+          onClick={onToggle}
+        >
+          {showAllHours ? "Toon minder uren" : "Toon alle uren"}
+        </button>
+      </div>
       <div className="overflow-x-auto">
         <table
           className="w-full min-w-[640px] border-collapse text-left text-sm"
@@ -134,7 +169,7 @@ function ForecastDesktopTable({
           </tbody>
         </table>
       </div>
-      <p className="sr-only">{slice.length} uren weergegeven</p>
+      <p className="sr-only">{rowCount} uren weergegeven</p>
     </div>
   );
 }
@@ -164,9 +199,9 @@ function DayTableSection({
 
 function HourTableRow({ hour }: { hour: WeatherConditions }) {
   const weather = describeWeather(hour.weatherCode);
-  const precip = roundToOneDecimal(hour.precipitation);
-  const windKmh = roundWindSpeedKmh(hour.windSpeed10m);
-  const bft = windSpeedToBeaufort(windKmh);
+  const precip = formatMmNl(hour.precipitation);
+  const windKmh = formatWindKmhNl(hour.windSpeed10m);
+  const bft = windSpeedToBeaufort(Math.round(hour.windSpeed10m));
   const compass = windDirectionToCompass(hour.windDirection10m);
   const hasRain = hour.precipitation > 0;
 
@@ -180,12 +215,12 @@ function HourTableRow({ hour }: { hour: WeatherConditions }) {
         </span>
       </td>
       <td className="py-2 pr-3 font-medium tabular-nums">
-        {Math.round(hour.temperature2m)}°
+        {formatIntegerNl(hour.temperature2m)}°
       </td>
       <td
         className={`py-2 pr-3 tabular-nums ${hasRain ? "font-semibold text-[var(--accent)]" : ""}`}
       >
-        {precip} mm
+        {precip}
       </td>
       <td className="py-2 pr-3">
         <span className="inline-flex items-center gap-1.5">
@@ -194,11 +229,11 @@ function HourTableRow({ hour }: { hour: WeatherConditions }) {
             directionDeg={hour.windDirection10m}
           />
           <span className="tabular-nums">
-            {windKmh} km/u · Bft {bft} · {compass}
+            {windKmh} · Bft {bft} · {compass}
           </span>
         </span>
       </td>
-      <td className="py-2 tabular-nums">{Math.round(hour.cloudCover)} %</td>
+      <td className="py-2 tabular-nums">{formatPercentNl(hour.cloudCover)}</td>
     </tr>
   );
 }
@@ -211,7 +246,7 @@ function HourCard({
   compact?: boolean;
 }) {
   const weather = describeWeather(hour.weatherCode);
-  const precip = roundToOneDecimal(hour.precipitation);
+  const precip = formatMmNl(hour.precipitation);
   const hasRain = hour.precipitation > 0;
 
   return (
@@ -223,12 +258,12 @@ function HourCard({
         <WeatherConditionIcon kind={weather.icon} className="text-[var(--accent)]" />
       </div>
       <p className="mt-1 text-center text-lg font-bold tabular-nums">
-        {Math.round(hour.temperature2m)}°
+        {formatIntegerNl(hour.temperature2m)}°
       </p>
       <p
         className={`text-center text-xs tabular-nums ${hasRain ? "font-semibold text-[var(--accent)]" : "text-[var(--muted)]"}`}
       >
-        {precip} mm
+        {precip}
       </p>
     </article>
   );

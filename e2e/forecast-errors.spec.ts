@@ -99,11 +99,19 @@ test.describe("48h forecast and errors", () => {
       timeout: 15_000,
     });
     await expect(page.getByTestId("forecast-chart")).toBeVisible();
+    await expect(page.getByTestId("forecast-chart-precip-legend")).toBeVisible();
     await expect(page.getByTestId("forecast-table")).toBeVisible();
     await expect(page.getByText("Vandaag")).toBeVisible();
     await expect(
-      page.getByTestId("forecast-table").getByRole("cell", { name: "2.4 mm" }),
+      page.getByTestId("forecast-table").getByRole("cell", { name: "2,4 mm" }),
     ).toBeVisible();
+
+    const toggle = page.getByTestId("forecast-hour-toggle");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const rowCount = await page.getByTestId("forecast-table").locator("tbody tr").count();
+    expect(rowCount).toBeGreaterThan(16);
 
     const input = page.getByTestId("location-search-input");
     await expect(input).toHaveValue("Utrecht");
@@ -174,9 +182,13 @@ test.describe("48h forecast and errors", () => {
 
     await mockLocationsAndSelectUtrecht(page);
 
-    const alert = page.getByTestId("weather-error");
+    const alert = page.getByTestId("weather-domain-alert");
     await expect(alert).toBeVisible({ timeout: 15_000 });
     await expect(alert).toContainText("KNMI-modelgebied");
+    await page
+      .getByRole("button", { name: "Zoek een plaats in Nederland" })
+      .click();
+    await expect(page.getByTestId("location-search-input")).toBeFocused();
     await expect(
       page.getByRole("button", { name: "Opnieuw proberen" }),
     ).toHaveCount(0);

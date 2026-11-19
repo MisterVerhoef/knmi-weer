@@ -6,6 +6,8 @@ import {
   groupHourlyByDay,
   hourLocalDateKey,
   takeNextHours,
+  filterThreeHourSlots,
+  isThreeHourSlot,
 } from "./hourly";
 import type { WeatherConditions } from "./types";
 
@@ -59,6 +61,23 @@ describe("takeNextHours", () => {
       hour(`2026-11-19T${String(i % 24).padStart(2, "0")}:00`),
     );
     expect(takeNextHours(list)).toHaveLength(48);
+  });
+});
+
+describe("isThreeHourSlot", () => {
+  it("keeps every third full hour", () => {
+    expect(isThreeHourSlot("2026-11-19T00:00")).toBe(true);
+    expect(isThreeHourSlot("2026-11-19T03:00")).toBe(true);
+    expect(isThreeHourSlot("2026-11-19T01:00")).toBe(false);
+  });
+
+  it("filters 48 hours to 16 slots", () => {
+    const hourly = Array.from({ length: 48 }, (_, i) => {
+      const day = i < 24 ? "2026-11-19" : "2026-11-20";
+      const h = i % 24;
+      return hour(`${day}T${String(h).padStart(2, "0")}:00`);
+    });
+    expect(filterThreeHourSlots(hourly)).toHaveLength(16);
   });
 });
 

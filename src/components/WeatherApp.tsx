@@ -16,6 +16,7 @@ import {
 } from "@/lib/weather/errors-client";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
+import { AppAlert } from "./AppAlert";
 import { CurrentWeatherCard } from "./CurrentWeatherCard";
 import { Forecast48h } from "./Forecast48h";
 import { GeolocationAlert } from "./GeolocationAlert";
@@ -43,6 +44,7 @@ export function WeatherApp() {
   const [geoError, setGeoError] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
   const forecastRef = useRef<WeatherForecastResponse | null>(null);
+  const locationSearchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     forecastRef.current = forecast;
@@ -180,6 +182,7 @@ export function WeatherApp() {
           onSelect={handleSelect}
           disabled={loading}
           selectedPlaceName={location?.name ?? null}
+          inputRef={locationSearchRef}
         />
         <GeolocationButton
           disabled={loading}
@@ -201,7 +204,22 @@ export function WeatherApp() {
 
       {showSkeleton ? <WeatherSkeleton /> : null}
 
-      {error ? (
+      {error?.code === "out_of_domain" ? (
+        <AppAlert
+          message={error.message}
+          testId="weather-domain-alert"
+        >
+          <button
+            type="button"
+            className="focus-ring text-left font-medium underline decoration-[var(--error-fg)] underline-offset-2"
+            onClick={() => locationSearchRef.current?.focus()}
+          >
+            Zoek een plaats in Nederland
+          </button>
+        </AppAlert>
+      ) : null}
+
+      {error && error.code !== "out_of_domain" ? (
         <WeatherErrorBanner
           message={error.message}
           onRetry={

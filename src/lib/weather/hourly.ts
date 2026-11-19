@@ -64,6 +64,81 @@ export function takeNextHours(
   return hourly.slice(0, count);
 }
 
+/** Chart/table boundary label: Vandaag, Morgen, or short weekday (Za, …). */
+export function daySeparatorChartLabel(
+  dayKey: string,
+  reference: Date,
+): string {
+  const today = amsterdamDateKey(reference);
+  if (dayKey === today) {
+    return "Vandaag";
+  }
+
+  const tomorrow = new Date(reference.getTime() + 24 * 60 * 60 * 1000);
+  if (dayKey === amsterdamDateKey(tomorrow)) {
+    return "Morgen";
+  }
+
+  const midday = new Date(`${dayKey}T12:00:00`);
+  const short = new Intl.DateTimeFormat("nl-NL", {
+    weekday: "short",
+    timeZone: AMSTERDAM_TZ,
+  }).format(midday);
+  const trimmed = short.replace(/\.$/u, "").trim();
+  return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+export function isThreeHourSlot(time: string): boolean {
+  const match = time.match(/T(\d{2}):(\d{2})/);
+  if (!match) {
+    return true;
+  }
+  const hour = Number(match[1]);
+  const minute = Number(match[2]);
+  return minute === 0 && hour % 3 === 0;
+}
+
+export function filterThreeHourSlots(
+  hourly: WeatherConditions[],
+): WeatherConditions[] {
+  return hourly.filter((h) => isThreeHourSlot(h.time));
+}
+
+export function chartSixHourTickIndices(hourly: WeatherConditions[]): number[] {
+  return hourly.reduce<number[]>((indices, h, i) => {
+    const match = h.time.match(/T(\d{2}):(\d{2})/);
+    if (match && Number(match[2]) === 0 && Number(match[1]) % 6 === 0) {
+      indices.push(i);
+    }
+    return indices;
+  }, []);
+}
+
+export type DayBoundaryMarker = {
+  index: number;
+  dayKey: string;
+  label: string;
+};
+
+export function chartDayBoundaryMarkers(
+  hourly: WeatherConditions[],
+  reference: Date = new Date(),
+): DayBoundaryMarker[] {
+  const markers: DayBoundaryMarker[] = [];
+  for (let i = 1; i < hourly.length; i++) {
+    const prevKey = hourLocalDateKey(hourly[i - 1]?.time ?? "");
+    const key = hourLocalDateKey(hourly[i]?.time ?? "");
+    if (key !== prevKey) {
+      markers.push({
+        index: i,
+        dayKey: key,
+        label: daySeparatorChartLabel(key, reference),
+      });
+    }
+  }
+  return markers;
+}
+
 export function groupHourlyByDay(
   hourly: WeatherConditions[],
   reference: Date = new Date(),

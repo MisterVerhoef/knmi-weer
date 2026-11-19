@@ -1,4 +1,4 @@
-import { IconAlert } from "./icons/WeatherIcons";
+import { AppAlert } from "./AppAlert";
 
 type GeolocationAlertProps = {
   message: string | null;
@@ -12,14 +12,7 @@ export function GeolocationAlert({ message }: GeolocationAlertProps) {
       aria-hidden={!message}
     >
       {message ? (
-        <div
-          role="alert"
-          className="flex gap-2 rounded-lg border border-[var(--error-border)] bg-[var(--error-bg)] px-3 py-2.5 text-sm text-[var(--error-fg)]"
-          data-testid="geolocation-alert"
-        >
-          <IconAlert className="mt-0.5 shrink-0 text-[var(--error-fg)]" />
-          <p>{message}</p>
-        </div>
+        <AppAlert message={message} testId="geolocation-alert" />
       ) : (
         <div className="h-0" />
       )}

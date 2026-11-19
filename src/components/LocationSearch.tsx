@@ -6,6 +6,7 @@ import {
   useId,
   useRef,
   useState,
+  type RefObject,
 } from "react";
 
 import type {
@@ -24,12 +25,14 @@ type LocationSearchProps = {
   disabled?: boolean;
   /** Prefill when a place is chosen or URL contains naam. */
   selectedPlaceName?: string | null;
+  inputRef?: RefObject<HTMLInputElement | null>;
 };
 
 export function LocationSearch({
   onSelect,
   disabled,
   selectedPlaceName,
+  inputRef,
 }: LocationSearchProps) {
   const inputId = useId();
   const listboxId = useId();
@@ -232,6 +235,7 @@ export function LocationSearch({
         onKeyDown={onKeyDown}
         className="focus-ring w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-[var(--foreground)] placeholder:text-[var(--muted)] disabled:opacity-50"
         data-testid="location-search-input"
+        ref={inputRef}
       />
 
       <p className="sr-only" aria-live="polite">
