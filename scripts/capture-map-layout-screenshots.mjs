@@ -3,7 +3,9 @@ import { mkdir } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 
 const baseURL =
-  process.env.SCREENSHOT_BASE_URL ?? "http://127.0.0.1:3100";
+  process.env.SCREENSHOT_BASE_URL ??
+  "https://knmi-weer-git-cursor-map-first-layout-a1-23cc-eagle-inc.vercel.app";
+const vercelShare = process.env.VERCEL_SHARE_QUERY ?? "";
 
 const outDir = "/opt/cursor/artifacts";
 
@@ -127,7 +129,19 @@ async function capture(viewport, path, waitForMobilePeek) {
   });
   const page = await context.newPage();
   await mockAppApisExceptRadar(page);
-  await page.goto(`${baseURL}/?lat=52.37&lon=4.9&naam=Amsterdam`, {
+  const origin = baseURL.replace(/\/$/, "");
+  const query = new URLSearchParams({
+    lat: "52.37",
+    lon: "4.9",
+    naam: "Amsterdam",
+  });
+  if (vercelShare) {
+    const shareParams = new URLSearchParams(
+      vercelShare.replace(/^\?/, ""),
+    );
+    shareParams.forEach((value, key) => query.set(key, value));
+  }
+  await page.goto(`${origin}/?${query.toString()}`, {
     waitUntil: "networkidle",
     timeout: 90_000,
   });
