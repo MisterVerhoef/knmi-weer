@@ -92,9 +92,64 @@ export function formatPressureHpaNl(hpa: number): string {
   return `${formatOneDecimalNl(hpa)} hPa`;
 }
 
-export function formatMeasuredClock(time: string): string {
-  const clock = formatUpdatedClock(time);
-  return `gemeten ${clock}`;
+const amsterdamClock = new Intl.DateTimeFormat("nl-NL", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Europe/Amsterdam",
+});
+
+/** Clock time (HH:MM) for an ISO instant, always in Europe/Amsterdam. */
+export function formatAmsterdamClock(isoTime: string): string {
+  const date = new Date(isoTime);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  return amsterdamClock.format(date);
+}
+
+export const STATION_STALE_THRESHOLD_MS = 30 * 60 * 1000;
+
+/**
+ * Dutch relative age when the observation is older than {@link STATION_STALE_THRESHOLD_MS}.
+ */
+export function formatObservationAgeNl(
+  observationTime: string,
+  now: Date = new Date(),
+): string | null {
+  const observed = new Date(observationTime);
+  if (Number.isNaN(observed.getTime())) {
+    return null;
+  }
+
+  const ageMs = now.getTime() - observed.getTime();
+  if (ageMs <= STATION_STALE_THRESHOLD_MS) {
+    return null;
+  }
+
+  const minutes = Math.max(1, Math.floor(ageMs / 60_000));
+  if (minutes < 60) {
+    return `${minutes} min geleden`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  return hours === 1 ? "1 uur geleden" : `${hours} uur geleden`;
+}
+
+export function formatMeasuredClock(isoTime: string): string {
+  return `gemeten ${formatAmsterdamClock(isoTime)}`;
+}
+
+export function formatMeasuredSubtitle(
+  isoTime: string,
+  now: Date = new Date(),
+): { text: string; isStale: boolean } {
+  const clock = formatMeasuredClock(isoTime);
+  const age = formatObservationAgeNl(isoTime, now);
+  if (!age) {
+    return { text: clock, isStale: false };
+  }
+  return { text: `${clock} · ${age}`, isStale: true };
 }
 
 /**

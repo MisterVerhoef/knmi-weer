@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import {
   formatDistanceKmNl,
   formatIntegerNl,
-  formatMeasuredClock,
+  formatMeasuredSubtitle,
   formatMmNl,
   formatOneDecimalNl,
   formatPercentNl,
@@ -15,18 +15,23 @@ import {
 import type { StationObservationResponse } from "@/lib/station/types";
 
 import {
+  IconHumidity,
   IconPrecipitation,
+  IconPressure,
   IconWind,
   IconWindArrow,
 } from "./icons/WeatherIcons";
+import { WeatherCardBadge } from "./WeatherCardBadge";
 
 type MeasuredWeatherCardProps = {
   data: StationObservationResponse;
+  /** For tests: fixed "current" time when evaluating staleness. */
+  now?: Date;
 };
 
-export function MeasuredWeatherCard({ data }: MeasuredWeatherCardProps) {
+export function MeasuredWeatherCard({ data, now }: MeasuredWeatherCardProps) {
   const { station, observation } = data;
-  const measuredAt = formatMeasuredClock(observation.time);
+  const measuredSubtitle = formatMeasuredSubtitle(observation.time, now);
   const distance = formatDistanceKmNl(station.distanceKm);
 
   const temp =
@@ -40,14 +45,20 @@ export function MeasuredWeatherCard({ data }: MeasuredWeatherCardProps) {
       className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm"
       data-testid="measured-weather-card"
     >
-      <h2
-        id="measured-weather-heading"
-        className="text-lg font-semibold text-[var(--foreground)]"
+      <div className="flex flex-wrap items-center gap-2">
+        <h2
+          id="measured-weather-heading"
+          className="text-lg font-semibold text-[var(--foreground)]"
+        >
+          Gemeten · {station.name}
+        </h2>
+        <WeatherCardBadge>Meting KNMI-station</WeatherCardBadge>
+      </div>
+      <p
+        className={`mt-1 text-xs ${measuredSubtitle.isStale ? "text-[var(--stale-fg)]" : "text-[var(--muted)]"}`}
+        data-testid="measured-weather-subtitle"
       >
-        Gemeten · {station.name}
-      </h2>
-      <p className="mt-1 text-xs text-[var(--muted)]">
-        {distance} · {measuredAt}
+        {distance} · {measuredSubtitle.text}
       </p>
 
       {temp !== null ? (
@@ -91,18 +102,14 @@ export function MeasuredWeatherCard({ data }: MeasuredWeatherCardProps) {
         ) : null}
         {observation.humidityPercent !== undefined ? (
           <MetricItem
-            icon={
-              <span className="text-sm font-semibold text-[var(--accent)]">RH</span>
-            }
+            icon={<IconHumidity className="text-[var(--accent)]" />}
             label="Luchtvochtigheid"
             value={formatPercentNl(observation.humidityPercent)}
           />
         ) : null}
         {observation.pressureHpa !== undefined ? (
           <MetricItem
-            icon={
-              <span className="text-sm font-semibold text-[var(--accent)]">p</span>
-            }
+            icon={<IconPressure className="text-[var(--accent)]" />}
             label="Luchtdruk"
             value={formatPressureHpaNl(observation.pressureHpa)}
           />

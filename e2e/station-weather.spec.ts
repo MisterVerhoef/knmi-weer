@@ -104,7 +104,9 @@ test.describe("measured station weather", () => {
     const measured = page.getByTestId("measured-weather-card");
     await expect(measured).toBeVisible();
     await expect(measured).toContainText("Gemeten · De Bilt");
+    await expect(measured).toContainText("Meting KNMI-station");
     await expect(measured).toContainText("4 km");
+    await expect(measured).toContainText("gemeten 18:10");
     await expect(measured).toContainText("9");
     await expect(measured).toContainText("Luchtvochtigheid");
   });
