@@ -17,7 +17,7 @@ export function RainRadarLegend() {
         role="img"
         aria-label="Kleurlegenda neerslag van 0 tot meer dan 40 millimeter per uur"
       />
-      <ul className="flex justify-between gap-1 text-[length:12px] leading-tight text-[var(--muted)]">
+      <ul className="flex justify-between gap-1 text-[12px] leading-tight text-[var(--muted)]">
         {RADAR_LEGEND_STOPS.map((stop) => (
           <li key={stop.label} className="tabular-nums">
             {stop.label}

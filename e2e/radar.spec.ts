@@ -116,6 +116,33 @@ async function openAmsterdamWithRadar(page: import("@playwright/test").Page) {
 }
 
 test.describe("regenradar", () => {
+  test("vraagt PDOK-tegels aan en houdt zoom boven minimum", async ({
+    page,
+  }) => {
+    const tileRequests: string[] = [];
+    await page.route("**/service.pdok.nl/**", async (route) => {
+      tileRequests.push(route.request().url());
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: precipPng,
+      });
+    });
+    await openAmsterdamWithRadar(page);
+    await expect
+      .poll(() => tileRequests.length, { timeout: 10_000 })
+      .toBeGreaterThan(0);
+    const map = page.getByTestId("rain-radar-map");
+    await expect
+      .poll(() => map.getAttribute("data-map-zoom"), { timeout: 10_000 })
+      .not.toBeNull();
+    const zoom = Number(await map.getAttribute("data-map-zoom"));
+    const minZoom = Number(await map.getAttribute("data-map-min-zoom"));
+    expect(Number.isFinite(zoom)).toBe(true);
+    expect(zoom).toBeGreaterThanOrEqual(minZoom);
+    expect(tileRequests.some((url) => /EPSG:3857\/\d+\//.test(url))).toBe(true);
+  });
+
   test("toont kaart, HTML-legenda en tijd met leeftijd", async ({ page }) => {
     await openAmsterdamWithRadar(page);
     await expect(page.getByTestId("rain-radar-map")).toBeVisible();

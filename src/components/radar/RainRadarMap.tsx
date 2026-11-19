@@ -5,13 +5,14 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
 import { RADAR_NL_BBOX } from "@/lib/radar/constants";
+import {
+  RADAR_MAP_FIT_MAX_ZOOM,
+  RADAR_MAP_MAX_ZOOM,
+  RADAR_MAP_MIN_ZOOM,
+} from "@/lib/radar/map-view";
 
-const PDOK_BRT_ATTRIBUTION =
-  '<a href="https://www.pdok.nl" rel="noopener noreferrer" target="_blank">PDOK</a> · BRT Achtergrondkaart';
-const OSM_ATTRIBUTION =
-  '&copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a>';
-const KNMI_RADAR_ATTRIBUTION =
-  '<a href="https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0" rel="noopener noreferrer" target="_blank">KNMI</a> neerslagradar';
+const MAP_ATTRIBUTION =
+  '<a href="https://www.pdok.nl" rel="noopener noreferrer" target="_blank">PDOK</a> · BRT Achtergrondkaart · <a href="https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0" rel="noopener noreferrer" target="_blank">KNMI</a> neerslagradar';
 
 const PDOK_BRT_URL =
   "https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png";
@@ -22,6 +23,8 @@ const NL_BOUNDS = L.latLngBounds(
   [RADAR_NL_BBOX.minLat, RADAR_NL_BBOX.minLon],
   [RADAR_NL_BBOX.maxLat, RADAR_NL_BBOX.maxLon],
 );
+
+const NL_MAX_BOUNDS = NL_BOUNDS.pad(0.15);
 
 const RADAR_OVERLAY_OPACITY = 0.7;
 
@@ -35,15 +38,15 @@ type RainRadarMapProps = {
 
 function addBaseMap(map: L.Map): { pdok: L.TileLayer; osm: L.TileLayer } {
   const pdok = L.tileLayer(PDOK_BRT_URL, {
-    maxZoom: 19,
-    minZoom: 5,
-    attribution: PDOK_BRT_ATTRIBUTION,
+    maxZoom: RADAR_MAP_MAX_ZOOM,
+    minZoom: RADAR_MAP_MIN_ZOOM,
+    attribution: "",
   });
 
   const osm = L.tileLayer(OSM_URL, {
-    maxZoom: 19,
-    minZoom: 5,
-    attribution: OSM_ATTRIBUTION,
+    maxZoom: RADAR_MAP_MAX_ZOOM,
+    minZoom: RADAR_MAP_MIN_ZOOM,
+    attribution: "",
   });
 
   pdok.addTo(map);
@@ -61,6 +64,27 @@ function addBaseMap(map: L.Map): { pdok: L.TileLayer; osm: L.TileLayer } {
   return { pdok, osm };
 }
 
+function clampViewToNl(map: L.Map, container: HTMLElement): void {
+  map.invalidateSize({ animate: false });
+  map.fitBounds(NL_BOUNDS, {
+    padding: [12, 12],
+    maxZoom: RADAR_MAP_FIT_MAX_ZOOM,
+    animate: false,
+  });
+
+  if (map.getZoom() < RADAR_MAP_MIN_ZOOM) {
+    map.setZoom(RADAR_MAP_MIN_ZOOM);
+  }
+
+  const center = map.getCenter();
+  if (!NL_MAX_BOUNDS.contains(center)) {
+    map.panInsideBounds(NL_MAX_BOUNDS, { animate: false });
+  }
+
+  container.dataset.mapZoom = String(map.getZoom());
+  container.dataset.mapMinZoom = String(RADAR_MAP_MIN_ZOOM);
+}
+
 export function RainRadarMap({
   latitude,
   longitude,
@@ -72,26 +96,29 @@ export function RainRadarMap({
   const mapRef = useRef<L.Map | null>(null);
   const overlayRef = useRef<L.ImageOverlay | null>(null);
   const markerRef = useRef<L.CircleMarker | null>(null);
+  const initialViewAppliedRef = useRef(false);
 
   useEffect(() => {
-    if (!containerRef.current || mapRef.current) {
+    const container = containerRef.current;
+    if (!container || mapRef.current) {
       return;
     }
 
-    const map = L.map(containerRef.current, {
-      center: [latitude, longitude],
-      zoom: 7,
+    const map = L.map(container, {
+      center: [52.2, 5.3],
+      zoom: RADAR_MAP_MIN_ZOOM,
+      minZoom: RADAR_MAP_MIN_ZOOM,
+      maxZoom: RADAR_MAP_MAX_ZOOM,
+      maxBounds: NL_MAX_BOUNDS,
+      maxBoundsViscosity: 1,
       scrollWheelZoom: true,
       attributionControl: true,
     });
 
     addBaseMap(map);
 
-    const attribution = L.control.attribution({ prefix: false });
-    attribution.addAttribution(KNMI_RADAR_ATTRIBUTION);
-    attribution.addTo(map);
-
-    map.fitBounds(NL_BOUNDS, { padding: [8, 8] });
+    map.attributionControl.setPrefix(false);
+    map.attributionControl.addAttribution(MAP_ATTRIBUTION);
 
     const marker = L.circleMarker([latitude, longitude], {
       radius: 8,
@@ -111,12 +138,42 @@ export function RainRadarMap({
 
     mapRef.current = map;
     markerRef.current = marker;
+    initialViewAppliedRef.current = false;
+
+    const applyInitialView = () => {
+      if (initialViewAppliedRef.current) {
+        return;
+      }
+      const { clientWidth, clientHeight } = container;
+      if (clientWidth < 32 || clientHeight < 32) {
+        return;
+      }
+      clampViewToNl(map, container);
+      initialViewAppliedRef.current = true;
+    };
+
+    map.whenReady(() => {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(applyInitialView);
+      });
+    });
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (!initialViewAppliedRef.current) {
+        applyInitialView();
+      } else {
+        map.invalidateSize({ animate: false });
+      }
+    });
+    resizeObserver.observe(container);
 
     return () => {
+      resizeObserver.disconnect();
       map.remove();
       mapRef.current = null;
       overlayRef.current = null;
       markerRef.current = null;
+      initialViewAppliedRef.current = false;
     };
   }, [latitude, longitude, placeName]);
 
