@@ -6,6 +6,7 @@ import {
   useId,
   useRef,
   useState,
+  type RefObject,
 } from "react";
 
 import type {
@@ -22,9 +23,17 @@ type LocationSearchProps = {
     longitude: number;
   }) => void;
   disabled?: boolean;
+  /** Prefill when a place is chosen or URL contains naam. */
+  selectedPlaceName?: string | null;
+  inputRef?: RefObject<HTMLInputElement | null>;
 };
 
-export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
+export function LocationSearch({
+  onSelect,
+  disabled,
+  selectedPlaceName,
+  inputRef,
+}: LocationSearchProps) {
   const inputId = useId();
   const listboxId = useId();
   const [query, setQuery] = useState("");
@@ -45,6 +54,14 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
     setOpen(false);
     setActiveIndex(-1);
   }, []);
+
+  useEffect(() => {
+    if (selectedPlaceName) {
+      setQuery(selectedPlaceName);
+      suppressListUntilEditRef.current = true;
+      closeList();
+    }
+  }, [selectedPlaceName, closeList]);
 
   useEffect(() => {
     const onDocClick = (e: MouseEvent) => {
@@ -121,7 +138,7 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
     };
   }, [query]);
 
-  const selectById = async (id: string, label: string) => {
+  const selectById = async (id: string) => {
     setSelecting(true);
     setStatus("Locatie laden…");
     suppressListUntilEditRef.current = true;
@@ -137,7 +154,7 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
         return;
       }
       const data = (await response.json()) as LocationLookupResponse;
-      setQuery(label);
+      setQuery(data.location.name);
       setStatus(null);
       onSelect({
         name: data.location.name,
@@ -169,7 +186,7 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
     } else if (e.key === "Enter" && activeIndex >= 0) {
       e.preventDefault();
       const item = suggestions[activeIndex];
-      void selectById(item.id, item.label);
+      void selectById(item.id);
     } else if (e.key === "Escape") {
       closeList();
     }
@@ -218,6 +235,7 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
         onKeyDown={onKeyDown}
         className="focus-ring w-full rounded-lg border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 text-[var(--foreground)] placeholder:text-[var(--muted)] disabled:opacity-50"
         data-testid="location-search-input"
+        ref={inputRef}
       />
 
       <p className="sr-only" aria-live="polite">
@@ -254,7 +272,7 @@ export function LocationSearch({ onSelect, disabled }: LocationSearchProps) {
                   index === activeIndex ? "bg-[var(--background)]" : ""
                 }`}
                 onMouseDown={(e) => e.preventDefault()}
-                onClick={() => void selectById(item.id, item.label)}
+                onClick={() => void selectById(item.id)}
               >
                 <span className="block font-medium">{item.name}</span>
                 {item.subtitle ? (

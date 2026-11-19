@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatIntegerNl,
+  formatMmNl,
+  formatNumberNl,
+  formatOneDecimalNl,
   formatUpdatedClock,
   roundToOneDecimal,
   roundWindSpeedKmh,
@@ -48,5 +52,21 @@ describe("rounding helpers", () => {
 describe("formatUpdatedClock", () => {
   it("extracts hh:mm from ISO local time", () => {
     expect(formatUpdatedClock("2026-11-19T18:30")).toBe("18:30");
+  });
+});
+
+describe("nl-NL number formatting", () => {
+  it("uses decimal comma", () => {
+    expect(formatOneDecimalNl(2.4)).toBe("2,4");
+    expect(formatNumberNl(1234.5, { maximumFractionDigits: 1 })).toBe("1.234,5");
+  });
+
+  it("formats mm with Dutch comma", () => {
+    expect(formatMmNl(0.1)).toBe("0,1 mm");
+    expect(formatMmNl(2.4)).toBe("2,4 mm");
+  });
+
+  it("formats integers", () => {
+    expect(formatIntegerNl(18)).toBe("18");
   });
 });

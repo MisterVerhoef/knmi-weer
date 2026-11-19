@@ -15,7 +15,17 @@ const mockForecast = {
     cloudCover: 72,
     weatherCode: 3,
   },
-  hourly: [],
+  hourly: [
+    {
+      time: "2026-11-19T15:00",
+      temperature2m: 12,
+      precipitation: 0,
+      windSpeed10m: 15,
+      windDirection10m: 200,
+      cloudCover: 80,
+      weatherCode: 3,
+    },
+  ],
   source: {
     provider: "open-meteo",
     model: "knmi_harmonie_arome_netherlands",
@@ -27,7 +37,7 @@ const amsterdamSuggestion = {
   id: "wpl-test",
   label: "Amsterdam, Amsterdam, Noord-Holland",
   name: "Amsterdam",
-  subtitle: "Amsterdam, Noord-Holland",
+  subtitle: "Woonplaats · Noord-Holland",
   type: "woonplaats",
 };
 
@@ -128,7 +138,7 @@ test.describe("location search and current weather", () => {
     });
     await expect(page.getByTestId("location-suggestions")).toHaveCount(0);
 
-    await input.fill("Amsterdam");
+    await input.fill("Amsterd");
     await expect(page.getByTestId("location-suggestions")).toBeVisible();
   });
 });

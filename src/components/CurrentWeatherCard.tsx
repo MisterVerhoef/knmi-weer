@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 
 import {
+  formatIntegerNl,
+  formatMmNl,
+  formatPercentNl,
   formatUpdatedClock,
-  roundToOneDecimal,
-  roundWindSpeedKmh,
+  formatWindKmhNl,
   windDirectionToCompass,
   windSpeedToBeaufort,
 } from "@/lib/weather/format";
@@ -28,10 +30,10 @@ export function CurrentWeatherCard({
   forecast,
 }: CurrentWeatherCardProps) {
   const { current } = forecast;
-  const temp = Math.round(current.temperature2m);
-  const precip = roundToOneDecimal(current.precipitation);
-  const windKmh = roundWindSpeedKmh(current.windSpeed10m);
-  const beaufort = windSpeedToBeaufort(windKmh);
+  const temp = formatIntegerNl(current.temperature2m);
+  const precip = formatMmNl(current.precipitation);
+  const windKmh = formatWindKmhNl(current.windSpeed10m);
+  const beaufort = windSpeedToBeaufort(current.windSpeed10m);
   const compass = windDirectionToCompass(current.windDirection10m);
   const updated = formatUpdatedClock(current.time);
   const weather = describeWeather(current.weatherCode);
@@ -73,7 +75,7 @@ export function CurrentWeatherCard({
         <MetricItem
           icon={<IconPrecipitation className="text-[var(--accent)]" />}
           label="Neerslag"
-          value={`${precip} mm`}
+          value={precip}
         />
         <MetricItem
           icon={<IconWind className="text-[var(--accent)]" />}
@@ -85,7 +87,7 @@ export function CurrentWeatherCard({
                 directionDeg={current.windDirection10m}
               />
               <span>
-                {windKmh} km/u · Bft {beaufort} · {compass}
+                {windKmh} · Bft {beaufort} · {compass}
               </span>
             </span>
           }
@@ -93,7 +95,7 @@ export function CurrentWeatherCard({
         <MetricItem
           icon={<IconCloud className="text-[var(--accent)]" />}
           label="Bewolking"
-          value={`${Math.round(current.cloudCover)} %`}
+          value={formatPercentNl(current.cloudCover)}
         />
       </ul>
     </section>
