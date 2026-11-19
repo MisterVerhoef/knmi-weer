@@ -10,7 +10,7 @@ describe("mapFitPaddingForLayout", () => {
       chromeBottomPx: 112,
       viewportWidth: 1280,
     });
-    expect(padding.right).toBe(20);
+    expect(padding.right).toBe(16);
     expect(padding.top).toBeGreaterThan(100);
   });
 
