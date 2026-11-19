@@ -174,7 +174,7 @@ async function capture(viewport, path, waitForMobilePeek) {
     shareParams.forEach((value, key) => query.set(key, value));
   }
   await page.goto(`${origin}/?${query.toString()}`, {
-    waitUntil: "networkidle",
+    waitUntil: "load",
     timeout: 90_000,
   });
   await page.getByTestId("rain-radar-map").waitFor({
