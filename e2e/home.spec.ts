@@ -1,12 +1,14 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("home", () => {
-  test("renders app shell and weather placeholder", async ({ page }) => {
+  test("renders app shell and location controls", async ({ page }) => {
     await page.goto("/");
     await expect(
       page.getByRole("heading", { name: "KNMI Weer", level: 1 }),
     ).toBeVisible();
-    await expect(page.getByTestId("weather-placeholder")).toBeVisible();
+    await expect(page.getByTestId("weather-app")).toBeVisible();
+    await expect(page.getByTestId("location-search-input")).toBeVisible();
+    await expect(page.getByTestId("geolocation-button")).toBeVisible();
   });
 
   test("shows footer source credit and disclaimer", async ({ page }) => {

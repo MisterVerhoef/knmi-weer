@@ -1,5 +1,17 @@
+import { Suspense } from "react";
+
 import { SiteFooter } from "@/components/SiteFooter";
-import { WeatherPlaceholder } from "@/components/WeatherPlaceholder";
+import { WeatherApp } from "@/components/WeatherApp";
+import { WeatherSkeleton } from "@/components/WeatherSkeleton";
+
+function WeatherAppFallback() {
+  return (
+    <div className="flex flex-col gap-6" data-testid="weather-app-loading">
+      <div className="h-11 w-full animate-pulse rounded-lg bg-[var(--border)]" />
+      <WeatherSkeleton />
+    </div>
+  );
+}
 
 export default function Home() {
   return (
@@ -24,7 +36,9 @@ export default function Home() {
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
-        <WeatherPlaceholder />
+        <Suspense fallback={<WeatherAppFallback />}>
+          <WeatherApp />
+        </Suspense>
       </main>
 
       <SiteFooter />
