@@ -28,6 +28,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk (optioneel tot latere 
 | Variabele | Beschrijving |
 |-----------|----------------|
 | `KNMI_API_KEY` | **Alleen server-side.** Leeg in repo; eigenaar zet deze in Vercel (o.a. voor KNMI EDR in PR 5). Nooit committen. |
+| `OPEN_METEO_API_KEY` | Optioneel. Open-Meteo Customer API-sleutel voor de server weather-route (`/api/weather`). |
 
 ## Databron
 

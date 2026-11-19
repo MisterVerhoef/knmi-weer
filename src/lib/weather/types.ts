@@ -1,0 +1,62 @@
+import type { WEATHER_MODEL, WEATHER_TIMEZONE } from "./constants";
+
+export type WeatherErrorCode =
+  | "invalid_params"
+  | "out_of_domain"
+  | "upstream_error"
+  | "rate_limited";
+
+export type WeatherErrorBody = {
+  error: {
+    code: WeatherErrorCode;
+    message: string;
+  };
+};
+
+export type WeatherLocation = {
+  latitude: number;
+  longitude: number;
+  timezone: typeof WEATHER_TIMEZONE;
+};
+
+export type WeatherConditions = {
+  time: string;
+  temperature2m: number;
+  precipitation: number;
+  windSpeed10m: number;
+  windDirection10m: number;
+  cloudCover: number;
+};
+
+export type WeatherForecastResponse = {
+  location: WeatherLocation;
+  current: WeatherConditions;
+  hourly: WeatherConditions[];
+  source: {
+    provider: "open-meteo";
+    model: typeof WEATHER_MODEL;
+    retrievedAt: string;
+  };
+};
+
+/** Raw Open-Meteo forecast payload (subset we use). */
+export type OpenMeteoForecastPayload = {
+  latitude?: number;
+  longitude?: number;
+  current?: {
+    time?: string;
+    temperature_2m?: number;
+    precipitation?: number;
+    wind_speed_10m?: number;
+    wind_direction_10m?: number;
+    cloud_cover?: number;
+  };
+  hourly?: {
+    time?: string[];
+    temperature_2m?: (number | null)[];
+    precipitation?: (number | null)[];
+    wind_speed_10m?: (number | null)[];
+    wind_direction_10m?: (number | null)[];
+    cloud_cover?: (number | null)[];
+  };
+};
