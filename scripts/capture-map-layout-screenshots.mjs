@@ -75,7 +75,44 @@ async function mockRealisticFrameFallback(page) {
   });
 }
 
+function mockRecentRadarTimes() {
+  const slotMs = 5 * 60 * 1000;
+  const newestMs = Math.floor(Date.now() / slotMs) * slotMs;
+  const times = [newestMs - 2 * slotMs, newestMs - slotMs, newestMs].map((ms) =>
+    new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z"),
+  );
+  return {
+    times,
+    defaultTime: times[times.length - 1],
+    layer: "precipitation_real_time",
+    style: "rainrate-blue-to-purple/shaded",
+    usingApiKey: false,
+    intervalMinutes: 5,
+  };
+}
+
 async function mockAppApisExceptRadar(page) {
+  await page.route("**/api/radar/times", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(mockRecentRadarTimes()),
+    });
+  });
+  await page.route("**/api/radar/frame?*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: realisticRadarPng,
+    });
+  });
+  await page.route("**/service.pdok.nl/**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: realisticRadarPng,
+    });
+  });
   await page.route("**/api/locations?q=*", async (route) => {
     await route.fulfill({
       status: 200,
