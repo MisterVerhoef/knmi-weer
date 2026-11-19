@@ -34,6 +34,12 @@ type WmsAuth = {
   usingApiKey: boolean;
 };
 
+const ANONYMOUS_WMS_AUTH: WmsAuth = {
+  baseUrl: WMS_ANONYMOUS_BASE,
+  headers: {},
+  usingApiKey: false,
+};
+
 export function resolveWmsAuth(): WmsAuth {
   const key =
     process.env.KNMI_WMS_API_KEY?.trim() || process.env.KNMI_API_KEY?.trim();
@@ -44,11 +50,16 @@ export function resolveWmsAuth(): WmsAuth {
       usingApiKey: true,
     };
   }
-  return {
-    baseUrl: WMS_ANONYMOUS_BASE,
-    headers: {},
-    usingApiKey: false,
-  };
+  return ANONYMOUS_WMS_AUTH;
+}
+
+/** Prefer API key when configured; always keep anonymous as fallback. */
+export function resolveWmsAuthCandidates(): WmsAuth[] {
+  const primary = resolveWmsAuth();
+  if (primary.usingApiKey) {
+    return [primary, ANONYMOUS_WMS_AUTH];
+  }
+  return [primary];
 }
 
 function buildWmsUrl(baseUrl: string, params: Record<string, string>): URL {
@@ -60,7 +71,9 @@ function buildWmsUrl(baseUrl: string, params: Record<string, string>): URL {
   return url;
 }
 
-async function fetchWmsCapabilitiesXml(auth: WmsAuth): Promise<string> {
+async function fetchWmsCapabilitiesXml(
+  auth: WmsAuth,
+): Promise<{ xml: string; auth: WmsAuth }> {
   const url = buildWmsUrl(auth.baseUrl, {
     SERVICE: "WMS",
     REQUEST: "GetCapabilities",
@@ -77,19 +90,43 @@ async function fetchWmsCapabilitiesXml(auth: WmsAuth): Promise<string> {
     throw new RadarUpstreamError("upstream_error", 503);
   }
 
-  if (response.status === 401 || response.status === 403) {
-    throw new RadarUpstreamError("missing_key", 503);
-  }
-
   if (response.status === 429) {
     throw new RadarUpstreamError("rate_limited", 429);
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    throw new RadarUpstreamError("missing_key", 503);
   }
 
   if (!response.ok) {
     throw new RadarUpstreamError("radar_unavailable", 503);
   }
 
-  return response.text();
+  return { xml: await response.text(), auth };
+}
+
+async function fetchWmsCapabilitiesWithFallback(): Promise<{
+  xml: string;
+  auth: WmsAuth;
+}> {
+  const candidates = resolveWmsAuthCandidates();
+  let lastError: RadarUpstreamError | null = null;
+
+  for (const candidate of candidates) {
+    try {
+      return await fetchWmsCapabilitiesXml(candidate);
+    } catch (error) {
+      if (error instanceof RadarUpstreamError) {
+        lastError = error;
+        if (error.code === "missing_key" && candidate.usingApiKey) {
+          continue;
+        }
+      }
+      throw error;
+    }
+  }
+
+  throw lastError ?? new RadarUpstreamError("radar_unavailable", 503);
 }
 
 function extractTimeDimension(capabilitiesXml: string): string | null {
@@ -102,8 +139,7 @@ function extractTimeDimension(capabilitiesXml: string): string | null {
 }
 
 async function fetchRadarTimesUncached(): Promise<RadarTimesPayload> {
-  const auth = resolveWmsAuth();
-  const xml = await fetchWmsCapabilitiesXml(auth);
+  const { xml, auth } = await fetchWmsCapabilitiesWithFallback();
   const dimension = extractTimeDimension(xml);
 
   if (!dimension) {
@@ -154,10 +190,10 @@ export type RadarGetMapParams = {
   style?: string;
 };
 
-export async function fetchRadarFramePng(
+async function fetchRadarFrameForAuth(
+  auth: WmsAuth,
   params: RadarGetMapParams,
 ): Promise<{ body: ArrayBuffer; contentType: string }> {
-  const auth = resolveWmsAuth();
   const layer = params.layer ?? RADAR_LAYER;
   const style = params.style ?? RADAR_STYLE;
 
@@ -206,11 +242,32 @@ export async function fetchRadarFramePng(
   return { body, contentType };
 }
 
-export async function fetchRadarLegendPng(): Promise<{
-  body: ArrayBuffer;
-  contentType: string;
-}> {
-  const auth = resolveWmsAuth();
+export async function fetchRadarFramePng(
+  params: RadarGetMapParams,
+): Promise<{ body: ArrayBuffer; contentType: string }> {
+  const candidates = resolveWmsAuthCandidates();
+  let lastError: RadarUpstreamError | null = null;
+
+  for (const candidate of candidates) {
+    try {
+      return await fetchRadarFrameForAuth(candidate, params);
+    } catch (error) {
+      if (error instanceof RadarUpstreamError) {
+        lastError = error;
+        if (error.code === "missing_key" && candidate.usingApiKey) {
+          continue;
+        }
+      }
+      throw error;
+    }
+  }
+
+  throw lastError ?? new RadarUpstreamError("radar_unavailable", 503);
+}
+
+async function fetchRadarLegendForAuth(
+  auth: WmsAuth,
+): Promise<{ body: ArrayBuffer; contentType: string }> {
   const url = buildWmsUrl(auth.baseUrl, {
     SERVICE: "WMS",
     VERSION: "1.1.1",
@@ -230,6 +287,10 @@ export async function fetchRadarLegendPng(): Promise<{
     throw new RadarUpstreamError("upstream_error", 503);
   }
 
+  if (response.status === 401 || response.status === 403) {
+    throw new RadarUpstreamError("missing_key", 503);
+  }
+
   if (response.status === 429) {
     throw new RadarUpstreamError("rate_limited", 429);
   }
@@ -242,6 +303,30 @@ export async function fetchRadarLegendPng(): Promise<{
     body: await response.arrayBuffer(),
     contentType: response.headers.get("content-type") ?? "image/png",
   };
+}
+
+export async function fetchRadarLegendPng(): Promise<{
+  body: ArrayBuffer;
+  contentType: string;
+}> {
+  const candidates = resolveWmsAuthCandidates();
+  let lastError: RadarUpstreamError | null = null;
+
+  for (const candidate of candidates) {
+    try {
+      return await fetchRadarLegendForAuth(candidate);
+    } catch (error) {
+      if (error instanceof RadarUpstreamError) {
+        lastError = error;
+        if (error.code === "missing_key" && candidate.usingApiKey) {
+          continue;
+        }
+      }
+      throw error;
+    }
+  }
+
+  throw lastError ?? new RadarUpstreamError("radar_unavailable", 503);
 }
 
 /** Returns allowed frame times for validating client requests. */
