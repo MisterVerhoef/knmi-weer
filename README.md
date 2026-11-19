@@ -27,7 +27,8 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk (optioneel tot latere 
 
 | Variabele | Beschrijving |
 |-----------|----------------|
-| `KNMI_API_KEY` | **Alleen server-side.** Leeg in repo; eigenaar zet deze in Vercel (o.a. voor KNMI EDR in PR 5). Nooit committen. |
+| `KNMI_API_KEY` | **Alleen server-side.** Leeg in repo; eigenaar zet deze in Vercel (KNMI EDR, KNMI WMS). Nooit committen. |
+| `KNMI_WMS_API_KEY` | Optioneel, server-side. KNMI WMS voor regenradar; valt terug op `KNMI_API_KEY`, anders anonieme WMS. |
 | `OPEN_METEO_API_KEY` | Optioneel. Open-Meteo Customer API-sleutel voor de server weather-route (`/api/weather`). |
 
 ## Databron
@@ -44,7 +45,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk (optioneel tot latere 
 4. **48-uurs verwachting + foutstaten** — Uitgebreide forecast en nette error handling.
 5. **Dichtstbijzijnde KNMI-station (EDR API)** — `/api/station`, meetwaarden in de UI; `KNMI_API_KEY` alleen server-side in Vercel.
 
-**Fase 2 (later):** regenradar via KNMI WMS.
+**Fase 2:** regenradar via KNMI WMS (5-minuten neerslag, animatie).
 
 ## Vercel
 

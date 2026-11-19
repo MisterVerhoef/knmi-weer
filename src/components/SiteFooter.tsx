@@ -4,6 +4,8 @@ const KNMI_STATION_DATASET_URL =
   "https://dataplatform.knmi.nl/dataset/10-minute-in-situ-meteorological-observations-1-0";
 const OPEN_METEO_KNMI_URL = "https://open-meteo.com/en/docs/knmi-api";
 const KNMI_EDR_DOCS_URL = "https://developer.dataplatform.knmi.nl/edr-api";
+const KNMI_RADAR_DATASET_URL =
+  "https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0";
 
 export function SiteFooter() {
   return (
@@ -53,6 +55,17 @@ export function SiteFooter() {
         </a>
         )
       </p>
+      <p className="mx-auto mt-2 max-w-2xl leading-relaxed" data-testid="radar-credit">
+        Radar:{" "}
+        <a
+          href={KNMI_RADAR_DATASET_URL}
+          className="text-[var(--accent)] underline-offset-2 hover:underline"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          KNMI
+        </a>
+      </p>
       <p
         className="mx-auto mt-3 max-w-2xl font-medium text-[var(--foreground)]"
         data-testid="disclaimer"
@@ -67,4 +80,5 @@ export const footerSourceText =
   "Bron: KNMI (HARMONIE-AROME, via Open-Meteo)";
 export const footerMeasurementsText =
   "Metingen: KNMI-stations (KNMI Data Platform)";
+export const footerRadarText = "Radar: KNMI";
 export const disclaimerText = "Geen officieel KNMI-product";

@@ -28,6 +28,7 @@ import { LocationSearch } from "./LocationSearch";
 import { StaleDataNotice } from "./StaleDataNotice";
 import { WeatherErrorBanner } from "./WeatherErrorBanner";
 import { WeatherSkeleton } from "./WeatherSkeleton";
+import { RainRadarLazy } from "./radar/RainRadarLazy";
 
 type WeatherFetchError = {
   code: import("@/lib/weather/types").WeatherErrorCode | "offline";
@@ -292,6 +293,11 @@ export function WeatherApp() {
             <StationDataNotice message={stationNotice} />
           ) : null}
           <Forecast48h forecast={forecast} />
+          <RainRadarLazy
+            latitude={location.latitude}
+            longitude={location.longitude}
+            placeName={location.name}
+          />
         </div>
       ) : null}
     </div>

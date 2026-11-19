@@ -5,6 +5,7 @@ import {
   SiteFooter,
   disclaimerText,
   footerMeasurementsText,
+  footerRadarText,
   footerSourceText,
 } from "./SiteFooter";
 
@@ -14,6 +15,7 @@ describe("SiteFooter", () => {
     const footer = screen.getByTestId("site-footer");
     expect(footer.textContent).toContain(footerSourceText);
     expect(footer.textContent).toContain(footerMeasurementsText);
+    expect(footer.textContent).toContain(footerRadarText);
     expect(screen.getByTestId("disclaimer").textContent).toContain(
       disclaimerText,
     );
