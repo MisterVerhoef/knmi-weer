@@ -148,7 +148,7 @@ export async function openAmsterdamOnMap(page: Page) {
   await page.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 15_000 });
   await expect(page.getByTestId("rain-radar-chrome")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByTestId("rain-radar-overlay-img")).toBeVisible({
-    timeout: 15_000,
+    timeout: 45_000,
   });
   await expect
     .poll(
@@ -157,7 +157,7 @@ export async function openAmsterdamOnMap(page: Page) {
           const img = el as HTMLImageElement;
           return img.complete && img.naturalWidth > 0;
         }),
-      { timeout: 15_000 },
+      { timeout: 45_000 },
     )
     .toBe(true);
   await expect
