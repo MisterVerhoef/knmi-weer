@@ -40,11 +40,19 @@ test.describe("map-first layout @desktop", () => {
     );
     const map = page.getByTestId("rain-radar-map");
     await expect
-      .poll(() => map.getAttribute("data-map-zoom"), { timeout: 10_000 })
+      .poll(async () => {
+        const value = await map.getAttribute("data-map-zoom");
+        if (!value) {
+          return null;
+        }
+        const zoomLevel = Number(value);
+        return zoomLevel >= 7 ? value : null;
+      }, { timeout: 15_000 })
       .toBeTruthy();
     const zoom = Number(await map.getAttribute("data-map-zoom"));
     const minZoom = Number(await map.getAttribute("data-map-min-zoom"));
     expect(zoom).toBeGreaterThanOrEqual(minZoom);
+    expect(zoom).toBeGreaterThanOrEqual(7);
 
     await expect(page.getByTestId("rain-radar-chrome")).toBeVisible();
     await expect(page.getByTestId("rain-radar-controls")).toBeVisible();
@@ -104,9 +112,20 @@ test.describe("map-first layout @mobile", () => {
     await expect(page.getByTestId("rain-radar-chrome")).toBeVisible();
     await expect(page.getByTestId("rain-radar-controls")).toBeVisible();
     const map = page.getByTestId("rain-radar-map");
+    await expect
+      .poll(async () => {
+        const value = await map.getAttribute("data-map-zoom");
+        if (!value) {
+          return null;
+        }
+        const zoomLevel = Number(value);
+        return zoomLevel >= 7 ? value : null;
+      }, { timeout: 15_000 })
+      .toBeTruthy();
     const zoom = Number(await map.getAttribute("data-map-zoom"));
     const minZoom = Number(await map.getAttribute("data-map-min-zoom"));
     expect(zoom).toBeGreaterThanOrEqual(minZoom);
+    expect(zoom).toBeGreaterThanOrEqual(7);
 
     const chrome = page.getByTestId("rain-radar-chrome");
     const peek = page.getByTestId("weather-bottom-sheet");

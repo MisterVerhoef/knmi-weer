@@ -146,6 +146,18 @@ export async function openAmsterdamOnMap(page: Page) {
       { timeout: 15_000 },
     )
     .toBe(true);
+  await expect
+    .poll(async () => {
+      const value = await page
+        .getByTestId("rain-radar-map")
+        .getAttribute("data-map-zoom");
+      if (!value) {
+        return null;
+      }
+      const zoomLevel = Number(value);
+      return zoomLevel >= 7 ? value : null;
+    }, { timeout: 15_000 })
+    .toBeTruthy();
 }
 
 export async function openWeatherPanelDesktop(page: Page) {

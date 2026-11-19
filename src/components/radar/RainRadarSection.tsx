@@ -314,6 +314,7 @@ export function RainRadarSection({
         frameTime={currentTime}
         layoutEpoch={layoutEpoch}
         fitPadding={fitPadding}
+        preferNlFill={mapFirst}
         onFrameOverlayError={() =>
           setFrameLoadError(resolveRadarErrorMessage("upstream_error"))
         }
@@ -332,6 +333,7 @@ export function RainRadarSection({
         frameTime={null}
         layoutEpoch={layoutEpoch}
         fitPadding={fitPadding}
+        preferNlFill
         className="rain-radar-map--fullscreen h-full w-full overflow-hidden rounded-none border-0"
       />
     ) : null;

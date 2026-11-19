@@ -7,6 +7,8 @@ import "leaflet/dist/leaflet.css";
 import { RADAR_NL_BBOX } from "@/lib/radar/constants";
 import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
 import {
+  RADAR_MAP_FILL_MIN_ZOOM,
+  RADAR_MAP_FIT_BOUNDS,
   RADAR_MAP_FIT_MAX_ZOOM,
   RADAR_MAP_MAX_ZOOM,
   RADAR_MAP_MIN_ZOOM,
@@ -20,12 +22,17 @@ const PDOK_BRT_URL =
 
 const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
-const NL_BOUNDS = L.latLngBounds(
+const RADAR_BOUNDS = L.latLngBounds(
   [RADAR_NL_BBOX.minLat, RADAR_NL_BBOX.minLon],
   [RADAR_NL_BBOX.maxLat, RADAR_NL_BBOX.maxLon],
 );
 
-const NL_MAX_BOUNDS = NL_BOUNDS.pad(0.15);
+const VIEW_FIT_BOUNDS = L.latLngBounds(
+  [RADAR_MAP_FIT_BOUNDS.minLat, RADAR_MAP_FIT_BOUNDS.minLon],
+  [RADAR_MAP_FIT_BOUNDS.maxLat, RADAR_MAP_FIT_BOUNDS.maxLon],
+);
+
+const NL_MAX_BOUNDS = RADAR_BOUNDS.pad(0.15);
 
 const RADAR_OVERLAY_OPACITY = 0.7;
 
@@ -39,6 +46,8 @@ type RainRadarMapProps = {
   /** Increment after surrounding layout changes (panel/sheet) to refit NL bounds. */
   layoutEpoch?: number;
   fitPadding?: MapFitPadding;
+  /** Full-bleed map: frame Netherlands on load (still respects user min/max zoom). */
+  preferNlFill?: boolean;
   onFrameOverlayError?: () => void;
 };
 
@@ -79,35 +88,25 @@ function clampViewToNl(
   map: L.Map,
   container: HTMLElement,
   fitPadding?: MapFitPadding,
+  preferNlFill?: boolean,
 ): void {
   map.invalidateSize({ animate: false });
   const pad = fitPadding ?? { top: 16, right: 16, bottom: 16, left: 16 };
-  map.fitBounds(NL_BOUNDS, {
-    paddingTopLeft: [pad.left, pad.top],
-    paddingBottomRight: [pad.right, pad.bottom],
-    maxZoom: RADAR_MAP_FIT_MAX_ZOOM,
-    animate: false,
-  });
+  const fitPaddingLeaflet = L.point(pad.left + pad.right, pad.top + pad.bottom);
 
-  if (map.getZoom() < RADAR_MAP_MIN_ZOOM) {
-    map.setZoom(RADAR_MAP_MIN_ZOOM);
-  }
-
-  const visible = map.getBounds();
-  const visibleSpan = visible
-    .getNorthEast()
-    .distanceTo(visible.getSouthWest());
-  const nlSpan = NL_BOUNDS.getNorthEast().distanceTo(NL_BOUNDS.getSouthWest());
-  if (visibleSpan > nlSpan * 2.2) {
-    map.fitBounds(NL_BOUNDS, {
-      padding: [48, 48],
-      maxZoom: RADAR_MAP_FIT_MAX_ZOOM,
-      animate: false,
-    });
-    if (map.getZoom() < RADAR_MAP_MIN_ZOOM) {
-      map.setZoom(RADAR_MAP_MIN_ZOOM);
-    }
-  }
+  const boundsZoom = map.getBoundsZoom(
+    VIEW_FIT_BOUNDS,
+    false,
+    fitPaddingLeaflet,
+  );
+  const floorZoom = preferNlFill
+    ? Math.max(RADAR_MAP_MIN_ZOOM, RADAR_MAP_FILL_MIN_ZOOM)
+    : RADAR_MAP_MIN_ZOOM;
+  const desiredZoom = Math.min(
+    RADAR_MAP_FIT_MAX_ZOOM,
+    Math.max(floorZoom, Math.ceil(boundsZoom - 1e-9)),
+  );
+  map.setView(VIEW_FIT_BOUNDS.getCenter(), desiredZoom, { animate: false });
 
   const center = map.getCenter();
   if (!NL_MAX_BOUNDS.contains(center)) {
@@ -127,6 +126,7 @@ export function RainRadarMap({
   className,
   layoutEpoch,
   fitPadding,
+  preferNlFill,
   onFrameOverlayError,
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -135,12 +135,18 @@ export function RainRadarMap({
   const markerRef = useRef<L.CircleMarker | null>(null);
   const initialViewAppliedRef = useRef(false);
   const lastLayoutWidthRef = useRef(0);
+  const lastLayoutHeightRef = useRef(0);
   const fitPaddingRef = useRef(fitPadding);
+  const preferNlFillRef = useRef(preferNlFill);
   const onFrameOverlayErrorRef = useRef(onFrameOverlayError);
 
   useEffect(() => {
     fitPaddingRef.current = fitPadding;
   }, [fitPadding]);
+
+  useEffect(() => {
+    preferNlFillRef.current = preferNlFill;
+  }, [preferNlFill]);
 
   useEffect(() => {
     onFrameOverlayErrorRef.current = onFrameOverlayError;
@@ -205,7 +211,12 @@ export function RainRadarMap({
       if (clientWidth < 32 || clientHeight < 32) {
         return;
       }
-      clampViewToNl(map, container, fitPaddingRef.current);
+      clampViewToNl(
+        map,
+        container,
+        fitPaddingRef.current,
+        preferNlFillRef.current,
+      );
       initialViewAppliedRef.current = true;
     };
 
@@ -216,16 +227,25 @@ export function RainRadarMap({
     });
 
     const resizeObserver = new ResizeObserver(() => {
-      const { clientWidth } = container;
+      const { clientWidth, clientHeight } = container;
       if (!initialViewAppliedRef.current) {
         applyInitialView();
         lastLayoutWidthRef.current = clientWidth;
+        lastLayoutHeightRef.current = clientHeight;
         return;
       }
       map.invalidateSize({ animate: false });
-      if (Math.abs(clientWidth - lastLayoutWidthRef.current) > 48) {
+      const widthDelta = Math.abs(clientWidth - lastLayoutWidthRef.current);
+      const heightDelta = Math.abs(clientHeight - lastLayoutHeightRef.current);
+      if (widthDelta > 48 || heightDelta > 48) {
         lastLayoutWidthRef.current = clientWidth;
-        clampViewToNl(map, container, fitPaddingRef.current);
+        lastLayoutHeightRef.current = clientHeight;
+        clampViewToNl(
+          map,
+          container,
+          fitPaddingRef.current,
+          preferNlFillRef.current,
+        );
       }
     });
     resizeObserver.observe(container);
@@ -289,7 +309,7 @@ export function RainRadarMap({
       return;
     }
 
-    const overlay = L.imageOverlay(frameUrl, NL_BOUNDS, {
+    const overlay = L.imageOverlay(frameUrl, RADAR_BOUNDS, {
       opacity: RADAR_OVERLAY_OPACITY,
       interactive: false,
       alt: "",
@@ -322,10 +342,15 @@ export function RainRadarMap({
     }
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
-        clampViewToNl(map, container, fitPaddingRef.current);
+        clampViewToNl(
+          map,
+          container,
+          fitPaddingRef.current,
+          preferNlFillRef.current,
+        );
       });
     });
-  }, [layoutEpoch, fitPadding]);
+  }, [layoutEpoch, fitPadding, preferNlFill]);
 
   return (
     <div

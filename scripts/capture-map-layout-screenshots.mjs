@@ -95,6 +95,9 @@ async function capture(viewport, path, waitForMobilePeek) {
   if (zoom < 6) {
     throw new Error(`Map zoom ${zoom} below minimum 6`);
   }
+  if (zoom < 7) {
+    throw new Error(`Map zoom ${zoom} too far out; Netherlands should fill the viewport`);
+  }
   await page.waitForTimeout(2500);
   await page.screenshot({ path, fullPage: false });
   await context.close();
