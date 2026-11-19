@@ -10,6 +10,7 @@
   --error-bg: #fde8e8;
   --error-border: #b42318;
   --error-fg: #5c1010;
+  --stale-fg: #7a4e00;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -23,6 +24,7 @@
     --error-bg: #3a2228;
     --error-border: #f1998f;
     --error-fg: #ffe8e6;
+    --stale-fg: #e4b85c;
   }
 }
 

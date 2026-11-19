@@ -14,10 +14,13 @@ import {
   resolveWeatherErrorMessage,
   weatherErrorAllowsRetry,
 } from "@/lib/weather/errors-client";
+import type { StationObservationResponse } from "@/lib/station/types";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
 import { AppAlert } from "./AppAlert";
 import { CurrentWeatherCard } from "./CurrentWeatherCard";
+import { MeasuredWeatherCard } from "./MeasuredWeatherCard";
+import { StationDataNotice } from "./StationDataNotice";
 import { Forecast48h } from "./Forecast48h";
 import { GeolocationAlert } from "./GeolocationAlert";
 import { GeolocationButton } from "./GeolocationButton";
@@ -42,6 +45,9 @@ export function WeatherApp() {
   const [error, setError] = useState<WeatherFetchError | null>(null);
   const [stale, setStale] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const [stationData, setStationData] =
+    useState<StationObservationResponse | null>(null);
+  const [stationNotice, setStationNotice] = useState<string | null>(null);
   const [initialized, setInitialized] = useState(false);
   const forecastRef = useRef<WeatherForecastResponse | null>(null);
   const locationSearchRef = useRef<HTMLInputElement>(null);
@@ -117,6 +123,45 @@ export function WeatherApp() {
     }
   }, []);
 
+  const fetchStation = useCallback(async (loc: ChosenLocation) => {
+    setStationNotice(null);
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setStationData(null);
+      setStationNotice(
+        "Meetgegevens van het dichtstbijzijnde KNMI-station zijn nu niet beschikbaar.",
+      );
+      return;
+    }
+
+    try {
+      const params = new URLSearchParams({
+        lat: String(loc.latitude),
+        lon: String(loc.longitude),
+      });
+      const response = await fetch(`/api/station?${params}`);
+      const body = (await response.json()) as
+        | StationObservationResponse
+        | { error?: { code?: string } };
+
+      if (!response.ok) {
+        setStationData(null);
+        setStationNotice(
+          "Meetgegevens van het dichtstbijzijnde KNMI-station zijn nu niet beschikbaar.",
+        );
+        return;
+      }
+
+      setStationData(body as StationObservationResponse);
+      setStationNotice(null);
+    } catch {
+      setStationData(null);
+      setStationNotice(
+        "Meetgegevens van het dichtstbijzijnde KNMI-station konden niet worden geladen.",
+      );
+    }
+  }, []);
+
   useEffect(() => {
     const onOnline = () => {
       if (location && error?.code === "offline") {
@@ -145,7 +190,8 @@ export function WeatherApp() {
       return;
     }
     void fetchWeather(location);
-  }, [location, fetchWeather]);
+    void fetchStation(location);
+  }, [location, fetchWeather, fetchStation]);
 
   const handleSelect = (next: {
     name: string;
@@ -160,6 +206,8 @@ export function WeatherApp() {
     if (!sameCoords) {
       setForecast(null);
       setStale(false);
+      setStationData(null);
+      setStationNotice(null);
     }
     applyLocation({
       name: next.name,
@@ -238,6 +286,11 @@ export function WeatherApp() {
           aria-busy={showInitialLoadOverlay || undefined}
         >
           <CurrentWeatherCard placeName={location.name} forecast={forecast} />
+          {stationData ? (
+            <MeasuredWeatherCard data={stationData} />
+          ) : stationNotice ? (
+            <StationDataNotice message={stationNotice} />
+          ) : null}
           <Forecast48h forecast={forecast} />
         </div>
       ) : null}

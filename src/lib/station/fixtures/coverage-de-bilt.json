@@ -1,0 +1,76 @@
+{
+  "type": "Coverage",
+  "domain": {
+    "type": "Domain",
+    "domainType": "Point",
+    "axes": {
+      "t": {
+        "values": [
+          "2026-11-19T17:50:00Z",
+          "2026-11-19T18:00:00Z",
+          "2026-11-19T18:10:00Z"
+        ]
+      }
+    }
+  },
+  "parameters": {
+    "ta": { "type": "Parameter", "description": "Air temperature" },
+    "ff": { "type": "Parameter", "description": "Wind speed" },
+    "dd": { "type": "Parameter", "description": "Wind direction" },
+    "gff": { "type": "Parameter", "description": "Wind gust" },
+    "rh": { "type": "Parameter", "description": "Relative humidity" },
+    "pp": { "type": "Parameter", "description": "Pressure" },
+    "R1H": { "type": "Parameter", "description": "Rain last hour" },
+    "rg": { "type": "Parameter", "description": "Rain intensity" }
+  },
+  "ranges": {
+    "ta": {
+      "type": "NdArray",
+      "axisNames": ["t"],
+      "shape": [3],
+      "values": [8.9, 9.1, 9.4]
+    },
+    "ff": {
+      "type": "NdArray",
+      "axisNames": ["t"],
+      "shape": [3],
+      "values": [3.2, 3.5, 3.8]
+    },
+    "dd": {
+      "type": "NdArray",
+      "axisNames": ["t"],
+      "shape": [3],
+      "values": [210, 205, 200]
+    },
+    "gff": {
+      "type": "NdArray",
+      "axisNames": ["t"],
+      "shape": [3],
+      "values": [5.1, 5.4, 5.9]
+    },
+    "rh": {
+      "type": "NdArray",
+      "axisNames": ["t"],
+      "shape": [3],
+      "values": [88, 87, 86]
+    },
+    "pp": {
+      "type": "NdArray",
+      "axisNames": ["t"],
+      "shape": [3],
+      "values": [1013.2, 1013.1, 1013.0]
+    },
+    "R1H": {
+      "type": "NdArray",
+      "axisNames": ["t"],
+      "shape": [3],
+      "values": [0.2, 0.1, 0.0]
+    },
+    "rg": {
+      "type": "NdArray",
+      "axisNames": ["t"],
+      "shape": [3],
+      "values": [0.0, 0.0, 0.0]
+    }
+  }
+}

@@ -64,6 +64,47 @@ export function IconCloud({ className }: IconProps) {
   );
 }
 
+export function IconHumidity({ className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 22a7 7 0 0 0 7-7c0-5-7-13-7-13S5 10 5 15a7 7 0 0 0 7 7z" />
+    </svg>
+  );
+}
+
+export function IconPressure({ className }: IconProps) {
+  return (
+    <svg
+      className={className}
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="m12 14 4-4" />
+      <path d="M3.34 19a10 10 0 1 1 17.32 0" />
+      <path d="M12 6v8" />
+      <circle cx="12" cy="14" r="1" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function IconLocate({ className }: IconProps) {
   return (
     <svg

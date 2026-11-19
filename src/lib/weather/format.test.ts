@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  formatAmsterdamClock,
+  formatDistanceKmNl,
   formatIntegerNl,
+  formatMeasuredClock,
+  formatMeasuredSubtitle,
   formatMmNl,
   formatNumberNl,
+  formatObservationAgeNl,
   formatOneDecimalNl,
+  formatPressureHpaNl,
   formatUpdatedClock,
   roundToOneDecimal,
   roundWindSpeedKmh,
@@ -68,5 +74,48 @@ describe("nl-NL number formatting", () => {
 
   it("formats integers", () => {
     expect(formatIntegerNl(18)).toBe("18");
+  });
+
+  it("formats distance in km", () => {
+    expect(formatDistanceKmNl(11.6)).toBe("12 km");
+  });
+
+  it("formats pressure", () => {
+    expect(formatPressureHpaNl(1013.2)).toBe("1.013,2 hPa");
+  });
+});
+
+describe("formatAmsterdamClock", () => {
+  it("converts UTC to Amsterdam time in winter (CET)", () => {
+    expect(formatAmsterdamClock("2026-11-19T18:20:00Z")).toBe("19:20");
+  });
+
+  it("converts UTC to Amsterdam time in summer (CEST)", () => {
+    expect(formatAmsterdamClock("2026-07-19T18:20:00Z")).toBe("20:20");
+  });
+
+  it("formats measured clock from UTC", () => {
+    expect(formatMeasuredClock("2026-11-19T18:20:00Z")).toBe("gemeten 19:20");
+  });
+});
+
+describe("formatObservationAgeNl", () => {
+  const now = new Date("2026-11-19T18:00:00Z");
+
+  it("returns null when fresh", () => {
+    expect(formatObservationAgeNl("2026-11-19T17:40:00Z", now)).toBeNull();
+  });
+
+  it("returns minutes when moderately stale", () => {
+    expect(formatObservationAgeNl("2026-11-19T17:20:00Z", now)).toBe(
+      "40 min geleden",
+    );
+  });
+
+  it("returns hours when very stale", () => {
+    expect(formatMeasuredSubtitle("2026-11-19T16:00:00Z", now)).toEqual({
+      text: "gemeten 17:00 · 2 uur geleden",
+      isStale: true,
+    });
   });
 });

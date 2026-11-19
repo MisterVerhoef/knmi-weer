@@ -19,6 +19,7 @@ import {
   IconWindArrow,
   WeatherConditionIcon,
 } from "./icons/WeatherIcons";
+import { WeatherCardBadge } from "./WeatherCardBadge";
 
 type CurrentWeatherCardProps = {
   placeName: string;
@@ -44,12 +45,15 @@ export function CurrentWeatherCard({
       className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm"
       data-testid="current-weather-card"
     >
-      <h2
-        id="current-weather-heading"
-        className="text-lg font-semibold text-[var(--foreground)]"
-      >
-        Nu · {placeName}
-      </h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2
+          id="current-weather-heading"
+          className="text-lg font-semibold text-[var(--foreground)]"
+        >
+          Nu · {placeName}
+        </h2>
+        <WeatherCardBadge>Verwachting (model)</WeatherCardBadge>
+      </div>
       <p className="mt-1 text-xs text-[var(--muted)]">
         Bijgewerkt {updated}
       </p>
