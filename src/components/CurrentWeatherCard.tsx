@@ -1,0 +1,125 @@
+import type { ReactNode } from "react";
+
+import {
+  formatUpdatedClock,
+  roundToOneDecimal,
+  roundWindSpeedKmh,
+  windDirectionToCompass,
+  windSpeedToBeaufort,
+} from "@/lib/weather/format";
+import type { WeatherForecastResponse } from "@/lib/weather/types";
+import { describeWeather } from "@/lib/weather/weather-code";
+
+import {
+  IconCloud,
+  IconPrecipitation,
+  IconWind,
+  IconWindArrow,
+  WeatherConditionIcon,
+} from "./icons/WeatherIcons";
+
+type CurrentWeatherCardProps = {
+  placeName: string;
+  forecast: WeatherForecastResponse;
+};
+
+export function CurrentWeatherCard({
+  placeName,
+  forecast,
+}: CurrentWeatherCardProps) {
+  const { current } = forecast;
+  const temp = Math.round(current.temperature2m);
+  const precip = roundToOneDecimal(current.precipitation);
+  const windKmh = roundWindSpeedKmh(current.windSpeed10m);
+  const beaufort = windSpeedToBeaufort(windKmh);
+  const compass = windDirectionToCompass(current.windDirection10m);
+  const updated = formatUpdatedClock(current.time);
+  const weather = describeWeather(current.weatherCode);
+
+  return (
+    <section
+      aria-labelledby="current-weather-heading"
+      className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-6 shadow-sm"
+      data-testid="current-weather-card"
+    >
+      <h2
+        id="current-weather-heading"
+        className="text-lg font-semibold text-[var(--foreground)]"
+      >
+        Nu · {placeName}
+      </h2>
+      <p className="mt-1 text-xs text-[var(--muted)]">
+        Bijgewerkt {updated}
+      </p>
+
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <p className="text-5xl font-bold tracking-tight tabular-nums">
+          {temp}
+          <span className="text-3xl font-semibold text-[var(--muted)]">°C</span>
+        </p>
+        <div
+          className="flex items-center gap-2 text-[var(--foreground)]"
+          data-testid="weather-description"
+        >
+          <WeatherConditionIcon
+            kind={weather.icon}
+            className="text-[var(--accent)]"
+          />
+          <span className="text-lg font-medium">{weather.label}</span>
+        </div>
+      </div>
+
+      <ul className="mt-8 grid gap-3 sm:grid-cols-2">
+        <MetricItem
+          icon={<IconPrecipitation className="text-[var(--accent)]" />}
+          label="Neerslag"
+          value={`${precip} mm`}
+        />
+        <MetricItem
+          icon={<IconWind className="text-[var(--accent)]" />}
+          label="Wind"
+          value={
+            <span className="inline-flex items-center gap-2">
+              <IconWindArrow
+                className="text-[var(--accent)]"
+                directionDeg={current.windDirection10m}
+              />
+              <span>
+                {windKmh} km/u · Bft {beaufort} · {compass}
+              </span>
+            </span>
+          }
+        />
+        <MetricItem
+          icon={<IconCloud className="text-[var(--accent)]" />}
+          label="Bewolking"
+          value={`${Math.round(current.cloudCover)} %`}
+        />
+      </ul>
+    </section>
+  );
+}
+
+function MetricItem({
+  icon,
+  label,
+  value,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: ReactNode;
+}) {
+  return (
+    <li className="flex items-start gap-3 rounded-lg border border-[var(--border)] bg-[var(--background)]/50 px-3 py-3">
+      <span className="mt-0.5 shrink-0">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-xs font-medium uppercase tracking-wide text-[var(--muted)]">
+          {label}
+        </p>
+        <p className="mt-0.5 text-sm font-medium text-[var(--foreground)]">
+          {value}
+        </p>
+      </div>
+    </li>
+  );
+}

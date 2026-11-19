@@ -24,6 +24,7 @@ const mockForecast: WeatherForecastResponse = {
     windSpeed10m: 6.8,
     windDirection10m: 162,
     cloudCover: 100,
+    weatherCode: 3,
   },
   hourly: [],
   source: {
