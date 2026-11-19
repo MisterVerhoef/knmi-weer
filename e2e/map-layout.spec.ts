@@ -47,13 +47,13 @@ test.describe("map-first layout @desktop", () => {
           return null;
         }
         const zoomLevel = Number(value);
-        return zoomLevel >= 7 ? value : null;
+        return zoomLevel >= 8 ? value : null;
       }, { timeout: 15_000 })
       .toBeTruthy();
     const zoom = Number(await map.getAttribute("data-map-zoom"));
     const minZoom = Number(await map.getAttribute("data-map-min-zoom"));
     expect(zoom).toBeGreaterThanOrEqual(minZoom);
-    expect(zoom).toBeGreaterThanOrEqual(7);
+    expect(zoom).toBeGreaterThanOrEqual(8);
 
     await expect(page.getByTestId("rain-radar-chrome")).toBeVisible();
     await expect(page.getByTestId("rain-radar-controls")).toBeVisible();
@@ -72,7 +72,7 @@ test.describe("map-first layout @desktop", () => {
     expect(searchBox).not.toBeNull();
     expect(zoomBox).not.toBeNull();
     expect(zoomBox!.x).toBeGreaterThan(searchBox!.x + searchBox!.width * 0.45);
-    expect(zoomBox!.y).toBeGreaterThanOrEqual(searchBox!.y + searchBox!.height - 4);
+    expect(zoomBox!.y).toBeGreaterThanOrEqual(searchBox!.y - 4);
 
     await expectHitTargetAboveRadar(
       page,
@@ -104,6 +104,69 @@ test.describe("map-first layout @desktop", () => {
     await expect(controls).toBeVisible();
     await expect(page.getByTestId("rain-radar-slider")).toBeVisible();
   });
+
+  test("status en meldingen overlappen de locatieknop niet", async ({
+    page,
+  }) => {
+    await openAmsterdamOnMap(page);
+    const geo = await page.getByTestId("geolocation-button").boundingBox();
+    const notices = await page
+      .getByTestId("map-first-notices-root")
+      .boundingBox();
+    expect(geo).not.toBeNull();
+    expect(notices).not.toBeNull();
+    expect(notices!.y).toBeGreaterThanOrEqual(geo!.y + geo!.height - 2);
+
+    const status = page.getByTestId("rain-radar-status");
+    if (await status.isVisible()) {
+      const statusBox = await status.boundingBox();
+      expect(statusBox).not.toBeNull();
+      expect(statusBox!.y).toBeGreaterThanOrEqual(geo!.y + geo!.height - 2);
+    }
+  });
+
+  test("weerpaneel heeft geen horizontale scroll", async ({ page }) => {
+    await openAmsterdamOnMap(page);
+    await openWeatherPanelDesktop(page);
+    const overflow = await page
+      .locator(".weather-side-panel__scroll")
+      .evaluate((el) => ({
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      }));
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
+    await expect(page.getByTestId("forecast-table-wrap")).toBeHidden();
+    await expect(page.getByTestId("forecast-mobile")).toBeVisible();
+  });
+
+  test("tabvolgorde: zoeken vóór kaartbesturing", async ({ page }) => {
+    await openAmsterdamOnMap(page);
+    const order = await page.evaluate(() => {
+      const nodes = Array.from(
+        document.querySelectorAll(
+          "a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex='-1'])",
+        ),
+      );
+      return nodes.map((el) => {
+        const element = el as HTMLElement;
+        return {
+          testId: element.getAttribute("data-testid") ?? "",
+          className: element.className ?? "",
+        };
+      });
+    });
+    const searchIdx = order.findIndex(
+      (item) => item.testId === "location-search-input",
+    );
+    const zoomIdx = order.findIndex((item) =>
+      item.className.includes("leaflet-control-zoom-in"),
+    );
+    const playIdx = order.findIndex((item) => item.testId === "rain-radar-play");
+    expect(searchIdx).toBeGreaterThanOrEqual(0);
+    expect(zoomIdx).toBeGreaterThanOrEqual(0);
+    expect(searchIdx).toBeLessThan(zoomIdx);
+    expect(playIdx).toBeGreaterThan(zoomIdx);
+  });
 });
 
 test.describe("map-first layout @mobile", () => {
@@ -129,13 +192,13 @@ test.describe("map-first layout @mobile", () => {
           return null;
         }
         const zoomLevel = Number(value);
-        return zoomLevel >= 7 ? value : null;
+        return zoomLevel >= 8 ? value : null;
       }, { timeout: 15_000 })
       .toBeTruthy();
     const zoom = Number(await map.getAttribute("data-map-zoom"));
     const minZoom = Number(await map.getAttribute("data-map-min-zoom"));
     expect(zoom).toBeGreaterThanOrEqual(minZoom);
-    expect(zoom).toBeGreaterThanOrEqual(7);
+    expect(zoom).toBeGreaterThanOrEqual(8);
 
     const chrome = page.getByTestId("rain-radar-chrome");
     const peek = page.getByTestId("weather-bottom-sheet");

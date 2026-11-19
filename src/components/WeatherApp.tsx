@@ -315,17 +315,23 @@ export function WeatherApp() {
       data-testid="weather-app"
     >
       <div className="map-first-main" data-testid="map-first-main">
-        <RainRadarLazy
-          latitude={mapLatitude}
-          longitude={mapLongitude}
-          placeName={mapPlaceName}
-          mapFirst
-          layoutEpoch={layoutEpoch}
-          fitPadding={mapFitPadding}
-        />
-
         <div className="map-first-chrome-layer" data-testid="map-first-chrome-layer">
-          <div className="map-first-search-overlay" data-testid="map-search-overlay">
+          <div className="map-first-search-stack" data-testid="map-search-overlay">
+            {layoutReady && isDesktopLayout ? (
+              <button
+                type="button"
+                className="map-first-panel-toggle map-first-panel-toggle--in-stack focus-ring hidden lg:inline-flex"
+                onClick={() => {
+                  setPanelOpen((open) => !open);
+                  window.requestAnimationFrame(() => bumpLayout());
+                }}
+                aria-expanded={panelOpen}
+                aria-controls="weather-side-panel"
+                data-testid="weather-panel-toggle"
+              >
+                {panelOpen ? "Verberg weer" : "Toon weer"}
+              </button>
+            ) : null}
             <p className="map-first-brand">
               <span className="map-first-brand__mark" aria-hidden>
                 K
@@ -351,13 +357,28 @@ export function WeatherApp() {
               />
               <GeolocationAlert message={geoError} />
             </div>
+            <div
+              id="map-first-notices-root"
+              className="map-first-notices-root"
+              data-testid="map-first-notices-root"
+            />
           </div>
         </div>
+
+        <RainRadarLazy
+          latitude={mapLatitude}
+          longitude={mapLongitude}
+          placeName={mapPlaceName}
+          mapFirst
+          layoutEpoch={layoutEpoch}
+          fitPadding={mapFitPadding}
+        />
       </div>
 
       {layoutReady && isDesktopLayout ? (
         <WeatherSidePanel
           open={panelOpen}
+          showToggle={false}
           onOpenChange={(open) => {
             setPanelOpen(open);
             window.requestAnimationFrame(() => bumpLayout());

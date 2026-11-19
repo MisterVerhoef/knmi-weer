@@ -13,6 +13,7 @@ type WeatherSidePanelProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onLayoutSettled: () => void;
+  showToggle?: boolean;
   children: ReactNode;
 };
 
@@ -22,6 +23,7 @@ export function WeatherSidePanel({
   open,
   onOpenChange,
   onLayoutSettled,
+  showToggle = true,
   children,
 }: WeatherSidePanelProps) {
   const headingId = useId();
@@ -48,17 +50,19 @@ export function WeatherSidePanel({
   }, [open, onOpenChange]);
 
   return (
-    <>
-      <button
-        type="button"
-        className="map-first-panel-toggle focus-ring hidden lg:inline-flex"
-        onClick={() => onOpenChange(!open)}
-        aria-expanded={open}
-        aria-controls={panelId}
-        data-testid="weather-panel-toggle"
-      >
-        {open ? "Verberg weer" : "Toon weer"}
-      </button>
+  <>
+      {showToggle ? (
+        <button
+          type="button"
+          className="map-first-panel-toggle focus-ring hidden lg:inline-flex"
+          onClick={() => onOpenChange(!open)}
+          aria-expanded={open}
+          aria-controls={panelId}
+          data-testid="weather-panel-toggle"
+        >
+          {open ? "Verberg weer" : "Toon weer"}
+        </button>
+      ) : null}
 
       <aside
         ref={panelRef}

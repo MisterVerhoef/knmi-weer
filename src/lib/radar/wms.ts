@@ -12,7 +12,7 @@ import {
   WMS_AUTH_BASE,
 } from "./constants";
 import { RadarUpstreamError } from "./errors";
-import { expandWmsTimeDimension } from "./parse-time";
+import { expandWmsTimeDimension, isValidRadarFrameTime } from "./parse-time";
 
 export type RadarTimesPayload = {
   times: string[];
@@ -329,8 +329,29 @@ export async function fetchRadarLegendPng(): Promise<{
   throw lastError ?? new RadarUpstreamError("radar_unavailable", 503);
 }
 
-/** Returns allowed frame times for validating client requests. */
+/**
+ * Validates frame times without depending on the cached times list (which can
+ * lag behind the WMS dimension and cause 400 invalid_params for valid frames).
+ */
 export async function isTimeInRecentRadarWindow(time: string): Promise<boolean> {
-  const { times } = await getRadarTimes();
-  return times.includes(time);
+  if (!isValidRadarFrameTime(time)) {
+    return false;
+  }
+
+  const timeMs = new Date(time).getTime();
+  if (Number.isNaN(timeMs)) {
+    return false;
+  }
+
+  const now = Date.now();
+  const maxAgeMs =
+    (RADAR_DEFAULT_FRAME_COUNT + 4) * 5 * 60 * 1000;
+  if (timeMs > now + 10 * 60 * 1000) {
+    return false;
+  }
+  if (now - timeMs > maxAgeMs) {
+    return false;
+  }
+
+  return true;
 }

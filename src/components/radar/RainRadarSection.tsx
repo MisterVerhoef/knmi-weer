@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { FRAME_HOLD_LAST_MS, FRAME_PLAY_MS } from "@/lib/radar/constants";
 import { resolveRadarErrorMessage } from "@/lib/radar/errors-client";
@@ -52,6 +53,7 @@ export function RainRadarSection({
   const [frameLoadError, setFrameLoadError] = useState<string | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [precipState, setPrecipState] = useState<PrecipitationWindowState>("unknown");
+  const [noticesHost, setNoticesHost] = useState<HTMLElement | null>(null);
 
   const indexRef = useRef(0);
   const playingRef = useRef(false);
@@ -124,6 +126,29 @@ export function RainRadarSection({
   useEffect(() => {
     void fetchTimes();
   }, [fetchTimes, latitude, longitude]);
+
+  useEffect(() => {
+    if (!mapFirst) {
+      return;
+    }
+    setNoticesHost(document.getElementById("map-first-notices-root"));
+  }, [mapFirst]);
+
+  useEffect(() => {
+    if (loadState.status !== "ready") {
+      return;
+    }
+    const refreshIfStale = () => {
+      const latest = loadState.data.defaultTime;
+      const ageMs = Date.now() - new Date(latest).getTime();
+      if (ageMs > 4 * 60 * 1000) {
+        void fetchTimes();
+      }
+    };
+    refreshIfStale();
+    const id = window.setInterval(refreshIfStale, 60_000);
+    return () => window.clearInterval(id);
+  }, [loadState, fetchTimes]);
 
   useEffect(() => {
     if (!currentTime) {
@@ -235,6 +260,14 @@ export function RainRadarSection({
     loadState.status === "ready" &&
     (times.length === 0 || precipState === "empty");
 
+  const showAnonFootnote =
+    loadState.status === "ready" && !loadState.data.usingApiKey;
+  const frameLagNotice =
+    currentTime &&
+    Date.now() - new Date(currentTime).getTime() > 20 * 60 * 1000
+      ? "Radar loopt achter"
+      : null;
+
   const controls = loadState.status === "ready" && times.length > 0 && (
     <RainRadarControls
       times={times}
@@ -255,6 +288,12 @@ export function RainRadarSection({
       }}
       disabled={Boolean(frameLoadError)}
       playDisabled={prefersReducedMotion}
+      lagNotice={frameLagNotice}
+      anonFootnote={
+        showAnonFootnote
+          ? "Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP)."
+          : null
+      }
     />
   );
 
@@ -296,7 +335,7 @@ export function RainRadarSection({
         />
       ) : null}
 
-      {loadState.status === "ready" && !loadState.data.usingApiKey ? (
+      {loadState.status === "ready" && !loadState.data.usingApiKey && !mapFirst ? (
         <p className="text-xs text-[var(--muted)]" data-testid="rain-radar-anon-hint">
           Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP).
         </p>
@@ -349,10 +388,15 @@ export function RainRadarSection({
           Regenradar
         </h2>
         <div className="map-first-map-surface">{mapNode}</div>
+        {mapFirst && noticesHost
+          ? createPortal(
+              <div className="map-first-notices" data-testid="rain-radar-status">
+                {statusBlocks}
+              </div>,
+              noticesHost,
+            )
+          : null}
         <div className="map-first-chrome-layer" data-testid="rain-radar-ui-layer">
-          <div className="rain-radar-status-overlay" data-testid="rain-radar-status">
-            {statusBlocks}
-          </div>
           {loadState.status === "ready" && times.length > 0 ? (
             <div
               className="rain-radar-chrome-overlay"

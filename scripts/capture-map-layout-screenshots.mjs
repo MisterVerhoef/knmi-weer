@@ -201,7 +201,7 @@ async function capture(viewport, path, waitForMobilePeek) {
   if (zoom < 6) {
     throw new Error(`Map zoom ${zoom} below minimum 6`);
   }
-  if (zoom < 7) {
+  if (zoom < 8) {
     throw new Error(
       `Map zoom ${zoom} too far out; Netherlands should fill the viewport`,
     );
@@ -212,12 +212,64 @@ async function capture(viewport, path, waitForMobilePeek) {
   return { path, overlaySource };
 }
 
+async function captureMobileExpanded(viewport, path) {
+  const context = await browser.newContext({
+    viewport,
+    isMobile: true,
+    hasTouch: true,
+  });
+  const page = await context.newPage();
+  await mockAppApisExceptRadar(page);
+  const origin = baseURL.replace(/\/$/, "");
+  const query = new URLSearchParams({
+    lat: "52.37",
+    lon: "4.9",
+    naam: "Amsterdam",
+  });
+  if (vercelShare) {
+    const shareParams = new URLSearchParams(
+      vercelShare.replace(/^\?/, ""),
+    );
+    shareParams.forEach((value, key) => query.set(key, value));
+  }
+  await page.goto(`${origin}/?${query.toString()}`, {
+    waitUntil: "networkidle",
+    timeout: 90_000,
+  });
+  await page.getByTestId("weather-peek-bar").waitFor({
+    state: "visible",
+    timeout: 45_000,
+  });
+  await waitForLiveOrFixtureOverlay(page);
+  await page.getByTestId("weather-sheet-expand").click();
+  await page
+    .getByTestId("weather-bottom-sheet")
+    .waitFor({ state: "visible", timeout: 30_000 });
+  await expect(page.getByTestId("weather-bottom-sheet")).toHaveAttribute(
+    "data-sheet-snap",
+    "expanded",
+  );
+  await page.waitForTimeout(2000);
+  await page.screenshot({ path, fullPage: false });
+  await context.close();
+  return { path };
+}
+
 const desktop = await capture(
   { width: 1280, height: 800 },
   `${outDir}/map-layout-desktop-1280x800.png`,
   false,
 );
-const mobile = await capture(
+const mobilePeek375 = await capture(
+  { width: 375, height: 667 },
+  `${outDir}/map-layout-mobile-375x667-peek.png`,
+  true,
+);
+const mobileExpanded375 = await captureMobileExpanded(
+  { width: 375, height: 667 },
+  `${outDir}/map-layout-mobile-375x667-expanded.png`,
+);
+const mobilePeek390 = await capture(
   { width: 390, height: 844 },
   `${outDir}/map-layout-mobile-390x844-peek.png`,
   true,
@@ -228,10 +280,13 @@ console.log(
   JSON.stringify({
     baseURL,
     desktop: desktop.path,
-    mobile: mobile.path,
+    mobilePeek375: mobilePeek375.path,
+    mobileExpanded375: mobileExpanded375.path,
+    mobilePeek390: mobilePeek390.path,
     overlaySource: {
       desktop: desktop.overlaySource,
-      mobile: mobile.overlaySource,
+      mobilePeek375: mobilePeek375.overlaySource,
+      mobilePeek390: mobilePeek390.overlaySource,
     },
   }),
 );

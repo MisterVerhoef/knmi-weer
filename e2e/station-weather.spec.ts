@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import {
   ensureWeatherDetailsVisible,
   precipPng,
-  radarTimes,
+  mockRecentRadarTimes,
 } from "./helpers/weather-mocks";
 
 const mockForecast = {
@@ -104,7 +104,7 @@ async function mockApis(
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(radarTimes),
+      body: JSON.stringify(mockRecentRadarTimes()),
     });
   });
   await page.route("**/api/radar/frame?*", async (route) => {

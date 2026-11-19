@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   ensureWeatherDetailsVisible,
+  mockRecentRadarTimes,
   precipPng,
-  radarTimes,
   visibleWeatherScope,
 } from "./helpers/weather-mocks";
 
@@ -102,7 +102,7 @@ test.describe("48h forecast and errors", () => {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(radarTimes),
+        body: JSON.stringify(mockRecentRadarTimes()),
       });
     });
     await page.route("**/api/radar/frame?*", async (route) => {
@@ -134,23 +134,37 @@ test.describe("48h forecast and errors", () => {
 
     await mockLocationsAndSelectUtrecht(page);
 
-    await expect(page.getByTestId("forecast-48h")).toBeVisible({
+    const scope = visibleWeatherScope(page);
+    await ensureWeatherDetailsVisible(page);
+    await expect(scope.getByTestId("forecast-48h")).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByTestId("forecast-chart")).toBeVisible();
-    await expect(page.getByTestId("forecast-chart-precip-legend")).toBeVisible();
-    await expect(page.getByTestId("forecast-table")).toBeVisible();
-    await expect(page.getByText("Vandaag")).toBeVisible();
-    await expect(
-      page.getByTestId("forecast-table").getByRole("cell", { name: "2,4 mm" }),
-    ).toBeVisible();
+    await expect(scope.getByTestId("forecast-chart")).toBeVisible();
+    await expect(scope.getByTestId("forecast-chart-precip-legend")).toBeVisible();
 
-    const toggle = page.getByTestId("forecast-hour-toggle");
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const rowCount = await page.getByTestId("forecast-table").locator("tbody tr").count();
-    expect(rowCount).toBeGreaterThan(16);
+    const width = page.viewportSize()?.width ?? 1280;
+    if (width >= 1024) {
+      await expect(scope.getByTestId("forecast-mobile")).toBeVisible();
+      await expect(scope.getByTestId("forecast-table-wrap")).toBeHidden();
+    } else {
+      await expect(scope.getByTestId("forecast-table")).toBeVisible();
+      await expect(
+        scope.getByRole("columnheader", { name: "Vandaag" }),
+      ).toBeVisible();
+      await expect(
+        scope.getByTestId("forecast-table").getByRole("cell", { name: "2,4 mm" }),
+      ).toBeVisible();
+
+      const toggle = scope.getByTestId("forecast-hour-toggle");
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const rowCount = await scope
+        .getByTestId("forecast-table")
+        .locator("tbody tr")
+        .count();
+      expect(rowCount).toBeGreaterThan(16);
+    }
 
     const input = page.getByTestId("location-search-input");
     await expect(input).toHaveValue("Utrecht");

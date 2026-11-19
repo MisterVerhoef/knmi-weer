@@ -36,13 +36,7 @@ export const mockForecast = {
   },
 };
 
-export const radarTimes = {
-  times: [
-    "2026-11-19T18:40:00Z",
-    "2026-11-19T18:45:00Z",
-    "2026-11-19T18:50:00Z",
-  ],
-  defaultTime: "2026-11-19T18:50:00Z",
+const radarTimesTemplate = {
   layer: "precipitation_real_time",
   style: "rainrate-blue-to-purple/shaded",
   bbox: {
@@ -57,7 +51,27 @@ export const radarTimes = {
     dataset: "nl_rdr_data_rtcor_5m_1.0",
     retrievedAt: "2026-11-19T18:55:00.000Z",
   },
-};
+} as const;
+
+/** Radar frame validation rejects timestamps outside the recent window. */
+export function mockRecentRadarTimes() {
+  const slotMs = 5 * 60 * 1000;
+  const newestMs = Math.floor(Date.now() / slotMs) * slotMs;
+  const times = [newestMs - 2 * slotMs, newestMs - slotMs, newestMs].map(
+    (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z"),
+  );
+  return {
+    ...radarTimesTemplate,
+    times,
+    defaultTime: times[times.length - 1]!,
+    source: {
+      ...radarTimesTemplate.source,
+      retrievedAt: new Date().toISOString(),
+    },
+  };
+}
+
+export const radarTimes = mockRecentRadarTimes();
 
 export const precipPng = readFileSync(
   join(process.cwd(), "e2e/fixtures/radar-frame.png"),
@@ -94,7 +108,7 @@ export async function registerBaselineMocks(page: Page) {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(radarTimes),
+        body: JSON.stringify(mockRecentRadarTimes()),
       });
     }),
     page.route("**/api/radar/frame?*", async (route) => {
@@ -120,7 +134,7 @@ export async function openAmsterdamOnMap(page: Page) {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(radarTimes),
+      body: JSON.stringify(mockRecentRadarTimes()),
     });
   });
   await page.route("**/api/radar/frame?*", async (route) => {
@@ -155,7 +169,7 @@ export async function openAmsterdamOnMap(page: Page) {
         return null;
       }
       const zoomLevel = Number(value);
-      return zoomLevel >= 7 ? value : null;
+      return zoomLevel >= 8 ? value : null;
     }, { timeout: 15_000 })
     .toBeTruthy();
 }

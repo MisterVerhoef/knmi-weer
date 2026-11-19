@@ -18,6 +18,8 @@ type RainRadarControlsProps = {
   onStepForward: () => void;
   disabled?: boolean;
   playDisabled?: boolean;
+  lagNotice?: string | null;
+  anonFootnote?: string | null;
 };
 
 function IconPlay() {
@@ -49,6 +51,8 @@ export function RainRadarControls({
   onStepForward,
   disabled,
   playDisabled,
+  lagNotice,
+  anonFootnote,
 }: RainRadarControlsProps) {
   const [now, setNow] = useState(() => new Date());
   const currentTime = times[index] ?? null;
@@ -143,6 +147,24 @@ export function RainRadarControls({
           </span>
         </div>
       </label>
+
+      {lagNotice ? (
+        <p
+          className="text-xs text-[var(--stale-fg)]"
+          data-testid="rain-radar-lag-notice"
+        >
+          {lagNotice}
+        </p>
+      ) : null}
+
+      {anonFootnote ? (
+        <p
+          className="text-xs text-[var(--muted)]"
+          data-testid="rain-radar-anon-hint"
+        >
+          {anonFootnote}
+        </p>
+      ) : null}
     </div>
   );
 }

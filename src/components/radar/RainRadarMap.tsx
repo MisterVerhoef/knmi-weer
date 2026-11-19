@@ -18,7 +18,7 @@ const MAP_ATTRIBUTION =
   '<a href="https://www.pdok.nl" rel="noopener noreferrer" target="_blank">PDOK</a> · BRT Achtergrondkaart · <a href="https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0" rel="noopener noreferrer" target="_blank">KNMI</a> neerslagradar';
 
 const PDOK_BRT_URL =
-  "https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/standaard/EPSG:3857/{z}/{x}/{y}.png";
+  "https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png";
 
 const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
@@ -58,13 +58,15 @@ function addBaseMap(map: L.Map): { pdok: L.TileLayer; osm: L.TileLayer } {
     maxZoom: RADAR_MAP_MAX_ZOOM,
     minZoom: RADAR_MAP_MIN_ZOOM,
     attribution: "",
-    opacity: 0.55,
+    opacity: 0.42,
+    className: "map-tile-osm-underlay",
   });
 
   const pdok = L.tileLayer(PDOK_BRT_URL, {
     maxZoom: RADAR_MAP_MAX_ZOOM,
     minZoom: RADAR_MAP_MIN_ZOOM,
     attribution: "",
+    opacity: 1,
   });
 
   osm.addTo(map);
@@ -77,7 +79,7 @@ function addBaseMap(map: L.Map): { pdok: L.TileLayer; osm: L.TileLayer } {
     if (!pdokRemoved && pdokErrors >= PDOK_TILE_ERROR_THRESHOLD) {
       pdokRemoved = true;
       map.removeLayer(pdok);
-      osm.setOpacity(1);
+      osm.setOpacity(0.55);
     }
   });
 
@@ -360,6 +362,8 @@ export function RainRadarMap({
         "h-[min(55vh,22rem)] w-full overflow-hidden rounded-lg border border-[var(--border)]"
       }
       data-testid="rain-radar-map"
+      id="map-focus-target"
+      tabIndex={-1}
       role="img"
       aria-label={
         frameTime

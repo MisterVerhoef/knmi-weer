@@ -16,6 +16,9 @@ function WeatherAppFallback() {
 export default function Home() {
   return (
     <main className="map-first-page">
+      <a href="#map-focus-target" className="map-first-skip-link">
+        Ga naar kaart
+      </a>
       <h1 className="sr-only">KNMI Weer</h1>
       <Suspense fallback={<WeatherAppFallback />}>
         <WeatherApp />
