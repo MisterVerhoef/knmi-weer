@@ -144,9 +144,8 @@ test.describe("48h forecast and errors", () => {
 
     const width = page.viewportSize()?.width ?? 1280;
     if (width >= 1024) {
-      await expect(scope.getByTestId("forecast-mobile")).toBeVisible();
-      await expect(scope.getByTestId("forecast-table-wrap")).toBeHidden();
-    } else {
+      await expect(scope.getByTestId("forecast-table-wrap")).toBeVisible();
+      await expect(scope.getByTestId("forecast-mobile")).toHaveCount(0);
       await expect(scope.getByTestId("forecast-table")).toBeVisible();
       await expect(
         scope.getByRole("columnheader", { name: "Vandaag" }),
@@ -164,6 +163,9 @@ test.describe("48h forecast and errors", () => {
         .locator("tbody tr")
         .count();
       expect(rowCount).toBeGreaterThan(16);
+    } else {
+      await expect(scope.getByTestId("forecast-mobile")).toBeVisible();
+      await expect(scope.getByTestId("forecast-table-wrap")).toBeHidden();
     }
 
     const input = page.getByTestId("location-search-input");

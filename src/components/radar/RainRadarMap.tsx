@@ -117,15 +117,23 @@ function clampViewToNl(
     map.panInsideBounds(NL_MAX_BOUNDS, { animate: false });
   }
 
-  syncMapViewDataset(container, map);
+  syncMapViewDataset(container, map, null);
 }
 
-function syncMapViewDataset(container: HTMLElement, map: L.Map): void {
+function syncMapViewDataset(
+  container: HTMLElement,
+  map: L.Map,
+  marker?: { lat: number; lng: number } | null,
+): void {
   const center = map.getCenter();
   container.dataset.mapZoom = String(map.getZoom());
   container.dataset.mapMinZoom = String(RADAR_MAP_MIN_ZOOM);
   container.dataset.mapCenterLat = center.lat.toFixed(3);
   container.dataset.mapCenterLng = center.lng.toFixed(3);
+  if (marker) {
+    container.dataset.mapMarkerLat = marker.lat.toFixed(3);
+    container.dataset.mapMarkerLng = marker.lng.toFixed(3);
+  }
 }
 
 export function RainRadarMap({
@@ -232,7 +240,12 @@ export function RainRadarMap({
     };
 
     const reportView = () => {
-      syncMapViewDataset(container, map);
+      const point = markerRef.current?.getLatLng();
+      syncMapViewDataset(
+        container,
+        map,
+        point ? { lat: point.lat, lng: point.lng } : null,
+      );
     };
 
     map.on("moveend", reportView);
@@ -315,8 +328,9 @@ export function RainRadarMap({
     panToMarkerIfOutsideView(map, latitude, longitude);
     const container = containerRef.current;
     if (container) {
-      map.once("moveend", () => syncMapViewDataset(container, map));
-      syncMapViewDataset(container, map);
+      const markerPoint = { lat: latitude, lng: longitude };
+      map.once("moveend", () => syncMapViewDataset(container, map, markerPoint));
+      syncMapViewDataset(container, map, markerPoint);
     }
   }, [latitude, longitude, placeName]);
 

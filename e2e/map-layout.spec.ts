@@ -167,18 +167,20 @@ test.describe("map-first layout @desktop", () => {
     await expect
       .poll(() => map.getAttribute("data-map-center-lat"), { timeout: 15_000 })
       .not.toBeNull();
-    const beforeLat = Number(await map.getAttribute("data-map-center-lat"));
     const zoomBefore = Number(await map.getAttribute("data-map-zoom"));
     await page.goto("/?lat=53.2194&lon=6.5665&naam=Groningen", {
       waitUntil: "networkidle",
     });
     await expect(map).toBeVisible({ timeout: 15_000 });
     await expect
-      .poll(
-        async () => Number(await map.getAttribute("data-map-center-lat")),
-        { timeout: 10_000 },
-      )
-      .toBeGreaterThan(beforeLat + 0.3);
+      .poll(async () => map.getAttribute("data-map-marker-lat"), {
+        timeout: 15_000,
+      })
+      .toBe("53.219");
+    expect(Number(await map.getAttribute("data-map-marker-lat"))).toBeGreaterThan(
+      53,
+    );
+    await expect(page.locator(".radar-marker-label")).toContainText("Groningen");
     const zoomAfter = Number(await map.getAttribute("data-map-zoom"));
     expect(Math.abs(zoomAfter - zoomBefore)).toBeLessThanOrEqual(1);
   });
