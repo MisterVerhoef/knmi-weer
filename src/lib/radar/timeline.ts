@@ -99,3 +99,44 @@ export function formatTimelineAriaValuetext(
 ): string {
   return `${formatTimelineLabel(entry, now)}, beeld ${index + 1} van ${total}`;
 }
+
+/**
+ * Split position of the "nu" marker as a percentage of the slider track
+ * (0..100). With a single entry (or none) the split sits at the end.
+ */
+export function timelineSplitPercent(nowIndex: number, total: number): number {
+  if (total <= 1) {
+    return 100;
+  }
+  const clamped = Math.min(Math.max(nowIndex, 0), total - 1);
+  return (clamped / (total - 1)) * 100;
+}
+
+/**
+ * Validates an unknown `/api/radar/forecast/times` response body.
+ * Returns null for non-JSON shapes, missing/invalid reference or an
+ * empty/invalid times array — callers then fall back to observations only.
+ */
+export function parseForecastTimesPayload(body: unknown): RadarForecastTimeline | null {
+  if (typeof body !== "object" || body === null) {
+    return null;
+  }
+  const candidate = body as { referenceTime?: unknown; times?: unknown };
+  if (
+    typeof candidate.referenceTime !== "string" ||
+    Number.isNaN(new Date(candidate.referenceTime).getTime())
+  ) {
+    return null;
+  }
+  if (!Array.isArray(candidate.times) || candidate.times.length === 0) {
+    return null;
+  }
+  const times = candidate.times.filter(
+    (time): time is string =>
+      typeof time === "string" && !Number.isNaN(new Date(time).getTime()),
+  );
+  if (times.length === 0) {
+    return null;
+  }
+  return { referenceTime: candidate.referenceTime, times };
+}

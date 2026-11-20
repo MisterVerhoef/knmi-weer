@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import {
   mockRecentRadarTimes,
+  mockStaleRadarTimes,
   openAmsterdamOnMap,
   precipPng,
   registerBaselineMocks,
@@ -92,6 +93,128 @@ test.describe("regenradar", () => {
     await expect(slider).not.toHaveValue("0", { timeout: 5_000 });
     await page.getByTestId("rain-radar-play").click();
     await expect(page.getByTestId("rain-radar-play")).toContainText("Afspelen");
+  });
+
+  test("tijdlijn toont waarneming, nu-markering en verwachting en start op nu", async ({
+    page,
+  }) => {
+    await openAmsterdamOnMap(page);
+    const slider = page.getByTestId("rain-radar-slider");
+    // 24 observaties + 24 forecaststappen (R+5 t/m R+120)
+    await expect(slider).toHaveAttribute("max", "47", { timeout: 15_000 });
+    // startindex = nowIndex = laatste observatie ('nu')
+    await expect(slider).toHaveValue("23");
+    await expect(page.getByTestId("rain-radar-controls")).toHaveAttribute(
+      "data-phase",
+      "observation",
+    );
+    await expect(page.getByTestId("rain-radar-clock")).toContainText("· nu");
+    await expect(page.getByTestId("rain-radar-label-observation")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-label-observation")).toHaveText(
+      "waarneming",
+    );
+    await expect(page.getByTestId("rain-radar-now-marker")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-now-marker")).toContainText("nu");
+    await expect(page.getByTestId("rain-radar-label-forecast")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-label-forecast")).toHaveText(
+      "verwachting",
+    );
+  });
+
+  test("slider naar het einde toont forecastbeeld en vraagt forecast-frame op", async ({
+    page,
+  }) => {
+    const forecastFrameRequests: string[] = [];
+    await openAmsterdamOnMap(page);
+    page.on("request", (request) => {
+      if (request.url().includes("/api/radar/forecast/frame")) {
+        forecastFrameRequests.push(request.url());
+      }
+    });
+    const slider = page.getByTestId("rain-radar-slider");
+    await expect(slider).toHaveAttribute("max", "47", { timeout: 15_000 });
+    await slider.fill("47");
+    await expect(page.getByTestId("rain-radar-controls")).toHaveAttribute(
+      "data-phase",
+      "forecast",
+    );
+    await expect(page.getByTestId("rain-radar-clock")).toContainText(
+      "+120 min (verwachting)",
+    );
+    await expect
+      .poll(() => forecastFrameRequests.length, { timeout: 15_000 })
+      .toBeGreaterThan(0);
+    const url = new URL(forecastFrameRequests[0]!);
+    expect(url.pathname).toBe("/api/radar/forecast/frame");
+    expect(url.searchParams.get("reference")).toBeTruthy();
+    expect(url.searchParams.get("time")).toBeTruthy();
+  });
+
+  test("stap vooruit vanaf nu gaat naar +5 min (verwachting)", async ({ page }) => {
+    await openAmsterdamOnMap(page);
+    const slider = page.getByTestId("rain-radar-slider");
+    await expect(slider).toHaveAttribute("max", "47", { timeout: 15_000 });
+    await expect(slider).toHaveValue("23");
+    await page.getByRole("button", { name: "Volgende radarbeeld" }).click();
+    await expect(slider).toHaveValue("24");
+    await expect(page.getByTestId("rain-radar-controls")).toHaveAttribute(
+      "data-phase",
+      "forecast",
+    );
+    await expect(page.getByTestId("rain-radar-clock")).toContainText(
+      "+5 min (verwachting)",
+    );
+  });
+
+  test("forecast-tijden 503: alleen waarnemingen met calm melding", async ({
+    page,
+  }) => {
+    await registerBaselineMocks(page);
+    await page.route("**/api/radar/forecast/times", async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "upstream_error", message: "nope" },
+        }),
+      });
+    });
+    await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
+    await page.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 15_000 });
+    const note = page.getByTestId("rain-radar-forecast-note");
+    await expect(note).toBeVisible({ timeout: 15_000 });
+    await expect(note).toContainText(
+      "Verwachting tijdelijk niet beschikbaar; alleen waarnemingen.",
+    );
+    // geen rode alert
+    await expect(page.getByTestId("rain-radar-error")).toHaveCount(0);
+    await expect(page.getByTestId("rain-radar-frame-error")).toHaveCount(0);
+    // alleen waarnemingen: 24 frames, geen verwachting-label
+    const slider = page.getByTestId("rain-radar-slider");
+    await expect(slider).toHaveAttribute("max", "23", { timeout: 15_000 });
+    await expect(slider).toHaveValue("23");
+    await expect(page.getByTestId("rain-radar-label-observation")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-label-forecast")).toHaveCount(0);
+    await expect(page.getByTestId("rain-radar-now-marker")).toBeVisible();
+  });
+
+  test("Radar loopt achter bij observaties ouder dan 20 min", async ({ page }) => {
+    await registerBaselineMocks(page);
+    await page.route("**/api/radar/times", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockStaleRadarTimes()),
+      });
+    });
+    await page.route("**/api/radar/forecast/times", async (route) => {
+      await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+    });
+    await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
+    await page.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 15_000 });
+    const lag = page.getByTestId("rain-radar-lag-notice");
+    await expect(lag).toBeVisible({ timeout: 15_000 });
+    await expect(lag).toContainText("Radar loopt achter");
   });
 
   test("toont lege staat zonder tijden", async ({ page }) => {

@@ -4,6 +4,7 @@ import {
   ensureWeatherDetailsVisible,
   mockRecentRadarTimes,
   precipPng,
+  registerRadarForecastMocks,
   visibleWeatherScope,
 } from "./helpers/weather-mocks";
 
@@ -112,6 +113,7 @@ test.describe("48h forecast and errors", () => {
         body: precipPng,
       });
     });
+    await registerRadarForecastMocks(page);
     await page.route("**/service.pdok.nl/**", async (route) => {
       await route.fulfill({
         status: 200,

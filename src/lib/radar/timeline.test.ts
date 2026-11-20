@@ -6,6 +6,8 @@ import {
   formatTimelineAriaValuetext,
   formatTimelineLabel,
   nowIndexOf,
+  parseForecastTimesPayload,
+  timelineSplitPercent,
   type RadarTimelineEntry,
 } from "./timeline";
 
@@ -146,5 +148,67 @@ describe("formatTimelineAriaValuetext", () => {
     expect(formatTimelineAriaValuetext(entry, 1, 27)).toBe(
       "11:45 · +35 min (verwachting), beeld 2 van 27",
     );
+  });
+});
+
+describe("timelineSplitPercent", () => {
+  it("zet de split bij 23/47 bij 24 observaties + 24 forecast", () => {
+    expect(timelineSplitPercent(23, 48)).toBeCloseTo((23 / 47) * 100, 5);
+  });
+
+  it("zet de split op 100% zonder forecast", () => {
+    expect(timelineSplitPercent(23, 24)).toBe(100);
+  });
+
+  it("clampt de index binnen 0..total-1", () => {
+    expect(timelineSplitPercent(-5, 10)).toBe(0);
+    expect(timelineSplitPercent(99, 10)).toBe(100);
+  });
+
+  it("geeft 100% bij 0 of 1 entries", () => {
+    expect(timelineSplitPercent(0, 0)).toBe(100);
+    expect(timelineSplitPercent(0, 1)).toBe(100);
+  });
+});
+
+describe("parseForecastTimesPayload", () => {
+  it("accepteert een geldige payload", () => {
+    const parsed = parseForecastTimesPayload({
+      referenceTime: "2026-11-20T10:00:00Z",
+      times: buildForecastTimes("2026-11-20T10:00:00Z"),
+      layer: "precipitation_nowcast",
+    });
+    expect(parsed).not.toBeNull();
+    expect(parsed!.referenceTime).toBe("2026-11-20T10:00:00Z");
+    expect(parsed!.times).toHaveLength(25);
+  });
+
+  it("weigert non-objecten en non-JSON", () => {
+    expect(parseForecastTimesPayload(null)).toBeNull();
+    expect(parseForecastTimesPayload("nope")).toBeNull();
+    expect(parseForecastTimesPayload(503)).toBeNull();
+  });
+
+  it("weigert een ongeldige referenceTime", () => {
+    expect(
+      parseForecastTimesPayload({ referenceTime: "not-a-date", times: ["2026-11-20T10:05:00Z"] }),
+    ).toBeNull();
+    expect(parseForecastTimesPayload({ times: ["2026-11-20T10:05:00Z"] })).toBeNull();
+  });
+
+  it("weigert een lege of ongeldige times-lijst", () => {
+    expect(parseForecastTimesPayload({ referenceTime: "2026-11-20T10:00:00Z", times: [] })).toBeNull();
+    expect(
+      parseForecastTimesPayload({ referenceTime: "2026-11-20T10:00:00Z", times: ["abc", 5] }),
+    ).toBeNull();
+    expect(parseForecastTimesPayload({ referenceTime: "2026-11-20T10:00:00Z" })).toBeNull();
+  });
+
+  it("filtert ongeldige entries maar behoudt geldige", () => {
+    const parsed = parseForecastTimesPayload({
+      referenceTime: "2026-11-20T10:00:00Z",
+      times: ["2026-11-20T10:05:00Z", "slecht"],
+    });
+    expect(parsed!.times).toEqual(["2026-11-20T10:05:00Z"]);
   });
 });

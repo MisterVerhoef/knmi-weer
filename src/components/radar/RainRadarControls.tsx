@@ -1,15 +1,18 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 
 import {
-  formatRadarFrameAriaValuetext,
-  formatRadarFrameClockWithAge,
-} from "@/lib/radar/format";
+  formatTimelineAriaValuetext,
+  formatTimelineLabel,
+  timelineSplitPercent,
+  type RadarTimelineEntry,
+} from "@/lib/radar/timeline";
 import { formatAmsterdamClock } from "@/lib/weather/format";
 
 type RainRadarControlsProps = {
-  times: string[];
+  timeline: RadarTimelineEntry[];
+  nowIndex: number;
   index: number;
   playing: boolean;
   onIndexChange: (index: number) => void;
@@ -44,7 +47,8 @@ const controlButtonClass =
   "focus-ring inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-md border border-[var(--border)] bg-[var(--card)] px-3 text-sm font-medium";
 
 export function RainRadarControls({
-  times,
+  timeline,
+  nowIndex,
   index,
   playing,
   onIndexChange,
@@ -60,11 +64,15 @@ export function RainRadarControls({
   const [now, setNow] = useState(() => new Date());
   const [showAnonInfo, setShowAnonInfo] = useState(false);
   const anonInfoId = useId();
-  const currentTime = times[index] ?? null;
-  const clockWithAge = currentTime
-    ? formatRadarFrameClockWithAge(currentTime, now)
-    : "—";
-  const maxIndex = Math.max(0, times.length - 1);
+  const currentEntry = timeline[index] ?? null;
+  const clockLabel = currentEntry ? formatTimelineLabel(currentEntry, now) : "—";
+  const maxIndex = Math.max(0, timeline.length - 1);
+  const hasForecast = nowIndex >= 0 && nowIndex < timeline.length - 1;
+  const splitPercent = timelineSplitPercent(nowIndex, timeline.length);
+  const splitStyle = {
+    "--radar-split": `${splitPercent}%`,
+  } as CSSProperties;
+  const nowEntry = nowIndex >= 0 ? (timeline[nowIndex] ?? null) : null;
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30_000);
@@ -78,9 +86,11 @@ export function RainRadarControls({
 
   return (
     <div
-      className={`flex flex-col ${mapFirst ? "gap-1.5 max-lg:gap-1" : "gap-3"}`}
+      className={`radar-timeline-scope flex flex-col ${mapFirst ? "gap-1.5 max-lg:gap-1" : "gap-3"}`}
       data-testid="rain-radar-controls"
       data-variant={mapFirst ? "map-first" : "default"}
+      data-phase={currentEntry?.phase}
+      style={splitStyle}
     >
       <div
         className={`flex items-center gap-2 ${mapFirst ? "max-lg:min-w-0 max-lg:gap-1" : "flex-wrap"}`}
@@ -98,7 +108,7 @@ export function RainRadarControls({
           type="button"
           className={`${buttonClass} ${mapFirst ? "max-lg:min-w-9" : "min-w-[7.5rem]"}`}
           onClick={onTogglePlay}
-          disabled={disabled || playDisabled || times.length < 2}
+          disabled={disabled || playDisabled || timeline.length < 2}
           aria-label={playing ? "Pauzeer animatie" : "Speel animatie af"}
           aria-pressed={playing}
           data-testid="rain-radar-play"
@@ -116,15 +126,20 @@ export function RainRadarControls({
           ▶
         </button>
         <time
-          className={
+          className={`${
+            currentEntry?.phase === "forecast"
+              ? "radar-timeline-clock--forecast "
+              : ""
+          }${
             mapFirst
               ? "ml-auto min-w-0 truncate text-sm font-semibold tabular-nums max-lg:ml-0 max-lg:flex-1 max-lg:text-xs"
               : "ml-auto text-sm font-semibold tabular-nums"
-          }
-          dateTime={currentTime ?? undefined}
+          }`}
+          dateTime={currentEntry?.time ?? undefined}
           data-testid="rain-radar-clock"
+          data-phase={currentEntry?.phase}
         >
-          {clockWithAge}
+          {clockLabel}
         </time>
         {mapFirst && anonFootnote ? (
           <button
@@ -143,30 +158,69 @@ export function RainRadarControls({
 
       <label className={`flex flex-col gap-1 ${mapFirst ? "py-0.5 max-lg:py-0" : "py-2"}`}>
         <span className="sr-only">Tijdlijn regenradar</span>
-        <input
-          type="range"
-          className={`focus-ring radar-range-input w-full accent-[var(--accent)] ${mapFirst ? "radar-range-input--slim max-lg:h-1" : ""}`}
-          min={0}
-          max={maxIndex}
-          step={1}
-          value={index}
-          onChange={(event) => onIndexChange(Number(event.target.value))}
-          disabled={disabled || times.length === 0}
-          aria-valuetext={
-            currentTime
-              ? formatRadarFrameAriaValuetext(currentTime, index, times.length, now)
-              : `Beeld ${index + 1} van ${times.length}`
-          }
-          aria-label="Tijdlijn regenradar"
-          data-testid="rain-radar-slider"
-        />
+        <div className="radar-timeline-slider">
+          <div className="radar-timeline-track" aria-hidden="true" />
+          <input
+            type="range"
+            className={`focus-ring radar-range-input radar-timeline-range ${mapFirst ? "radar-range-input--slim max-lg:h-1" : ""}`}
+            min={0}
+            max={maxIndex}
+            step={1}
+            value={index}
+            onChange={(event) => onIndexChange(Number(event.target.value))}
+            disabled={disabled || timeline.length === 0}
+            aria-valuetext={
+              currentEntry
+                ? formatTimelineAriaValuetext(
+                    currentEntry,
+                    index,
+                    timeline.length,
+                    now,
+                  )
+                : `Beeld ${index + 1} van ${timeline.length}`
+            }
+            aria-label="Tijdlijn regenradar"
+            data-testid="rain-radar-slider"
+          />
+        </div>
         <div
-          className={`justify-between text-xs text-[var(--muted)] ${mapFirst ? "hidden lg:flex" : "flex"}`}
+          className={`radar-timeline-labels ${mapFirst ? "radar-timeline-labels--compact" : ""}`}
         >
-          <span>{times[0] ? formatAmsterdamClock(times[0]) : "—"}</span>
-          <span>
-            {times[times.length - 1]
-              ? formatAmsterdamClock(times[times.length - 1])
+          <span
+            className="radar-timeline-label"
+            data-testid="rain-radar-label-observation"
+          >
+            waarneming
+          </span>
+          <span
+            className="radar-timeline-now"
+            data-testid="rain-radar-now-marker"
+            aria-hidden="true"
+          >
+            <span className="radar-timeline-now-tick" />
+            <span className="radar-timeline-now-text">nu</span>
+          </span>
+          {hasForecast ? (
+            <span
+              className="radar-timeline-label radar-timeline-label--forecast"
+              data-testid="rain-radar-label-forecast"
+            >
+              verwachting
+            </span>
+          ) : null}
+        </div>
+        <div
+          className={`radar-timeline-clocks justify-between text-xs text-[var(--muted)] ${mapFirst ? "hidden lg:flex" : "flex"}`}
+        >
+          <span>{timeline[0] ? formatAmsterdamClock(timeline[0].time) : "—"}</span>
+          {hasForecast && nowEntry ? (
+            <span className="radar-timeline-clock-now">
+              {formatAmsterdamClock(nowEntry.time)}
+            </span>
+          ) : null}
+          <span className="text-right">
+            {timeline[timeline.length - 1]
+              ? formatAmsterdamClock(timeline[timeline.length - 1].time)
               : "—"}
           </span>
         </div>

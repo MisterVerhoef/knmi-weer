@@ -11,6 +11,9 @@
   --error-border: #b42318;
   --error-fg: #5c1010;
   --stale-fg: #7a4e00;
+  /* Radar timeline: observation tint = accent, forecast tint = amber. */
+  --radar-timeline-obs: #0066a1;
+  --radar-timeline-forecast: #b45309;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -25,6 +28,8 @@
     --error-border: #f1998f;
     --error-fg: #ffe8e6;
     --stale-fg: #e4b85c;
+    --radar-timeline-obs: #4da3d9;
+    --radar-timeline-forecast: #fbbf24;
   }
 }
 
@@ -529,6 +534,153 @@ body {
   margin-top: -10px;
   margin-bottom: -10px;
 }
+
+/* --- Radar timeline: waarneming | nu | verwachting --- */
+
+/* --radar-split is set inline as a percentage (nowIndex / (len-1) * 100).
+   --radar-split-pos converts it to the thumb-center position, accounting
+   for the 16px thumb: 8px + (100% - 16px) * split. */
+.radar-timeline-scope {
+  --radar-split-pos: calc(8px + (100% - 16px) * (var(--radar-split, 100%) / 100));
+}
+
+.radar-timeline-slider {
+  position: relative;
+  display: block;
+}
+
+.radar-timeline-track {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--radar-timeline-obs) 0,
+    var(--radar-timeline-obs) var(--radar-split-pos),
+    var(--radar-timeline-forecast) var(--radar-split-pos),
+    var(--radar-timeline-forecast) 100%
+  );
+  pointer-events: none;
+}
+
+.radar-timeline-range {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  margin: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.radar-timeline-range:disabled {
+  cursor: default;
+}
+
+.radar-timeline-range::-webkit-slider-runnable-track {
+  height: 24px;
+  background: transparent;
+}
+
+.radar-timeline-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 4px;
+  border-radius: 9999px;
+  background: var(--foreground);
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+
+.radar-timeline-range::-moz-range-track {
+  height: 24px;
+  background: transparent;
+}
+
+.radar-timeline-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--foreground);
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+
+.radar-timeline-labels {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.radar-timeline-labels--compact {
+  margin-top: 0;
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.radar-timeline-labels--compact .radar-timeline-now-text {
+  font-size: 9px;
+}
+
+.radar-timeline-label--forecast {
+  color: var(--radar-timeline-forecast);
+  font-weight: 600;
+}
+
+.radar-timeline-now {
+  position: absolute;
+  top: 50%;
+  left: clamp(0.9rem, var(--radar-split-pos), calc(100% - 0.9rem));
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--foreground);
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.radar-timeline-now-tick {
+  width: 2px;
+  height: 10px;
+  border-radius: 1px;
+  background: var(--foreground);
+}
+
+.radar-timeline-now-text {
+  font-size: 10px;
+  line-height: 1;
+}
+
+.radar-timeline-clocks {
+  position: relative;
+}
+
+.radar-timeline-clock-now {
+  position: absolute;
+  left: var(--radar-split-pos);
+  transform: translateX(-50%);
+}
+
+.radar-timeline-clock--forecast {
+  color: var(--radar-timeline-forecast);
+}
+
 
 .radar-marker {
   display: flex;
