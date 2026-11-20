@@ -1,0 +1,105 @@
+import { STATION_COLLECTION } from "./constants";
+import { haversineDistanceKm } from "./haversine";
+import type { MapStation, StationObservationResponse } from "./types";
+import { formatIntegerNl, formatTempIntegerNl, formatWindKmhNl } from "@/lib/weather/format";
+
+export type MapBounds = {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+};
+
+/**
+ * Stations inside the viewport bounds, expanded by `marginRatio` of the span
+ * on every side. Only handles west < east (no antimeridian wrapping).
+ */
+export function stationsInView(
+  stations: MapStation[],
+  bounds: MapBounds,
+  marginRatio = 0.15,
+): MapStation[] {
+  const marginLon = (bounds.east - bounds.west) * marginRatio;
+  const marginLat = (bounds.north - bounds.south) * marginRatio;
+
+  const west = bounds.west - marginLon;
+  const east = bounds.east + marginLon;
+  const south = bounds.south - marginLat;
+  const north = bounds.north + marginLat;
+
+  return stations.filter(
+    (station) =>
+      station.longitude >= west &&
+      station.longitude <= east &&
+      station.latitude >= south &&
+      station.latitude <= north,
+  );
+}
+
+/**
+ * Dutch aria-label for a station marker, e.g.
+ * `Station De Bilt: 11 °C, wind 18 km/u`.
+ */
+export function stationMarkerLabel(station: MapStation): string {
+  const observation = station.observation;
+  const parts: string[] = [];
+
+  if (observation.temperatureC !== undefined) {
+    parts.push(`${formatIntegerNl(observation.temperatureC)} °C`);
+  }
+  if (observation.windSpeed10mKmh !== undefined) {
+    parts.push(`wind ${formatWindKmhNl(observation.windSpeed10mKmh)}`);
+  }
+
+  if (parts.length === 0) {
+    return `Station ${station.name}: geen meting`;
+  }
+  return `Station ${station.name}: ${parts.join(", ")}`;
+}
+
+/**
+ * Builds the same response shape as /api/station so the existing
+ * MeasuredWeatherCard can render any chosen station.
+ */
+export function stationToResponse(
+  station: MapStation,
+  from: { latitude: number; longitude: number } | null,
+  retrievedAt: string,
+): StationObservationResponse {
+  const distanceKm =
+    from === null
+      ? 0
+      : Math.round(
+          haversineDistanceKm(
+            from.latitude,
+            from.longitude,
+            station.latitude,
+            station.longitude,
+          ) * 10,
+        ) / 10;
+
+  return {
+    station: {
+      id: station.id,
+      name: station.name,
+      latitude: station.latitude,
+      longitude: station.longitude,
+      distanceKm,
+    },
+    observation: station.observation,
+    source: {
+      provider: "knmi-edr",
+      collection: STATION_COLLECTION,
+      retrievedAt,
+    },
+  };
+}
+
+/** Marker temperature text, e.g. "11°", or "–" when unknown. */
+export function stationDisplayTemperature(station: MapStation): string {
+  const temperature = station.observation.temperatureC;
+  if (temperature === undefined || !Number.isFinite(temperature)) {
+    return "–";
+  }
+  return formatTempIntegerNl(temperature);
+}

@@ -74,11 +74,41 @@ export type CoverageNdArray = {
 
 export type CoverageJson = {
   type?: string;
+  /** WIGOS location id, present on coverages returned by the EDR /area query. */
+  "eumetnet:locationId"?: string;
   domain?: {
     axes?: {
       t?: { values?: string[] };
+      x?: { values?: number[] };
+      y?: { values?: number[] };
     };
   };
   ranges?: Record<string, CoverageNdArray | string>;
   coverages?: CoverageJson[];
+};
+
+/**
+ * Payload of the EDR `/area` query: usually a `CoverageCollection`
+ * (`coverages[]`, one per station), but a single `Coverage` is also accepted.
+ */
+export type CoverageCollectionPayload = CoverageJson;
+
+export type MapStationObservation = StationObservation;
+
+export type MapStation = {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  observation: MapStationObservation;
+};
+
+export type StationsResponse = {
+  stations: MapStation[];
+  source: {
+    provider: "knmi-edr";
+    collection: string;
+    retrievedAt: string;
+    observationTime: string | null;
+  };
 };

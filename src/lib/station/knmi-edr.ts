@@ -6,19 +6,25 @@ import {
   STATION_FETCH_TIMEOUT_MS,
   STATION_LIST_CACHE_SECONDS,
   STATION_OBSERVATION_CACHE_SECONDS,
+  STATIONS_AREA_CACHE_SECONDS,
+  STATIONS_AREA_POLYGON_WKT,
   STATION_PARAMETERS,
 } from "./constants";
 import { StationUpstreamError } from "./errors";
 import { findNearestStation } from "./haversine";
 import {
+  buildAreaDatetimeRange,
   buildObservationDatetimeRange,
   parseStationCoverage,
   parseStationLocations,
+  parseStationsArea,
 } from "./parse";
 import type {
+  CoverageCollectionPayload,
   CoverageJson,
   KnmiLocationsPayload,
   StationObservationResponse,
+  StationsResponse,
 } from "./types";
 import { roundCoordinate } from "@/lib/weather/validation";
 
@@ -88,6 +94,57 @@ const getCachedStationList = unstable_cache(
   ["knmi-edr-station-list", STATION_COLLECTION],
   { revalidate: STATION_LIST_CACHE_SECONDS },
 );
+
+async function fetchAllStationObservations(): Promise<StationsResponse> {
+  const stationList = await getCachedStationList();
+
+  // Single /area request for all stations; the datetime range is computed here
+  // so the cache key stays stable.
+  const payload = (await fetchKnmiEdr(
+    `/collections/${STATION_COLLECTION}/area`,
+    {
+      coords: STATIONS_AREA_POLYGON_WKT,
+      datetime: buildAreaDatetimeRange(),
+      "parameter-name": STATION_PARAMETERS.join(","),
+      f: "CoverageJSON",
+    },
+  )) as CoverageCollectionPayload;
+
+  const stations = parseStationsArea(payload, stationList);
+
+  let observationTime: string | null = null;
+  for (const station of stations) {
+    if (observationTime === null || station.observation.time > observationTime) {
+      observationTime = station.observation.time;
+    }
+  }
+
+  return {
+    stations,
+    source: {
+      provider: "knmi-edr",
+      collection: STATION_COLLECTION,
+      retrievedAt: new Date().toISOString(),
+      observationTime,
+    },
+  };
+}
+
+const getCachedStationsArea = unstable_cache(
+  fetchAllStationObservations,
+  ["knmi-edr-stations-area", STATION_COLLECTION],
+  { revalidate: STATIONS_AREA_CACHE_SECONDS },
+);
+
+/** Latest observation of every Dutch KNMI station (one cached EDR /area call). */
+export async function getAllStationObservations(): Promise<StationsResponse> {
+  return getCachedStationsArea();
+}
+
+/** Bypass Next.js data cache for unit tests. */
+export async function getAllStationObservationsForTests(): Promise<StationsResponse> {
+  return fetchAllStationObservations();
+}
 
 async function fetchLatestObservation(
   stationId: string,
