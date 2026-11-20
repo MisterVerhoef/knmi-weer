@@ -106,13 +106,6 @@ async function mockAppApisExceptRadar(page) {
       body: realisticRadarPng,
     });
   });
-  await page.route("**/service.pdok.nl/**", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "image/png",
-      body: realisticRadarPng,
-    });
-  });
   await page.route("**/api/locations?q=*", async (route) => {
     await route.fulfill({
       status: 200,

@@ -27,6 +27,7 @@ type WeatherDetailsContentProps = {
   showInitialLoadOverlay: boolean;
   onRetryWeather?: () => void;
   onDomainSearchFocus?: () => void;
+  forecastLayout?: "default" | "panel";
 };
 
 export function WeatherDetailsContent({
@@ -40,6 +41,7 @@ export function WeatherDetailsContent({
   showInitialLoadOverlay,
   onRetryWeather,
   onDomainSearchFocus,
+  forecastLayout = "default",
 }: WeatherDetailsContentProps) {
   const showSkeleton = location && loading && !forecast;
   const showContent = location && forecast;
@@ -89,7 +91,7 @@ export function WeatherDetailsContent({
           ) : stationNotice ? (
             <StationDataNotice message={stationNotice} />
           ) : null}
-          <Forecast48h forecast={forecast} />
+          <Forecast48h forecast={forecast} layout={forecastLayout} />
         </div>
       ) : null}
 

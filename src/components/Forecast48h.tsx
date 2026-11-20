@@ -22,9 +22,11 @@ import { IconWindArrow, WeatherConditionIcon } from "./icons/WeatherIcons";
 
 type Forecast48hProps = {
   forecast: WeatherForecastResponse;
+  /** Narrow side panel: 3-hourly table + toggle, no horizontal card strip. */
+  layout?: "default" | "panel";
 };
 
-export function Forecast48h({ forecast }: Forecast48hProps) {
+export function Forecast48h({ forecast, layout = "default" }: Forecast48hProps) {
   const slice = useMemo(
     () => takeNextHours(forecast.hourly),
     [forecast.hourly],
@@ -59,13 +61,16 @@ export function Forecast48h({ forecast }: Forecast48hProps) {
         <ForecastChart hourly={forecast.hourly} />
       </div>
 
-      <ForecastMobile hourly={forecast.hourly} />
+      {layout !== "panel" ? (
+        <ForecastMobile hourly={forecast.hourly} />
+      ) : null}
       <ForecastDesktopTable
         dayGroups={dayGroups}
         showAllHours={showAllHours}
         onToggle={() => setShowAllHours((v) => !v)}
         rowCount={tableHours.length}
         totalHours={slice.length}
+        panelLayout={layout === "panel"}
       />
     </section>
   );
@@ -107,15 +112,20 @@ function ForecastDesktopTable({
   onToggle,
   rowCount,
   totalHours,
+  panelLayout,
 }: {
   dayGroups: ReturnType<typeof groupHourlyByDay>;
   showAllHours: boolean;
   onToggle: () => void;
   rowCount: number;
   totalHours: number;
+  panelLayout?: boolean;
 }) {
+  const wrapClass = panelLayout
+    ? "mt-6 overflow-x-auto"
+    : "mt-6 hidden overflow-x-auto md:block";
   return (
-    <div className="mt-6 overflow-x-auto" data-testid="forecast-table-wrap">
+    <div className={wrapClass} data-testid="forecast-table-wrap">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-[var(--muted)]">
           {showAllHours
@@ -134,7 +144,7 @@ function ForecastDesktopTable({
       </div>
       <div className="overflow-x-auto">
         <table
-          className="w-full min-w-[640px] border-collapse text-left text-sm"
+          className={`w-full border-collapse text-left text-sm ${panelLayout ? "" : "min-w-[640px]"}`}
           data-testid="forecast-table"
         >
           <caption className="sr-only">

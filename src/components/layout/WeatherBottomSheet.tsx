@@ -174,7 +174,13 @@ export function WeatherBottomSheet({
         </button>
       </div>
 
-      <div className="weather-bottom-sheet__peek" aria-hidden={snap === "expanded"}>
+      <div
+        className={`weather-bottom-sheet__peek${
+          snap === "expanded" ? " weather-bottom-sheet__peek--hidden" : ""
+        }`}
+        hidden={snap === "expanded"}
+        data-testid="weather-bottom-sheet-peek"
+      >
         {peek}
       </div>
 

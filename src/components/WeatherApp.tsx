@@ -71,6 +71,8 @@ export function WeatherApp() {
 
   const forecastRef = useRef<WeatherForecastResponse | null>(null);
   const locationSearchRef = useRef<HTMLInputElement>(null);
+  const searchStackRef = useRef<HTMLDivElement>(null);
+  const [headerBottomPx, setHeaderBottomPx] = useState(88);
 
   const layoutReady = useSyncExternalStore(
     () => () => {},
@@ -82,6 +84,27 @@ export function WeatherApp() {
   const bumpLayout = useCallback(() => {
     setLayoutEpoch((value) => value + 1);
   }, []);
+
+  useEffect(() => {
+    const measureHeaderBottom = () => {
+      const stack = searchStackRef.current;
+      if (!stack) {
+        return;
+      }
+      const { bottom } = stack.getBoundingClientRect();
+      setHeaderBottomPx(bottom);
+    };
+    measureHeaderBottom();
+    const observer = new ResizeObserver(() => measureHeaderBottom());
+    if (searchStackRef.current) {
+      observer.observe(searchStackRef.current);
+    }
+    window.addEventListener("resize", measureHeaderBottom);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measureHeaderBottom);
+    };
+  }, [layoutEpoch, sheetSnap, panelOpen, geoError, isDesktopLayout, error]);
 
   const mapFitPadding = useMemo(() => {
     if (typeof window === "undefined") {
@@ -310,6 +333,7 @@ export function WeatherApp() {
       style={
         {
           "--weather-chrome-bottom": `${chromeBottomPx}px`,
+          "--map-header-bottom": `${headerBottomPx}px`,
         } as CSSProperties
       }
       data-sheet-snap={sheetSnap}
@@ -317,7 +341,11 @@ export function WeatherApp() {
     >
       <div className="map-first-main" data-testid="map-first-main">
         <div className="map-first-chrome-layer" data-testid="map-first-chrome-layer">
-          <div className="map-first-search-stack" data-testid="map-search-overlay">
+          <div
+            ref={searchStackRef}
+            className="map-first-search-stack"
+            data-testid="map-search-overlay"
+          >
             {layoutReady && isDesktopLayout ? (
               <button
                 type="button"
@@ -409,7 +437,10 @@ export function WeatherApp() {
           }}
           onLayoutSettled={bumpLayout}
         >
-          <WeatherDetailsContent {...weatherDetailsProps} />
+          <WeatherDetailsContent
+            {...weatherDetailsProps}
+            forecastLayout="panel"
+          />
         </WeatherSidePanel>
       ) : null}
 

@@ -257,6 +257,9 @@ export async function fetchRadarFramePng(
         if (error.code === "missing_key" && candidate.usingApiKey) {
           continue;
         }
+        if (error.code === "rate_limited" && candidates.length > 1) {
+          continue;
+        }
       }
       throw error;
     }

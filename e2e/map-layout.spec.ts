@@ -140,8 +140,44 @@ test.describe("map-first layout @desktop", () => {
         clientWidth: el.clientWidth,
       }));
     expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth + 1);
-    await expect(page.getByTestId("forecast-table-wrap")).toBeHidden();
-    await expect(page.getByTestId("forecast-mobile")).toBeVisible();
+    const panelForecast = page.locator(
+      ".weather-side-panel--open [data-testid='forecast-table-wrap']",
+    );
+    await expect(panelForecast).toBeVisible();
+    await expect(
+      page.locator(".weather-side-panel--open [data-testid='forecast-mobile']"),
+    ).toBeHidden();
+    await expect(
+      panelForecast.getByTestId("forecast-hour-toggle"),
+    ).toBeVisible();
+  });
+
+  test("toetsenbord: skip link en Verberg weer bereikbaar", async ({ page }) => {
+    await openAmsterdamOnMap(page);
+    const skip = page.locator(".map-first-skip-link");
+    await skip.focus();
+    await expect(skip).toBeFocused();
+    await page.getByTestId("weather-panel-toggle").focus();
+    await expect(page.getByTestId("weather-panel-toggle")).toBeFocused();
+  });
+
+  test("pan naar gekozen plaats buiten beeld", async ({ page }) => {
+    await openAmsterdamOnMap(page);
+    const map = page.getByTestId("rain-radar-map");
+    await expect
+      .poll(() => map.getAttribute("data-map-center-lat"), { timeout: 15_000 })
+      .not.toBeNull();
+    const beforeLat = Number(await map.getAttribute("data-map-center-lat"));
+    const zoomBefore = Number(await map.getAttribute("data-map-zoom"));
+    await page.goto("/?lat=53.2194&lon=6.5665&naam=Groningen", {
+      waitUntil: "networkidle",
+    });
+    await expect(map).toBeVisible({ timeout: 15_000 });
+    await expect
+      .poll(async () => Number(await map.getAttribute("data-map-center-lat")))
+      .toBeGreaterThan(beforeLat + 0.3, { timeout: 10_000 });
+    const zoomAfter = Number(await map.getAttribute("data-map-zoom"));
+    expect(Math.abs(zoomAfter - zoomBefore)).toBeLessThanOrEqual(1);
   });
 
   test("tabvolgorde: zoeken vóór kaartbesturing", async ({ page }) => {
@@ -234,6 +270,14 @@ test.describe("map-first layout @mobile", () => {
     );
     await expect(page.getByTestId("rain-radar-chrome")).toBeHidden();
     await expect(page.getByTestId("current-weather-card")).toBeVisible();
+    await expect(page.getByTestId("weather-bottom-sheet-peek")).toBeHidden();
+    const search = page.getByTestId("map-search-overlay");
+    const sheet = page.getByTestId("weather-bottom-sheet");
+    const searchBox = await search.boundingBox();
+    const sheetBox = await sheet.boundingBox();
+    expect(searchBox).not.toBeNull();
+    expect(sheetBox).not.toBeNull();
+    expect(sheetBox!.y).toBeGreaterThanOrEqual(searchBox!.y + searchBox!.height - 2);
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("weather-bottom-sheet")).toHaveAttribute(
       "data-sheet-snap",

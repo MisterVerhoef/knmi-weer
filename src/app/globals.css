@@ -378,6 +378,19 @@ body {
   max-height: 88dvh;
 }
 
+@media (max-width: 1023px) {
+  .map-first-app[data-sheet-snap="expanded"] .weather-bottom-sheet--expanded {
+    top: var(--map-header-bottom, 5.5rem);
+    bottom: 0;
+    height: auto;
+    max-height: none;
+  }
+
+  .weather-bottom-sheet--expanded .weather-bottom-sheet__peek--hidden {
+    display: none;
+  }
+}
+
 .weather-bottom-sheet__toolbar {
   display: flex;
   flex-direction: column;
@@ -426,20 +439,35 @@ body {
 
 .leaflet-container {
   font-family: inherit;
+  background: #d8dde3;
 }
 
-.leaflet-tile.map-tile-osm-underlay {
-  filter: grayscale(1) brightness(1.08) contrast(0.92);
+.leaflet-tile.map-tile-basemap-underlay {
+  filter: grayscale(1) brightness(1.05) contrast(0.9);
 }
 
-.weather-side-panel [data-testid="forecast-table-wrap"] {
-  display: none;
+.leaflet-tile.map-tile-pdok-brt {
+  mix-blend-mode: multiply;
 }
 
-@media (min-width: 768px) {
-  .weather-side-panel [data-testid="forecast-mobile"] {
-    display: block;
-  }
+.weather-side-panel [data-testid="forecast-table"] {
+  min-width: 0;
+  width: 100%;
+  table-layout: fixed;
+  font-size: 0.8125rem;
+}
+
+.weather-side-panel [data-testid="forecast-table"] th,
+.weather-side-panel [data-testid="forecast-table"] td {
+  padding-left: 0.35rem;
+  padding-right: 0.35rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.weather-side-panel [data-testid="forecast-table-wrap"] .overflow-x-auto {
+  overflow-x: hidden;
 }
 
 .weather-side-panel__scroll {

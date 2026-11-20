@@ -17,10 +17,12 @@ import {
 const MAP_ATTRIBUTION =
   '<a href="https://www.pdok.nl" rel="noopener noreferrer" target="_blank">PDOK</a> · BRT Achtergrondkaart · <a href="https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0" rel="noopener noreferrer" target="_blank">KNMI</a> neerslagradar';
 
+/** Subtle global underlay; NL detail comes from PDOK on top. */
+const BASEMAP_UNDERLAY_URL =
+  "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png";
+
 const PDOK_BRT_URL =
   "https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png";
-
-const OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 const RADAR_BOUNDS = L.latLngBounds(
   [RADAR_NL_BBOX.minLat, RADAR_NL_BBOX.minLon],
@@ -51,39 +53,39 @@ type RainRadarMapProps = {
   onFrameOverlayError?: () => void;
 };
 
-const PDOK_TILE_ERROR_THRESHOLD = 8;
-
-function addBaseMap(map: L.Map): { pdok: L.TileLayer; osm: L.TileLayer } {
-  const osm = L.tileLayer(OSM_URL, {
+function addBaseMap(map: L.Map): { pdok: L.TileLayer; underlay: L.TileLayer } {
+  const underlay = L.tileLayer(BASEMAP_UNDERLAY_URL, {
     maxZoom: RADAR_MAP_MAX_ZOOM,
     minZoom: RADAR_MAP_MIN_ZOOM,
     attribution: "",
-    opacity: 0.42,
-    className: "map-tile-osm-underlay",
+    subdomains: "abcd",
+    className: "map-tile-basemap-underlay",
   });
 
   const pdok = L.tileLayer(PDOK_BRT_URL, {
     maxZoom: RADAR_MAP_MAX_ZOOM,
     minZoom: RADAR_MAP_MIN_ZOOM,
     attribution: "",
-    opacity: 1,
+    opacity: 0.92,
+    className: "map-tile-pdok-brt",
   });
 
-  osm.addTo(map);
+  underlay.addTo(map);
   pdok.addTo(map);
 
-  let pdokErrors = 0;
-  let pdokRemoved = false;
-  pdok.on("tileerror", () => {
-    pdokErrors += 1;
-    if (!pdokRemoved && pdokErrors >= PDOK_TILE_ERROR_THRESHOLD) {
-      pdokRemoved = true;
-      map.removeLayer(pdok);
-      osm.setOpacity(0.55);
-    }
-  });
+  return { pdok, underlay };
+}
 
-  return { pdok, osm };
+function panToMarkerIfOutsideView(
+  map: L.Map,
+  latitude: number,
+  longitude: number,
+): void {
+  const point = L.latLng(latitude, longitude);
+  const bounds = map.getBounds().pad(-0.12);
+  if (!bounds.contains(point)) {
+    map.panTo(point, { animate: true });
+  }
 }
 
 function clampViewToNl(
@@ -115,8 +117,15 @@ function clampViewToNl(
     map.panInsideBounds(NL_MAX_BOUNDS, { animate: false });
   }
 
+  syncMapViewDataset(container, map);
+}
+
+function syncMapViewDataset(container: HTMLElement, map: L.Map): void {
+  const center = map.getCenter();
   container.dataset.mapZoom = String(map.getZoom());
   container.dataset.mapMinZoom = String(RADAR_MAP_MIN_ZOOM);
+  container.dataset.mapCenterLat = center.lat.toFixed(3);
+  container.dataset.mapCenterLng = center.lng.toFixed(3);
 }
 
 export function RainRadarMap({
@@ -222,9 +231,17 @@ export function RainRadarMap({
       initialViewAppliedRef.current = true;
     };
 
+    const reportView = () => {
+      syncMapViewDataset(container, map);
+    };
+
+    map.on("moveend", reportView);
     map.whenReady(() => {
       window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(applyInitialView);
+        window.requestAnimationFrame(() => {
+          applyInitialView();
+          reportView();
+        });
       });
     });
 
@@ -254,6 +271,7 @@ export function RainRadarMap({
 
     return () => {
       resizeObserver.disconnect();
+      map.off("moveend", reportView);
       map.remove();
       mapRef.current = null;
       overlayRef.current = null;
@@ -294,6 +312,12 @@ export function RainRadarMap({
     }
     markerRef.current.setLatLng([latitude, longitude]);
     markerRef.current.getTooltip()?.setContent(placeName);
+    panToMarkerIfOutsideView(map, latitude, longitude);
+    const container = containerRef.current;
+    if (container) {
+      map.once("moveend", () => syncMapViewDataset(container, map));
+      syncMapViewDataset(container, map);
+    }
   }, [latitude, longitude, placeName]);
 
   useEffect(() => {

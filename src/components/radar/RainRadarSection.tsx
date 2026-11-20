@@ -53,6 +53,8 @@ export function RainRadarSection({
   const [playing, setPlaying] = useState(false);
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const [frameLoadError, setFrameLoadError] = useState<string | null>(null);
+  const [frameLoadErrorCode, setFrameLoadErrorCode] =
+    useState<RadarErrorCode | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [precipState, setPrecipState] = useState<PrecipitationWindowState>("unknown");
   const [noticesHost, setNoticesHost] = useState<HTMLElement | null>(null);
@@ -163,6 +165,7 @@ export function RainRadarSection({
 
     async function loadFrame() {
       setFrameLoadError(null);
+      setFrameLoadErrorCode(null);
       try {
         const response = await fetch(url);
         if (!response.ok) {
@@ -172,7 +175,10 @@ export function RainRadarSection({
           const code = body.error?.code ?? "upstream_error";
           if (!cancelled) {
             setFrameLoadError(resolveRadarErrorMessage(code));
-            setFrameUrl(null);
+            setFrameLoadErrorCode(code);
+            if (code !== "rate_limited") {
+              setFrameUrl(null);
+            }
           }
           return;
         }
@@ -198,6 +204,7 @@ export function RainRadarSection({
       } catch {
         if (!cancelled) {
           setFrameLoadError(resolveRadarErrorMessage("upstream_error"));
+          setFrameLoadErrorCode("upstream_error");
           setFrameUrl(null);
         }
       }
@@ -287,7 +294,8 @@ export function RainRadarSection({
       setPlaying(false);
       setIndex((value) => Math.min(times.length - 1, value + 1));
     },
-    disabled: Boolean(frameLoadError),
+    disabled:
+      frameLoadErrorCode !== null && frameLoadErrorCode !== "rate_limited",
     playDisabled: prefersReducedMotion,
     lagNotice: frameLagNotice,
     anonFootnote: showAnonFootnote
