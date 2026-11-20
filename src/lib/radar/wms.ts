@@ -291,7 +291,10 @@ async function fetchRadarLegendForAuth(
   }
 
   if (response.status === 401 || response.status === 403) {
-    throw new RadarUpstreamError("missing_key", 503);
+    throw new RadarUpstreamError(
+      auth.usingApiKey ? "missing_key" : "radar_unavailable",
+      503,
+    );
   }
 
   if (response.status === 429) {
@@ -322,6 +325,9 @@ export async function fetchRadarLegendPng(): Promise<{
       if (error instanceof RadarUpstreamError) {
         lastError = error;
         if (error.code === "missing_key" && candidate.usingApiKey) {
+          continue;
+        }
+        if (error.code === "rate_limited" && candidates.length > 1) {
           continue;
         }
       }

@@ -244,6 +244,14 @@ async function capture(viewport, path, waitForMobilePeek) {
       `Map zoom ${zoom} too far out; Netherlands should fill the viewport`,
     );
   }
+  if (viewport.width >= 1024) {
+    const table = page.locator(
+      ".weather-side-panel--open [data-testid='forecast-table-wrap']",
+    );
+    await expect(table).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("forecast-hour-toggle")).toBeVisible();
+    await expect(page.locator("[data-testid='forecast-mobile']")).toHaveCount(0);
+  }
   await page.waitForTimeout(3500);
   await page.screenshot({ path, fullPage: false });
   await context.close();
@@ -287,6 +295,20 @@ async function captureMobileExpanded(viewport, path) {
     "data-sheet-snap",
     "expanded",
   );
+  await expect(page.getByTestId("weather-bottom-sheet-peek")).toBeHidden();
+  const search = page.getByTestId("map-search-overlay");
+  const sheet = page.getByTestId("weather-bottom-sheet");
+  const searchBox = await search.boundingBox();
+  const sheetBox = await sheet.boundingBox();
+  if (!searchBox || !sheetBox) {
+    throw new Error("Missing layout boxes for expanded sheet check");
+  }
+  if (sheetBox.y < searchBox.y + searchBox.height - 4) {
+    throw new Error(
+      `Expanded sheet overlaps search (sheet top ${sheetBox.y}, search bottom ${searchBox.y + searchBox.height})`,
+    );
+  }
+  await expect(page.getByTestId("weather-peek-bar")).toBeHidden();
   await page.waitForTimeout(2000);
   await page.screenshot({ path, fullPage: false });
   await context.close();

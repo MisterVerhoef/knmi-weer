@@ -174,8 +174,11 @@ test.describe("map-first layout @desktop", () => {
     });
     await expect(map).toBeVisible({ timeout: 15_000 });
     await expect
-      .poll(async () => Number(await map.getAttribute("data-map-center-lat")))
-      .toBeGreaterThan(beforeLat + 0.3, { timeout: 10_000 });
+      .poll(
+        async () => Number(await map.getAttribute("data-map-center-lat")),
+        { timeout: 10_000 },
+      )
+      .toBeGreaterThan(beforeLat + 0.3);
     const zoomAfter = Number(await map.getAttribute("data-map-zoom"));
     expect(Math.abs(zoomAfter - zoomBefore)).toBeLessThanOrEqual(1);
   });

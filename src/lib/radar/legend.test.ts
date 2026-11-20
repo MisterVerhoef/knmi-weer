@@ -4,6 +4,7 @@ import {
   buildRadarLegendGradient,
   RADAR_LEGEND_STOPS,
 } from "./legend";
+import { buildRadarLegendSvg } from "./legend-graphic";
 
 describe("RADAR_LEGEND_STOPS", () => {
   it("gebruikt Nederlandse decimalen", () => {
@@ -17,5 +18,15 @@ describe("buildRadarLegendGradient", () => {
     const gradient = buildRadarLegendGradient();
     expect(gradient.startsWith("linear-gradient(to right,")).toBe(true);
     expect(gradient).toContain("#8b4db8");
+  });
+});
+
+describe("buildRadarLegendSvg", () => {
+  it("levert SVG met alle stopkleuren", () => {
+    const { body, contentType } = buildRadarLegendSvg();
+    expect(contentType).toBe("image/svg+xml");
+    expect(body).toContain("<svg");
+    expect(body).toContain("#8b4db8");
+    expect(body).toContain("0,2");
   });
 });
