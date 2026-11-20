@@ -48,9 +48,7 @@ describe("GET /api/stations", () => {
   it("returns stations JSON with cache headers, ignoring query params", async () => {
     vi.mocked(getAllStationObservations).mockResolvedValue(mockResponse);
 
-    const response = await GET(
-      new Request("http://localhost/api/stations?lat=52.09&lon=5.12"),
-    );
+    const response = await GET();
 
     expect(response.status).toBe(200);
     const cacheControl = response.headers.get("Cache-Control") ?? "";
@@ -68,7 +66,7 @@ describe("GET /api/stations", () => {
       new StationUpstreamError("station_unavailable", 503),
     );
 
-    const response = await GET(new Request("http://localhost/api/stations"));
+    const response = await GET();
 
     expect(response.status).toBe(503);
     await expect(response.json()).resolves.toEqual({
@@ -84,7 +82,7 @@ describe("GET /api/stations", () => {
       new StationUpstreamError("rate_limited", 429),
     );
 
-    const response = await GET(new Request("http://localhost/api/stations"));
+    const response = await GET();
 
     expect(response.status).toBe(429);
     await expect(response.json()).resolves.toMatchObject({
@@ -97,7 +95,7 @@ describe("GET /api/stations", () => {
       new StationUpstreamError("upstream_error", 502),
     );
 
-    const response = await GET(new Request("http://localhost/api/stations"));
+    const response = await GET();
 
     expect(response.status).toBe(502);
     await expect(response.json()).resolves.toMatchObject({
@@ -108,7 +106,7 @@ describe("GET /api/stations", () => {
   it("maps unexpected errors to 503", async () => {
     vi.mocked(getAllStationObservations).mockRejectedValue(new Error("boom"));
 
-    const response = await GET(new Request("http://localhost/api/stations"));
+    const response = await GET();
 
     expect(response.status).toBe(503);
     const body = await response.json();
