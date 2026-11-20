@@ -1,6 +1,13 @@
 import { unstable_cache } from "next/cache";
 
 import {
+  FORECAST_DATASET,
+  FORECAST_LAYER,
+  FORECAST_LAYER_WHITELIST,
+  FORECAST_MAX_REFERENCE_AGE_MS,
+  FORECAST_STEP_COUNT,
+  FORECAST_STEP_MINUTES,
+  FORECAST_TIMES_CACHE_SECONDS,
   RADAR_DATASET,
   RADAR_DEFAULT_FRAME_COUNT,
   RADAR_LAYER,
@@ -12,6 +19,7 @@ import {
   WMS_AUTH_BASE,
 } from "./constants";
 import { RadarUpstreamError } from "./errors";
+import { buildForecastTimes, parseForecastDimensions } from "./forecast";
 import { expandWmsTimeDimension, isValidRadarFrameTime } from "./parse-time";
 
 export type RadarTimesPayload = {
@@ -62,9 +70,13 @@ export function resolveWmsAuthCandidates(): WmsAuth[] {
   return [primary];
 }
 
-function buildWmsUrl(baseUrl: string, params: Record<string, string>): URL {
+function buildWmsUrl(
+  baseUrl: string,
+  params: Record<string, string>,
+  dataset: string = RADAR_DATASET,
+): URL {
   const url = new URL(baseUrl);
-  url.searchParams.set("DATASET", RADAR_DATASET);
+  url.searchParams.set("DATASET", dataset);
   for (const [key, value] of Object.entries(params)) {
     url.searchParams.set(key, value);
   }
@@ -73,11 +85,16 @@ function buildWmsUrl(baseUrl: string, params: Record<string, string>): URL {
 
 async function fetchWmsCapabilitiesXml(
   auth: WmsAuth,
+  dataset: string = RADAR_DATASET,
 ): Promise<{ xml: string; auth: WmsAuth }> {
-  const url = buildWmsUrl(auth.baseUrl, {
-    SERVICE: "WMS",
-    REQUEST: "GetCapabilities",
-  });
+  const url = buildWmsUrl(
+    auth.baseUrl,
+    {
+      SERVICE: "WMS",
+      REQUEST: "GetCapabilities",
+    },
+    dataset,
+  );
 
   let response: Response;
   try {
@@ -105,7 +122,9 @@ async function fetchWmsCapabilitiesXml(
   return { xml: await response.text(), auth };
 }
 
-async function fetchWmsCapabilitiesWithFallback(): Promise<{
+async function fetchWmsCapabilitiesWithFallback(
+  dataset: string = RADAR_DATASET,
+): Promise<{
   xml: string;
   auth: WmsAuth;
 }> {
@@ -114,7 +133,7 @@ async function fetchWmsCapabilitiesWithFallback(): Promise<{
 
   for (const candidate of candidates) {
     try {
-      return await fetchWmsCapabilitiesXml(candidate);
+      return await fetchWmsCapabilitiesXml(candidate, dataset);
     } catch (error) {
       if (error instanceof RadarUpstreamError) {
         lastError = error;
@@ -182,6 +201,76 @@ export async function getRadarTimes(): Promise<RadarTimesPayload> {
   return getCachedRadarTimes();
 }
 
+export type ForecastTimesPayload = {
+  /** Latest forecast issue (reference) time. */
+  referenceTime: string;
+  /** The 25 valid forecast times: reference + 0..120 min, step 5 min. */
+  times: string[];
+  layer: string;
+  style: string;
+  bbox: typeof RADAR_NL_BBOX;
+  intervalMinutes: number;
+  stepCount: number;
+  usingApiKey: boolean;
+  source: {
+    dataset: string;
+    retrievedAt: string;
+  };
+};
+
+async function fetchForecastTimesUncached(): Promise<ForecastTimesPayload> {
+  const { xml, auth } = await fetchWmsCapabilitiesWithFallback(
+    FORECAST_DATASET,
+  );
+  const dimensions = parseForecastDimensions(xml);
+
+  if (!dimensions) {
+    throw new RadarUpstreamError("radar_unavailable", 503);
+  }
+
+  const referenceTime = dimensions.referenceTimeDefault;
+  const times = buildForecastTimes(referenceTime);
+
+  if (times.length !== FORECAST_STEP_COUNT) {
+    throw new RadarUpstreamError("radar_unavailable", 503);
+  }
+
+  // The `time` dimension must still cover the reference (issue) time.
+  if (new Date(dimensions.timeEnd).getTime() < new Date(referenceTime).getTime()) {
+    throw new RadarUpstreamError("radar_unavailable", 503);
+  }
+
+  // A stale reference means the nowcast feed itself is stuck.
+  if (Date.now() - new Date(referenceTime).getTime() > FORECAST_MAX_REFERENCE_AGE_MS) {
+    throw new RadarUpstreamError("radar_unavailable", 503);
+  }
+
+  return {
+    referenceTime,
+    times,
+    layer: FORECAST_LAYER,
+    style: RADAR_STYLE,
+    bbox: RADAR_NL_BBOX,
+    intervalMinutes: FORECAST_STEP_MINUTES,
+    stepCount: FORECAST_STEP_COUNT,
+    usingApiKey: auth.usingApiKey,
+    source: {
+      dataset: FORECAST_DATASET,
+      retrievedAt: new Date().toISOString(),
+    },
+  };
+}
+
+const getCachedForecastTimes = unstable_cache(
+  fetchForecastTimesUncached,
+  ["radar-wms-forecast-times"],
+  { revalidate: FORECAST_TIMES_CACHE_SECONDS },
+);
+
+export async function getForecastTimes(): Promise<ForecastTimesPayload> {
+  return getCachedForecastTimes();
+}
+
 export type RadarGetMapParams = {
   time: string;
   width: number;
@@ -190,29 +279,41 @@ export type RadarGetMapParams = {
   style?: string;
 };
 
-async function fetchRadarFrameForAuth(
-  auth: WmsAuth,
-  params: RadarGetMapParams,
-): Promise<{ body: ArrayBuffer; contentType: string }> {
-  const layer = params.layer ?? RADAR_LAYER;
-  const style = params.style ?? RADAR_STYLE;
+type WmsGetMapRequest = {
+  dataset: string;
+  layer: string;
+  style: string;
+  time: string;
+  width: number;
+  height: number;
+  extraParams?: Record<string, string>;
+};
 
+async function fetchWmsGetMapForAuth(
+  auth: WmsAuth,
+  request: WmsGetMapRequest,
+): Promise<{ body: ArrayBuffer; contentType: string }> {
   const bbox = `${RADAR_NL_BBOX.minLon},${RADAR_NL_BBOX.minLat},${RADAR_NL_BBOX.maxLon},${RADAR_NL_BBOX.maxLat}`;
 
-  const url = buildWmsUrl(auth.baseUrl, {
-    SERVICE: "WMS",
-    VERSION: "1.1.1",
-    REQUEST: "GetMap",
-    LAYERS: layer,
-    STYLES: style,
-    SRS: "EPSG:4326",
-    BBOX: bbox,
-    WIDTH: String(params.width),
-    HEIGHT: String(params.height),
-    FORMAT: "image/png",
-    TRANSPARENT: "TRUE",
-    TIME: params.time,
-  });
+  const url = buildWmsUrl(
+    auth.baseUrl,
+    {
+      SERVICE: "WMS",
+      VERSION: "1.1.1",
+      REQUEST: "GetMap",
+      LAYERS: request.layer,
+      STYLES: request.style,
+      SRS: "EPSG:4326",
+      BBOX: bbox,
+      WIDTH: String(request.width),
+      HEIGHT: String(request.height),
+      FORMAT: "image/png",
+      TRANSPARENT: "TRUE",
+      TIME: request.time,
+      ...(request.extraParams ?? {}),
+    },
+    request.dataset,
+  );
 
   let response: Response;
   try {
@@ -242,15 +343,15 @@ async function fetchRadarFrameForAuth(
   return { body, contentType };
 }
 
-export async function fetchRadarFramePng(
-  params: RadarGetMapParams,
+async function fetchWmsGetMapWithFallback(
+  request: WmsGetMapRequest,
 ): Promise<{ body: ArrayBuffer; contentType: string }> {
   const candidates = resolveWmsAuthCandidates();
   let lastError: RadarUpstreamError | null = null;
 
   for (const candidate of candidates) {
     try {
-      return await fetchRadarFrameForAuth(candidate, params);
+      return await fetchWmsGetMapForAuth(candidate, request);
     } catch (error) {
       if (error instanceof RadarUpstreamError) {
         lastError = error;
@@ -266,6 +367,53 @@ export async function fetchRadarFramePng(
   }
 
   throw lastError ?? new RadarUpstreamError("radar_unavailable", 503);
+}
+
+export async function fetchRadarFramePng(
+  params: RadarGetMapParams,
+): Promise<{ body: ArrayBuffer; contentType: string }> {
+  return fetchWmsGetMapWithFallback({
+    dataset: RADAR_DATASET,
+    layer: params.layer ?? RADAR_LAYER,
+    style: params.style ?? RADAR_STYLE,
+    time: params.time,
+    width: params.width,
+    height: params.height,
+  });
+}
+
+export type ForecastGetMapParams = {
+  /** Forecast issue (reference) time, ISO8601 UTC. */
+  reference: string;
+  /** Valid forecast time (reference + 0..120 min), ISO8601 UTC. */
+  time: string;
+  width: number;
+  height: number;
+  layer?: string;
+  style?: string;
+};
+
+/**
+ * One nowcast GetMap frame: TIME=<valid time> plus
+ * DIM_reference_time=<issue time> on the forecast dataset.
+ */
+export async function fetchForecastFramePng(
+  params: ForecastGetMapParams,
+): Promise<{ body: ArrayBuffer; contentType: string }> {
+  const layer = params.layer ?? FORECAST_LAYER;
+  if (!(FORECAST_LAYER_WHITELIST as readonly string[]).includes(layer)) {
+    throw new RadarUpstreamError("invalid_params", 400);
+  }
+
+  return fetchWmsGetMapWithFallback({
+    dataset: FORECAST_DATASET,
+    layer,
+    style: params.style ?? RADAR_STYLE,
+    time: params.time,
+    width: params.width,
+    height: params.height,
+    extraParams: { DIM_reference_time: params.reference },
+  });
 }
 
 async function fetchRadarLegendForAuth(

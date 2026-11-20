@@ -1,0 +1,101 @@
+import { formatAmsterdamClock } from "@/lib/weather/format";
+
+import { forecastLeadMinutes } from "./forecast";
+import { formatRadarFrameClockWithAge } from "./format";
+
+export type RadarTimelineEntry = {
+  /** Valid time of the frame (ISO8601 UTC, Z suffix). */
+  time: string;
+  phase: "observation" | "forecast";
+  /** Forecast lead in minutes; null for observations. */
+  leadMinutes: number | null;
+  /** Forecast issue (reference) time; null for observations. */
+  reference: string | null;
+};
+
+export type RadarForecastTimeline = {
+  referenceTime: string;
+  times: string[];
+};
+
+/**
+ * Combined observation + forecast timeline for the animation slider.
+ * Observation entries come first; forecast entries follow, excluding the
+ * +0 step (duplicates the latest observation) and any forecast step whose
+ * valid time is not after the latest observation time.
+ */
+export function buildRadarTimeline(
+  observationTimes: string[],
+  forecast: RadarForecastTimeline | null,
+): RadarTimelineEntry[] {
+  const entries: RadarTimelineEntry[] = observationTimes.map((time) => ({
+    time,
+    phase: "observation",
+    leadMinutes: null,
+    reference: null,
+  }));
+
+  if (forecast) {
+    let latestObservationMs = Number.NEGATIVE_INFINITY;
+    for (const time of observationTimes) {
+      const ms = new Date(time).getTime();
+      if (!Number.isNaN(ms) && ms > latestObservationMs) {
+        latestObservationMs = ms;
+      }
+    }
+
+    for (const time of forecast.times) {
+      const timeMs = new Date(time).getTime();
+      if (Number.isNaN(timeMs)) {
+        continue;
+      }
+      const lead = forecastLeadMinutes(forecast.referenceTime, time);
+      if (lead <= 0) {
+        continue;
+      }
+      if (timeMs <= latestObservationMs) {
+        continue;
+      }
+      entries.push({
+        time,
+        phase: "forecast",
+        leadMinutes: lead,
+        reference: forecast.referenceTime,
+      });
+    }
+  }
+
+  return entries;
+}
+
+/** Index of the last observation entry (-1 when there are none). */
+export function nowIndexOf(timeline: RadarTimelineEntry[]): number {
+  let index = -1;
+  for (let i = 0; i < timeline.length; i += 1) {
+    if (timeline[i].phase === "observation") {
+      index = i;
+    }
+  }
+  return index;
+}
+
+/** Slider label: observations get clock + age, forecasts clock + lead. */
+export function formatTimelineLabel(
+  entry: RadarTimelineEntry,
+  now: Date = new Date(),
+): string {
+  if (entry.phase === "observation") {
+    return formatRadarFrameClockWithAge(entry.time, now);
+  }
+  return `${formatAmsterdamClock(entry.time)} · +${entry.leadMinutes ?? 0} min (verwachting)`;
+}
+
+/** Accessible valuetext for the timeline slider. */
+export function formatTimelineAriaValuetext(
+  entry: RadarTimelineEntry,
+  index: number,
+  total: number,
+  now: Date = new Date(),
+): string {
+  return `${formatTimelineLabel(entry, now)}, beeld ${index + 1} van ${total}`;
+}
