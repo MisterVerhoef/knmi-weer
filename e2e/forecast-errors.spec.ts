@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import {
+  ensureWeatherDetailsVisible,
+  mockRecentRadarTimes,
+  precipPng,
+  visibleWeatherScope,
+} from "./helpers/weather-mocks";
+
 function buildHourly48() {
   const hours = [];
   for (let i = 0; i < 48; i++) {
@@ -79,9 +86,41 @@ async function mockLocationsAndSelectUtrecht(page: Page) {
   await input.fill("Utre");
   await expect(page.getByText("Woonplaats · Utrecht")).toBeVisible();
   await page.getByRole("option").first().click();
+  await ensureWeatherDetailsVisible(page);
 }
 
 test.describe("48h forecast and errors", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/station?*", async (route) => {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: "{}",
+      });
+    });
+    await page.route("**/api/radar/times", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(mockRecentRadarTimes()),
+      });
+    });
+    await page.route("**/api/radar/frame?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: precipPng,
+      });
+    });
+    await page.route("**/service.pdok.nl/**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: precipPng,
+      });
+    });
+  });
+
   test("shows 48h forecast with chart and table after selection", async ({
     page,
   }) => {
@@ -95,23 +134,39 @@ test.describe("48h forecast and errors", () => {
 
     await mockLocationsAndSelectUtrecht(page);
 
-    await expect(page.getByTestId("forecast-48h")).toBeVisible({
+    const scope = visibleWeatherScope(page);
+    await ensureWeatherDetailsVisible(page);
+    await expect(scope.getByTestId("forecast-48h")).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByTestId("forecast-chart")).toBeVisible();
-    await expect(page.getByTestId("forecast-chart-precip-legend")).toBeVisible();
-    await expect(page.getByTestId("forecast-table")).toBeVisible();
-    await expect(page.getByText("Vandaag")).toBeVisible();
-    await expect(
-      page.getByTestId("forecast-table").getByRole("cell", { name: "2,4 mm" }),
-    ).toBeVisible();
+    await expect(scope.getByTestId("forecast-chart")).toBeVisible();
+    await expect(scope.getByTestId("forecast-chart-precip-legend")).toBeVisible();
 
-    const toggle = page.getByTestId("forecast-hour-toggle");
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    const rowCount = await page.getByTestId("forecast-table").locator("tbody tr").count();
-    expect(rowCount).toBeGreaterThan(16);
+    const width = page.viewportSize()?.width ?? 1280;
+    if (width >= 1024) {
+      await expect(scope.getByTestId("forecast-table-wrap")).toBeVisible();
+      await expect(scope.getByTestId("forecast-mobile")).toHaveCount(0);
+      await expect(scope.getByTestId("forecast-table")).toBeVisible();
+      await expect(
+        scope.getByRole("columnheader", { name: "Vandaag" }),
+      ).toBeVisible();
+      await expect(
+        scope.getByTestId("forecast-table").getByRole("cell", { name: "2,4 mm" }),
+      ).toBeVisible();
+
+      const toggle = scope.getByTestId("forecast-hour-toggle");
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      const rowCount = await scope
+        .getByTestId("forecast-table")
+        .locator("tbody tr")
+        .count();
+      expect(rowCount).toBeGreaterThan(16);
+    } else {
+      await expect(scope.getByTestId("forecast-mobile")).toBeVisible();
+      await expect(scope.getByTestId("forecast-table-wrap")).toBeHidden();
+    }
 
     const input = page.getByTestId("location-search-input");
     await expect(input).toHaveValue("Utrecht");
@@ -216,6 +271,7 @@ test.describe("48h forecast and errors", () => {
   });
 
   test("keeps stale forecast on failed refresh", async ({ page }) => {
+    test.setTimeout(60_000);
     let callCount = 0;
     await page.route("**/api/weather?*", async (route) => {
       callCount += 1;
@@ -237,17 +293,21 @@ test.describe("48h forecast and errors", () => {
     });
 
     await mockLocationsAndSelectUtrecht(page);
-    await expect(page.getByTestId("current-weather-card")).toBeVisible({
-      timeout: 15_000,
+    const weatherScope = visibleWeatherScope(page);
+    await expect(weatherScope.getByTestId("current-weather-card")).toBeVisible({
+      timeout: 20_000,
     });
 
-    await page.getByTestId("location-search-input").fill("Utre");
-    await page.getByRole("option").first().click();
-    await expect(page.getByTestId("stale-data-notice")).toBeVisible({
-      timeout: 15_000,
+    const search = page.getByTestId("location-search-input");
+    await search.fill("Utre");
+    await expect(page.getByTestId("location-suggestions")).toBeVisible();
+    await search.press("Enter");
+    await ensureWeatherDetailsVisible(page);
+    await expect(weatherScope.getByTestId("stale-data-notice")).toBeVisible({
+      timeout: 20_000,
     });
-    await expect(page.getByTestId("current-weather-card")).toBeVisible();
-    await expect(page.getByTestId("forecast-48h")).toBeVisible();
+    await expect(weatherScope.getByTestId("current-weather-card")).toBeVisible();
+    await expect(weatherScope.getByTestId("forecast-48h")).toBeVisible();
   });
 
   test("shows offline error when navigator is offline", async ({ page }) => {
@@ -267,8 +327,9 @@ test.describe("48h forecast and errors", () => {
     });
 
     await page.goto("/?lat=52.09&lon=5.12&naam=Utrecht");
+    await ensureWeatherDetailsVisible(page);
 
-    const alert = page.getByTestId("weather-error");
+    const alert = visibleWeatherScope(page).getByTestId("weather-error");
     await expect(alert).toBeVisible({ timeout: 15_000 });
     await expect(alert).toContainText("internetverbinding");
     await expect(

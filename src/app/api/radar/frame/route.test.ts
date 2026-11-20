@@ -11,6 +11,10 @@ const mockTimes = {
   source: { dataset: "nl_rdr_data_rtcor_5m_1.0", retrievedAt: "2026-11-19T18:55:00.000Z" },
 };
 
+vi.mock("next/cache", () => ({
+  unstable_cache: <T extends (...args: unknown[]) => unknown>(fn: T) => fn,
+}));
+
 vi.mock("@/lib/radar/wms", () => ({
   isTimeInRecentRadarWindow: vi.fn(async (time: string) =>
     mockTimes.times.includes(time),

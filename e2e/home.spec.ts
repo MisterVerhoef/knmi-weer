@@ -1,7 +1,14 @@
 import { expect, test } from "@playwright/test";
 
+import {
+  ensureWeatherDetailsVisible,
+  registerBaselineMocks,
+  visibleWeatherScope,
+} from "./helpers/weather-mocks";
+
 test.describe("home", () => {
   test("renders app shell and location controls", async ({ page }) => {
+    await registerBaselineMocks(page);
     await page.goto("/");
     await expect(
       page.getByRole("heading", { name: "KNMI Weer", level: 1 }),
@@ -12,9 +19,11 @@ test.describe("home", () => {
   });
 
   test("shows footer source credit and disclaimer", async ({ page }) => {
+    await registerBaselineMocks(page);
     await page.goto("/");
+    await ensureWeatherDetailsVisible(page);
 
-    const footer = page.getByTestId("site-footer");
+    const footer = visibleWeatherScope(page).getByTestId("site-footer");
     await expect(footer).toContainText(
       "Bron: KNMI (HARMONIE-AROME, via Open-Meteo)",
     );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import {
   formatRadarFrameAriaValuetext,
@@ -18,6 +18,10 @@ type RainRadarControlsProps = {
   onStepForward: () => void;
   disabled?: boolean;
   playDisabled?: boolean;
+  lagNotice?: string | null;
+  anonFootnote?: string | null;
+  /** Tighter layout in the map-first mobile chrome */
+  mapFirst?: boolean;
 };
 
 function IconPlay() {
@@ -49,8 +53,13 @@ export function RainRadarControls({
   onStepForward,
   disabled,
   playDisabled,
+  lagNotice,
+  anonFootnote,
+  mapFirst,
 }: RainRadarControlsProps) {
   const [now, setNow] = useState(() => new Date());
+  const [showAnonInfo, setShowAnonInfo] = useState(false);
+  const anonInfoId = useId();
   const currentTime = times[index] ?? null;
   const clockWithAge = currentTime
     ? formatRadarFrameClockWithAge(currentTime, now)
@@ -62,12 +71,23 @@ export function RainRadarControls({
     return () => window.clearInterval(id);
   }, []);
 
+  const playLabel = playing ? "Pauze" : "Afspelen";
+  const buttonClass = mapFirst
+    ? `${controlButtonClass} max-lg:min-h-9 max-lg:min-w-9 max-lg:bg-[var(--background)] max-lg:px-2`
+    : controlButtonClass;
+
   return (
-    <div className="flex flex-col gap-3" data-testid="rain-radar-controls">
-      <div className="flex flex-wrap items-center gap-2">
+    <div
+      className={`flex flex-col ${mapFirst ? "gap-1.5 max-lg:gap-1" : "gap-3"}`}
+      data-testid="rain-radar-controls"
+      data-variant={mapFirst ? "map-first" : "default"}
+    >
+      <div
+        className={`flex items-center gap-2 ${mapFirst ? "max-lg:min-w-0 max-lg:gap-1" : "flex-wrap"}`}
+      >
         <button
           type="button"
-          className={controlButtonClass}
+          className={buttonClass}
           onClick={onStepBack}
           disabled={disabled || index <= 0}
           aria-label="Vorige radarbeeld"
@@ -76,28 +96,19 @@ export function RainRadarControls({
         </button>
         <button
           type="button"
-          className={`${controlButtonClass} min-w-[7.5rem]`}
+          className={`${buttonClass} ${mapFirst ? "max-lg:min-w-9" : "min-w-[7.5rem]"}`}
           onClick={onTogglePlay}
           disabled={disabled || playDisabled || times.length < 2}
           aria-label={playing ? "Pauzeer animatie" : "Speel animatie af"}
           aria-pressed={playing}
           data-testid="rain-radar-play"
         >
-          {playing ? (
-            <>
-              <IconPause />
-              Pauze
-            </>
-          ) : (
-            <>
-              <IconPlay />
-              Afspelen
-            </>
-          )}
+          {playing ? <IconPause /> : <IconPlay />}
+          <span className={mapFirst ? "max-lg:sr-only" : undefined}>{playLabel}</span>
         </button>
         <button
           type="button"
-          className={controlButtonClass}
+          className={buttonClass}
           onClick={onStepForward}
           disabled={disabled || index >= maxIndex}
           aria-label="Volgende radarbeeld"
@@ -105,19 +116,36 @@ export function RainRadarControls({
           ▶
         </button>
         <time
-          className="ml-auto text-sm font-semibold tabular-nums"
+          className={
+            mapFirst
+              ? "ml-auto min-w-0 truncate text-sm font-semibold tabular-nums max-lg:ml-0 max-lg:flex-1 max-lg:text-xs"
+              : "ml-auto text-sm font-semibold tabular-nums"
+          }
           dateTime={currentTime ?? undefined}
           data-testid="rain-radar-clock"
         >
           {clockWithAge}
         </time>
+        {mapFirst && anonFootnote ? (
+          <button
+            type="button"
+            className={`${buttonClass} lg:hidden text-xs`}
+            aria-expanded={showAnonInfo}
+            aria-controls={anonInfoId}
+            aria-label="Toelichting radargegevens"
+            data-testid="rain-radar-anon-info"
+            onClick={() => setShowAnonInfo((value) => !value)}
+          >
+            ℹ
+          </button>
+        ) : null}
       </div>
 
-      <label className="flex flex-col gap-1 py-2">
+      <label className={`flex flex-col gap-1 ${mapFirst ? "py-0.5 max-lg:py-0" : "py-2"}`}>
         <span className="sr-only">Tijdlijn regenradar</span>
         <input
           type="range"
-          className="focus-ring radar-range-input w-full accent-[var(--accent)]"
+          className={`focus-ring radar-range-input w-full accent-[var(--accent)] ${mapFirst ? "radar-range-input--slim max-lg:h-1" : ""}`}
           min={0}
           max={maxIndex}
           step={1}
@@ -132,10 +160,10 @@ export function RainRadarControls({
           aria-label="Tijdlijn regenradar"
           data-testid="rain-radar-slider"
         />
-        <div className="flex justify-between text-xs text-[var(--muted)]">
-          <span>
-            {times[0] ? formatAmsterdamClock(times[0]) : "—"}
-          </span>
+        <div
+          className={`justify-between text-xs text-[var(--muted)] ${mapFirst ? "hidden lg:flex" : "flex"}`}
+        >
+          <span>{times[0] ? formatAmsterdamClock(times[0]) : "—"}</span>
           <span>
             {times[times.length - 1]
               ? formatAmsterdamClock(times[times.length - 1])
@@ -143,6 +171,35 @@ export function RainRadarControls({
           </span>
         </div>
       </label>
+
+      {lagNotice ? (
+        <p
+          className={`text-[var(--stale-fg)] ${mapFirst ? "text-[10px] max-lg:leading-tight" : "text-xs"}`}
+          data-testid="rain-radar-lag-notice"
+        >
+          {lagNotice}
+        </p>
+      ) : null}
+
+      {anonFootnote ? (
+        <>
+          <p
+            className={`text-xs text-[var(--muted)] ${mapFirst ? "hidden lg:block" : ""}`}
+            data-testid="rain-radar-anon-hint"
+          >
+            {anonFootnote}
+          </p>
+          {mapFirst && showAnonInfo ? (
+            <p
+              id={anonInfoId}
+              className="text-[10px] text-[var(--muted)] lg:hidden"
+              data-testid="rain-radar-anon-hint-mobile"
+            >
+              {anonFootnote}
+            </p>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }

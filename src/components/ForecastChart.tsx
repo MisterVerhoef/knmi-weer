@@ -124,7 +124,7 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
           x={PAD.left - 6}
           y={chart.points[chart.minIdx]?.y ?? PAD.top}
           textAnchor="end"
-          className="fill-[var(--muted)] text-[10px]"
+          className="fill-[var(--muted)] text-[11px]"
         >
           {formatIntegerNl(chart.tempMin)}°
         </text>
@@ -132,7 +132,7 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
           x={PAD.left - 6}
           y={chart.points[chart.maxIdx]?.y ?? PAD.top}
           textAnchor="end"
-          className="fill-[var(--muted)] text-[10px]"
+          className="fill-[var(--muted)] text-[11px]"
         >
           {formatIntegerNl(chart.tempMax)}°
         </text>
@@ -164,7 +164,7 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
               <text
                 x={x + 3}
                 y={PAD.top - 8}
-                className="fill-[var(--accent)] text-[10px] font-medium"
+                className="fill-[var(--accent)] text-[11px] font-medium"
               >
                 {marker.label}
               </text>
@@ -191,7 +191,7 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
               x={p.x}
               y={p.y - 6}
               textAnchor="middle"
-              className="fill-[var(--foreground)] text-[10px] font-semibold"
+              className="fill-[var(--foreground)] text-[11px] font-semibold"
             >
               {formatIntegerNl(p.t)}°
             </text>
@@ -209,7 +209,7 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
               x={x}
               y={HEIGHT - 10}
               textAnchor="middle"
-              className="fill-[var(--muted)] text-[10px] tabular-nums"
+              className="fill-[var(--muted)] text-[11px] tabular-nums"
             >
               {label}
             </text>

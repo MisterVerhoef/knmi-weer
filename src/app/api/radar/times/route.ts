@@ -27,7 +27,7 @@ export async function GET(): Promise<NextResponse> {
 
     return NextResponse.json(payload, {
       headers: {
-        "Cache-Control": `public, s-maxage=${RADAR_TIMES_CACHE_SECONDS}, stale-while-revalidate=60`,
+        "Cache-Control": `public, max-age=30, s-maxage=${RADAR_TIMES_CACHE_SECONDS}, must-revalidate`,
       },
     });
   } catch (error) {

@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { FRAME_HOLD_LAST_MS, FRAME_PLAY_MS } from "@/lib/radar/constants";
 import { resolveRadarErrorMessage } from "@/lib/radar/errors-client";
 import type { RadarErrorCode } from "@/lib/radar/errors";
 import { radarBlobHasPrecipitation } from "@/lib/radar/frame-precipitation";
+import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
 import type { RadarTimesPayload } from "@/lib/radar/wms";
 
 import { AppAlert } from "../AppAlert";
@@ -18,6 +20,10 @@ type RainRadarSectionProps = {
   latitude: number;
   longitude: number;
   placeName: string;
+  mapFirst?: boolean;
+  layoutEpoch?: number;
+  fitPadding?: MapFitPadding;
+  hideMapChrome?: boolean;
 };
 
 type RadarLoadState =
@@ -37,14 +43,21 @@ export function RainRadarSection({
   latitude,
   longitude,
   placeName,
+  mapFirst = false,
+  layoutEpoch,
+  fitPadding,
+  hideMapChrome,
 }: RainRadarSectionProps) {
   const [loadState, setLoadState] = useState<RadarLoadState>({ status: "idle" });
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const [frameLoadError, setFrameLoadError] = useState<string | null>(null);
+  const [frameLoadErrorCode, setFrameLoadErrorCode] =
+    useState<RadarErrorCode | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [precipState, setPrecipState] = useState<PrecipitationWindowState>("unknown");
+  const [noticesHost, setNoticesHost] = useState<HTMLElement | null>(null);
 
   const indexRef = useRef(0);
   const playingRef = useRef(false);
@@ -119,6 +132,29 @@ export function RainRadarSection({
   }, [fetchTimes, latitude, longitude]);
 
   useEffect(() => {
+    if (!mapFirst) {
+      return;
+    }
+    setNoticesHost(document.getElementById("map-first-notices-root"));
+  }, [mapFirst]);
+
+  useEffect(() => {
+    if (loadState.status !== "ready") {
+      return;
+    }
+    const refreshIfStale = () => {
+      const latest = loadState.data.defaultTime;
+      const ageMs = Date.now() - new Date(latest).getTime();
+      if (ageMs > 4 * 60 * 1000) {
+        void fetchTimes();
+      }
+    };
+    refreshIfStale();
+    const id = window.setInterval(refreshIfStale, 60_000);
+    return () => window.clearInterval(id);
+  }, [loadState, fetchTimes]);
+
+  useEffect(() => {
     if (!currentTime) {
       setFrameUrl(null);
       return;
@@ -129,6 +165,7 @@ export function RainRadarSection({
 
     async function loadFrame() {
       setFrameLoadError(null);
+      setFrameLoadErrorCode(null);
       try {
         const response = await fetch(url);
         if (!response.ok) {
@@ -138,7 +175,10 @@ export function RainRadarSection({
           const code = body.error?.code ?? "upstream_error";
           if (!cancelled) {
             setFrameLoadError(resolveRadarErrorMessage(code));
-            setFrameUrl(null);
+            setFrameLoadErrorCode(code);
+            if (code !== "rate_limited") {
+              setFrameUrl(null);
+            }
           }
           return;
         }
@@ -164,6 +204,7 @@ export function RainRadarSection({
       } catch {
         if (!cancelled) {
           setFrameLoadError(resolveRadarErrorMessage("upstream_error"));
+          setFrameLoadErrorCode("upstream_error");
           setFrameUrl(null);
         }
       }
@@ -228,25 +269,59 @@ export function RainRadarSection({
     loadState.status === "ready" &&
     (times.length === 0 || precipState === "empty");
 
-  return (
-    <section
-      aria-labelledby="radar-heading"
-      className="flex flex-col gap-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm"
-      data-testid="rain-radar-section"
-    >
+  const showAnonFootnote =
+    loadState.status === "ready" && !loadState.data.usingApiKey;
+  const frameLagNotice =
+    currentTime &&
+    Date.now() - new Date(currentTime).getTime() > 20 * 60 * 1000
+      ? "Radar loopt achter"
+      : null;
+
+  const controlsProps = {
+    times,
+    index,
+    playing,
+    onIndexChange: (next: number) => {
+      setPlaying(false);
+      setIndex(next);
+    },
+    onTogglePlay: handleTogglePlay,
+    onStepBack: () => {
+      setPlaying(false);
+      setIndex((value) => Math.max(0, value - 1));
+    },
+    onStepForward: () => {
+      setPlaying(false);
+      setIndex((value) => Math.min(times.length - 1, value + 1));
+    },
+    disabled:
+      frameLoadErrorCode !== null && frameLoadErrorCode !== "rate_limited",
+    playDisabled: prefersReducedMotion,
+    lagNotice: frameLagNotice,
+    anonFootnote: showAnonFootnote
+      ? "Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP)."
+      : null,
+  } as const;
+
+  const controls =
+    loadState.status === "ready" && times.length > 0 ? (
+      <RainRadarControls {...controlsProps} mapFirst={mapFirst} />
+    ) : null;
+
+  const hasStatusNotices =
+    prefersReducedMotion ||
+    loadState.status === "loading" ||
+    loadState.status === "error" ||
+    Boolean(frameLoadError) ||
+    showEmptyWindow;
+
+  const statusBlocks = (
+    <>
       {prefersReducedMotion ? (
         <p className="text-xs text-[var(--muted)]" data-testid="rain-radar-reduced-motion">
           Animatie staat uit vanwege voorkeur voor minder beweging.
         </p>
       ) : null}
-      <header className="flex flex-col gap-1">
-        <h2 id="radar-heading" className="text-base font-semibold">
-          Regenradar
-        </h2>
-        <p className="text-sm text-[var(--muted)]">
-          5-minuten neerslag over Nederland, laatste circa twee uur.
-        </p>
-      </header>
 
       {loadState.status === "loading" ? (
         <StationDataNotice
@@ -278,43 +353,102 @@ export function RainRadarSection({
         />
       ) : null}
 
+      {loadState.status === "ready" && !loadState.data.usingApiKey && !mapFirst ? (
+        <p className="text-xs text-[var(--muted)]" data-testid="rain-radar-anon-hint">
+          Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP).
+        </p>
+      ) : null}
+    </>
+  );
+
+  const mapNode =
+    loadState.status === "ready" && times.length > 0 ? (
+      <RainRadarMap
+        latitude={latitude}
+        longitude={longitude}
+        placeName={placeName}
+        frameUrl={frameUrl}
+        frameTime={currentTime}
+        layoutEpoch={layoutEpoch}
+        fitPadding={fitPadding}
+        preferNlFill={mapFirst}
+        onFrameOverlayError={() =>
+          setFrameLoadError(resolveRadarErrorMessage("upstream_error"))
+        }
+        className={
+          mapFirst
+            ? "rain-radar-map--fullscreen h-full w-full overflow-hidden rounded-none border-0"
+            : undefined
+        }
+      />
+    ) : mapFirst ? (
+      <RainRadarMap
+        latitude={latitude}
+        longitude={longitude}
+        placeName={placeName}
+        frameUrl={null}
+        frameTime={null}
+        layoutEpoch={layoutEpoch}
+        fitPadding={fitPadding}
+        preferNlFill
+        className="rain-radar-map--fullscreen h-full w-full overflow-hidden rounded-none border-0"
+      />
+    ) : null;
+
+  if (mapFirst) {
+    return (
+      <section
+        aria-labelledby="radar-heading"
+        className="rain-radar-section--map-first"
+        data-testid="rain-radar-section"
+      >
+        <h2 id="radar-heading" className="sr-only">
+          Regenradar
+        </h2>
+        <div className="map-first-map-surface">{mapNode}</div>
+        {mapFirst && noticesHost && hasStatusNotices
+          ? createPortal(
+              <div className="map-first-notices" data-testid="rain-radar-status">
+                {statusBlocks}
+              </div>,
+              noticesHost,
+            )
+          : null}
+        <div className="map-first-chrome-layer" data-testid="rain-radar-ui-layer">
+          {loadState.status === "ready" && times.length > 0 && !hideMapChrome ? (
+            <div
+              className="rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first"
+              data-testid="rain-radar-chrome"
+            >
+              {controls}
+              <RainRadarLegend mapFirst />
+            </div>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      aria-labelledby="radar-heading"
+      className="flex flex-col gap-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm"
+      data-testid="rain-radar-section"
+    >
+      <header className="flex flex-col gap-1">
+        <h2 id="radar-heading" className="text-base font-semibold">
+          Regenradar
+        </h2>
+        <p className="text-sm text-[var(--muted)]">
+          5-minuten neerslag over Nederland, laatste circa twee uur.
+        </p>
+      </header>
+      {statusBlocks}
       {loadState.status === "ready" && times.length > 0 ? (
         <>
-          <RainRadarMap
-            latitude={latitude}
-            longitude={longitude}
-            placeName={placeName}
-            frameUrl={frameUrl}
-            frameTime={currentTime}
-          />
-          <RainRadarControls
-            times={times}
-            index={index}
-            playing={playing}
-            onIndexChange={(next) => {
-              setPlaying(false);
-              setIndex(next);
-            }}
-            onTogglePlay={handleTogglePlay}
-            onStepBack={() => {
-              setPlaying(false);
-              setIndex((value) => Math.max(0, value - 1));
-            }}
-            onStepForward={() => {
-              setPlaying(false);
-              setIndex((value) => Math.min(times.length - 1, value + 1));
-            }}
-            disabled={Boolean(frameLoadError)}
-            playDisabled={prefersReducedMotion}
-          />
-
+          {mapNode}
+          {controls}
           <RainRadarLegend />
-
-          {!loadState.data.usingApiKey ? (
-            <p className="text-xs text-[var(--muted)]" data-testid="rain-radar-anon-hint">
-              Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP).
-            </p>
-          ) : null}
         </>
       ) : null}
     </section>

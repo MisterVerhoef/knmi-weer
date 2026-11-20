@@ -22,9 +22,11 @@ import { IconWindArrow, WeatherConditionIcon } from "./icons/WeatherIcons";
 
 type Forecast48hProps = {
   forecast: WeatherForecastResponse;
+  /** Narrow side panel: 3-hourly table + toggle, no horizontal card strip. */
+  layout?: "default" | "panel";
 };
 
-export function Forecast48h({ forecast }: Forecast48hProps) {
+export function Forecast48h({ forecast, layout = "default" }: Forecast48hProps) {
   const slice = useMemo(
     () => takeNextHours(forecast.hourly),
     [forecast.hourly],
@@ -59,13 +61,16 @@ export function Forecast48h({ forecast }: Forecast48hProps) {
         <ForecastChart hourly={forecast.hourly} />
       </div>
 
-      <ForecastMobile hourly={forecast.hourly} />
+      {layout !== "panel" ? (
+        <ForecastMobile hourly={forecast.hourly} />
+      ) : null}
       <ForecastDesktopTable
         dayGroups={dayGroups}
         showAllHours={showAllHours}
         onToggle={() => setShowAllHours((v) => !v)}
         rowCount={tableHours.length}
         totalHours={slice.length}
+        panelLayout={layout === "panel"}
       />
     </section>
   );
@@ -107,15 +112,20 @@ function ForecastDesktopTable({
   onToggle,
   rowCount,
   totalHours,
+  panelLayout,
 }: {
   dayGroups: ReturnType<typeof groupHourlyByDay>;
   showAllHours: boolean;
   onToggle: () => void;
   rowCount: number;
   totalHours: number;
+  panelLayout?: boolean;
 }) {
+  const wrapClass = panelLayout
+    ? "mt-6 overflow-x-auto"
+    : "mt-6 hidden overflow-x-auto md:block";
   return (
-    <div className="mt-6 hidden md:block" data-testid="forecast-table-wrap">
+    <div className={wrapClass} data-testid="forecast-table-wrap">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-[var(--muted)]">
           {showAllHours
@@ -134,37 +144,77 @@ function ForecastDesktopTable({
       </div>
       <div className="overflow-x-auto">
         <table
-          className="w-full min-w-[640px] border-collapse text-left text-sm"
+          className={`w-full border-collapse text-left text-sm ${panelLayout ? "forecast-table--panel" : "min-w-[640px]"}`}
           data-testid="forecast-table"
+          data-layout={panelLayout ? "panel" : "default"}
         >
           <caption className="sr-only">
             48-uurs verwachting per uur
           </caption>
+          {panelLayout ? (
+            <colgroup>
+              <col className="w-[17%]" />
+              <col className="w-[12%]" />
+              <col className="w-[14%]" />
+              <col className="w-[16%]" />
+              <col className="w-[20%]" />
+              <col className="w-[21%]" />
+            </colgroup>
+          ) : null}
           <thead>
             <tr className="border-b border-[var(--border)] text-xs uppercase tracking-wide text-[var(--muted)]">
-              <th scope="col" className="py-2 pr-3 font-medium">
-                Tijd
-              </th>
-              <th scope="col" className="py-2 pr-3 font-medium">
-                Weer
-              </th>
-              <th scope="col" className="py-2 pr-3 font-medium">
-                Temp.
-              </th>
-              <th scope="col" className="py-2 pr-3 font-medium">
-                Neerslag
-              </th>
-              <th scope="col" className="py-2 pr-3 font-medium">
-                Wind
-              </th>
-              <th scope="col" className="py-2 font-medium">
-                Bewolking
-              </th>
+              {panelLayout ? (
+                <>
+                  <th scope="col" className="py-2 font-medium">
+                    Tijd
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    <span className="sr-only">Weer</span>
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    Temp.
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    Regen
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    Wind
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    Wolk
+                  </th>
+                </>
+              ) : (
+                <>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Tijd
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Weer
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Temp.
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Neerslag
+                  </th>
+                  <th scope="col" className="py-2 pr-3 font-medium">
+                    Wind
+                  </th>
+                  <th scope="col" className="py-2 font-medium">
+                    Bewolking
+                  </th>
+                </>
+              )}
             </tr>
           </thead>
           <tbody>
             {dayGroups.map((group) => (
-              <DayTableSection key={group.dayKey} group={group} />
+              <DayTableSection
+                key={group.dayKey}
+                group={group}
+                panelLayout={panelLayout}
+              />
             ))}
           </tbody>
         </table>
@@ -176,8 +226,10 @@ function ForecastDesktopTable({
 
 function DayTableSection({
   group,
+  panelLayout,
 }: {
   group: ReturnType<typeof groupHourlyByDay>[number];
+  panelLayout?: boolean;
 }) {
   return (
     <>
@@ -191,13 +243,19 @@ function DayTableSection({
         </th>
       </tr>
       {group.hours.map((hour) => (
-        <HourTableRow key={hour.time} hour={hour} />
+        <HourTableRow key={hour.time} hour={hour} panelLayout={panelLayout} />
       ))}
     </>
   );
 }
 
-function HourTableRow({ hour }: { hour: WeatherConditions }) {
+function HourTableRow({
+  hour,
+  panelLayout,
+}: {
+  hour: WeatherConditions;
+  panelLayout?: boolean;
+}) {
   const weather = describeWeather(hour.weatherCode);
   const precip = formatMmNl(hour.precipitation);
   const windKmh = formatWindKmhNl(hour.windSpeed10m);
@@ -205,14 +263,32 @@ function HourTableRow({ hour }: { hour: WeatherConditions }) {
   const compass = windDirectionToCompass(hour.windDirection10m);
   const hasRain = hour.precipitation > 0;
 
+  const windTitle = `${windKmh} · Bft ${bft} · ${compass}`;
+
   return (
     <tr className="border-b border-[var(--border)]/70">
       <td className="py-2 pr-3 tabular-nums">{formatHourlyClock(hour.time)}</td>
       <td className="py-2 pr-3">
-        <span className="inline-flex items-center gap-2">
-          <WeatherConditionIcon kind={weather.icon} className="text-[var(--accent)]" />
-          <span>{weather.label}</span>
-        </span>
+        {panelLayout ? (
+          <span
+            className="inline-flex justify-center"
+            title={weather.label}
+            aria-label={weather.label}
+          >
+            <WeatherConditionIcon
+              kind={weather.icon}
+              className="text-[var(--accent)]"
+            />
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-2">
+            <WeatherConditionIcon
+              kind={weather.icon}
+              className="text-[var(--accent)]"
+            />
+            <span>{weather.label}</span>
+          </span>
+        )}
       </td>
       <td className="py-2 pr-3 font-medium tabular-nums">
         {formatIntegerNl(hour.temperature2m)}°
@@ -223,15 +299,27 @@ function HourTableRow({ hour }: { hour: WeatherConditions }) {
         {precip}
       </td>
       <td className="py-2 pr-3">
-        <span className="inline-flex items-center gap-1.5">
-          <IconWindArrow
-            className="shrink-0 text-[var(--accent)]"
-            directionDeg={hour.windDirection10m}
-          />
-          <span className="tabular-nums">
-            {windKmh} · Bft {bft} · {compass}
+        {panelLayout ? (
+          <span className="forecast-panel-wind" title={windTitle}>
+            <IconWindArrow
+              className="shrink-0 text-[var(--accent)]"
+              directionDeg={hour.windDirection10m}
+            />
+            <span className="tabular-nums">
+              {formatIntegerNl(Math.round(hour.windSpeed10m))} km/u
+            </span>
           </span>
-        </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5">
+            <IconWindArrow
+              className="shrink-0 text-[var(--accent)]"
+              directionDeg={hour.windDirection10m}
+            />
+            <span className="tabular-nums">
+              {windKmh} · Bft {bft} · {compass}
+            </span>
+          </span>
+        )}
       </td>
       <td className="py-2 tabular-nums">{formatPercentNl(hour.cloudCover)}</td>
     </tr>

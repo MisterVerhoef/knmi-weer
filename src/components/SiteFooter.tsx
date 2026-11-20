@@ -7,13 +7,18 @@ const KNMI_EDR_DOCS_URL = "https://developer.dataplatform.knmi.nl/edr-api";
 const KNMI_RADAR_DATASET_URL =
   "https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0";
 
-export function SiteFooter() {
+type SiteFooterProps = {
+  className?: string;
+  embedded?: boolean;
+};
+
+export function SiteFooter({ className, embedded }: SiteFooterProps = {}) {
   return (
     <footer
-      className="mt-auto w-full border-t border-[var(--border)] px-4 py-6 text-sm text-[var(--muted)]"
+      className={`${embedded ? "" : "mt-auto border-t border-[var(--border)]"} w-full px-0 py-0 text-sm text-[var(--muted)] ${className ?? ""}`.trim()}
       data-testid="site-footer"
     >
-      <p className="mx-auto max-w-2xl leading-relaxed">
+      <p className={`${embedded ? "" : "mx-auto max-w-2xl"} leading-relaxed`.trim()}>
         Bron:{" "}
         <a
           href={KNMI_DATASET_URL}
@@ -33,7 +38,10 @@ export function SiteFooter() {
           Open-Meteo KNMI API
         </a>
       </p>
-      <p className="mx-auto mt-2 max-w-2xl leading-relaxed" data-testid="measurements-credit">
+      <p
+        className={`${embedded ? "mt-2" : "mx-auto mt-2 max-w-2xl"} leading-relaxed`}
+        data-testid="measurements-credit"
+      >
         Metingen:{" "}
         <a
           href={KNMI_STATION_DATASET_URL}
@@ -55,7 +63,10 @@ export function SiteFooter() {
         </a>
         )
       </p>
-      <p className="mx-auto mt-2 max-w-2xl leading-relaxed" data-testid="radar-credit">
+      <p
+        className={`${embedded ? "mt-2" : "mx-auto mt-2 max-w-2xl"} leading-relaxed`}
+        data-testid="radar-credit"
+      >
         Radar:{" "}
         <a
           href={KNMI_RADAR_DATASET_URL}
@@ -67,7 +78,7 @@ export function SiteFooter() {
         </a>
       </p>
       <p
-        className="mx-auto mt-3 max-w-2xl font-medium text-[var(--foreground)]"
+        className={`${embedded ? "mt-3" : "mx-auto mt-3 max-w-2xl"} font-medium text-[var(--foreground)]`}
         data-testid="disclaimer"
       >
         Geen officieel KNMI-product. KNMI onderschrijft deze app niet.
