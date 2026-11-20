@@ -15,11 +15,12 @@ import {
 } from "@/lib/radar/map-view";
 
 const MAP_ATTRIBUTION =
-  '<a href="https://www.pdok.nl" rel="noopener noreferrer" target="_blank">PDOK</a> · BRT Achtergrondkaart · <a href="https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0" rel="noopener noreferrer" target="_blank">KNMI</a> neerslagradar';
+  '&copy; <a href="https://www.openstreetmap.org/copyright" rel="noopener noreferrer" target="_blank">OpenStreetMap</a> · ' +
+  '<a href="https://www.pdok.nl" rel="noopener noreferrer" target="_blank">PDOK</a> BRT grijs · ' +
+  '<a href="https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0" rel="noopener noreferrer" target="_blank">KNMI</a> neerslagradar';
 
-/** Subtle global underlay; NL detail comes from PDOK on top. */
-const BASEMAP_UNDERLAY_URL =
-  "https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png";
+/** Keyless global underlay (desaturated in CSS); NL detail from PDOK BRT grijs on top. */
+const OSM_UNDERLAY_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 const PDOK_BRT_URL =
   "https://service.pdok.nl/brt/achtergrondkaart/wmts/v2_0/grijs/EPSG:3857/{z}/{x}/{y}.png";
@@ -54,11 +55,10 @@ type RainRadarMapProps = {
 };
 
 function addBaseMap(map: L.Map): { pdok: L.TileLayer; underlay: L.TileLayer } {
-  const underlay = L.tileLayer(BASEMAP_UNDERLAY_URL, {
+  const underlay = L.tileLayer(OSM_UNDERLAY_URL, {
     maxZoom: RADAR_MAP_MAX_ZOOM,
     minZoom: RADAR_MAP_MIN_ZOOM,
     attribution: "",
-    subdomains: "abcd",
     className: "map-tile-basemap-underlay",
   });
 

@@ -252,6 +252,12 @@ async function capture(viewport, path, waitForMobilePeek) {
     await expect(page.getByTestId("forecast-hour-toggle")).toBeVisible();
     await expect(page.locator("[data-testid='forecast-mobile']")).toHaveCount(0);
   }
+  const cartoWatermark = await page
+    .locator("text=API KEY REQUIRED")
+    .count();
+  if (cartoWatermark > 0) {
+    throw new Error("Carto API key watermark visible on map tiles");
+  }
   await page.waitForTimeout(3500);
   await page.screenshot({ path, fullPage: false });
   await context.close();

@@ -12,7 +12,17 @@ test.describe("regenradar", () => {
     page,
   }) => {
     const tileRequests: string[] = [];
+    const basemapHosts: string[] = [];
     await registerBaselineMocks(page);
+    page.on("request", (request) => {
+      const url = request.url();
+      if (url.includes("tile.openstreetmap.org")) {
+        basemapHosts.push("osm");
+      }
+      if (url.includes("cartocdn.com")) {
+        basemapHosts.push("carto");
+      }
+    });
     await page.route("**/service.pdok.nl/**", async (route) => {
       tileRequests.push(route.request().url());
       await route.fulfill({
@@ -42,6 +52,10 @@ test.describe("regenradar", () => {
     expect(Number.isFinite(zoom)).toBe(true);
     expect(zoom).toBeGreaterThanOrEqual(minZoom);
     expect(tileRequests.some((url) => /EPSG:3857\/\d+\//.test(url))).toBe(true);
+    await expect
+      .poll(() => basemapHosts.includes("osm"), { timeout: 15_000 })
+      .toBe(true);
+    expect(basemapHosts.includes("carto")).toBe(false);
   });
 
   test("toont kaart, HTML-legenda en tijd met leeftijd", async ({ page }) => {
