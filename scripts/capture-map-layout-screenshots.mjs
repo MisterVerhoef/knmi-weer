@@ -258,6 +258,15 @@ async function capture(viewport, path, waitForMobilePeek) {
   if (cartoWatermark > 0) {
     throw new Error("Carto API key watermark visible on map tiles");
   }
+  if (viewport.width >= 1024) {
+    const paneFilter = await page.evaluate(() => {
+      const pane = document.querySelector(".map-osm-underlay-pane");
+      return pane ? getComputedStyle(pane).filter : "";
+    });
+    if (!/grayscale/i.test(paneFilter)) {
+      throw new Error(`OSM pane filter missing grayscale: ${paneFilter}`);
+    }
+  }
   await page.waitForTimeout(3500);
   await page.screenshot({ path, fullPage: false });
   await context.close();
@@ -321,10 +330,62 @@ async function captureMobileExpanded(viewport, path) {
   return { path };
 }
 
+async function captureDesktopZoomOut(path) {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    isMobile: false,
+  });
+  const page = await context.newPage();
+  await mockAppApisExceptRadar(page);
+  const origin = baseURL.replace(/\/$/, "");
+  const query = new URLSearchParams({
+    lat: "52.37",
+    lon: "4.9",
+    naam: "Amsterdam",
+  });
+  if (vercelShare) {
+    const shareParams = new URLSearchParams(
+      vercelShare.replace(/^\?/, ""),
+    );
+    shareParams.forEach((value, key) => query.set(key, value));
+  }
+  await page.goto(`${origin}/?${query.toString()}`, {
+    waitUntil: "load",
+    timeout: 90_000,
+  });
+  await page.getByTestId("rain-radar-map").waitFor({
+    state: "visible",
+    timeout: 45_000,
+  });
+  await waitForLiveOrFixtureOverlay(page);
+  const paneFilter = await page.evaluate(() => {
+    const pane = document.querySelector(".map-osm-underlay-pane");
+    return pane ? getComputedStyle(pane).filter : "";
+  });
+  if (!/grayscale/i.test(paneFilter)) {
+    throw new Error(`OSM pane filter missing grayscale: ${paneFilter}`);
+  }
+  await page.locator(".leaflet-control-zoom-out").click();
+  await page.waitForTimeout(2000);
+  const zoom = Number(
+    await page.getByTestId("rain-radar-map").getAttribute("data-map-zoom"),
+  );
+  const minZoom = Number(
+    await page.getByTestId("rain-radar-map").getAttribute("data-map-min-zoom"),
+  );
+  expect(zoom).toBeGreaterThanOrEqual(minZoom);
+  await page.screenshot({ path, fullPage: false });
+  await context.close();
+  return { path, zoom };
+}
+
 const desktop = await capture(
   { width: 1280, height: 800 },
   `${outDir}/map-layout-desktop-1280x800.png`,
   false,
+);
+const desktopZoomOut = await captureDesktopZoomOut(
+  `${outDir}/map-layout-desktop-1280x800-zoom-out.png`,
 );
 const mobilePeek375 = await capture(
   { width: 375, height: 667 },
@@ -346,6 +407,8 @@ console.log(
   JSON.stringify({
     baseURL,
     desktop: desktop.path,
+    desktopZoomOut: desktopZoomOut.path,
+    desktopZoomOutLevel: desktopZoomOut.zoom,
     mobilePeek375: mobilePeek375.path,
     mobileExpanded375: mobileExpanded375.path,
     mobilePeek390: mobilePeek390.path,

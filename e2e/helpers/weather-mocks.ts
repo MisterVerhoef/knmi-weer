@@ -3,6 +3,24 @@ import { join } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
 
+function buildHourly48() {
+  const hours = [];
+  for (let i = 0; i < 48; i++) {
+    const day = i < 24 ? "2026-11-19" : "2026-11-20";
+    const h = i % 24;
+    hours.push({
+      time: `${day}T${String(h).padStart(2, "0")}:00`,
+      temperature2m: 8 + Math.sin(i / 4) * 4 + (i % 5),
+      precipitation: i === 14 || i === 32 ? 2.4 : i % 11 === 0 ? 0.8 : 0,
+      windSpeed10m: 12 + (i % 6),
+      windDirection10m: 200 + (i % 40),
+      cloudCover: 40 + (i % 50),
+      weatherCode: i === 14 ? 61 : 3,
+    });
+  }
+  return hours;
+}
+
 export const mockForecast = {
   location: {
     latitude: 52.37,
@@ -18,17 +36,7 @@ export const mockForecast = {
     cloudCover: 72,
     weatherCode: 3,
   },
-  hourly: [
-    {
-      time: "2026-11-19T15:00",
-      temperature2m: 12,
-      precipitation: 0,
-      windSpeed10m: 15,
-      windDirection10m: 200,
-      cloudCover: 80,
-      weatherCode: 3,
-    },
-  ],
+  hourly: buildHourly48(),
   source: {
     provider: "open-meteo",
     model: "knmi_harmonie_arome_netherlands",

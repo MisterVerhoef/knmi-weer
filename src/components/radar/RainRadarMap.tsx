@@ -54,20 +54,38 @@ type RainRadarMapProps = {
   onFrameOverlayError?: () => void;
 };
 
+const OSM_UNDERLAY_PANE = "mapOsmUnderlayPane";
+const PDOK_BASEMAP_PANE = "mapPdokPane";
+
+function ensureBasemapPanes(map: L.Map): void {
+  if (!map.getPane(OSM_UNDERLAY_PANE)) {
+    const osmPane = map.createPane(OSM_UNDERLAY_PANE);
+    osmPane.classList.add("map-osm-underlay-pane");
+    osmPane.style.zIndex = "200";
+  }
+  if (!map.getPane(PDOK_BASEMAP_PANE)) {
+    const pdokPane = map.createPane(PDOK_BASEMAP_PANE);
+    pdokPane.classList.add("map-pdok-pane");
+    pdokPane.style.zIndex = "250";
+  }
+}
+
 function addBaseMap(map: L.Map): { pdok: L.TileLayer; underlay: L.TileLayer } {
+  ensureBasemapPanes(map);
+
   const underlay = L.tileLayer(OSM_UNDERLAY_URL, {
     maxZoom: RADAR_MAP_MAX_ZOOM,
     minZoom: RADAR_MAP_MIN_ZOOM,
     attribution: "",
-    className: "map-tile-basemap-underlay",
+    pane: OSM_UNDERLAY_PANE,
   });
 
   const pdok = L.tileLayer(PDOK_BRT_URL, {
     maxZoom: RADAR_MAP_MAX_ZOOM,
     minZoom: RADAR_MAP_MIN_ZOOM,
     attribution: "",
-    opacity: 0.92,
-    className: "map-tile-pdok-brt",
+    opacity: 0.9,
+    pane: PDOK_BASEMAP_PANE,
   });
 
   underlay.addTo(map);

@@ -442,12 +442,12 @@ body {
   background: #d8dde3;
 }
 
-.leaflet-tile.map-tile-basemap-underlay {
+.leaflet-pane.map-osm-underlay-pane {
   filter: grayscale(1) brightness(1.1) contrast(0.88) saturate(0.35);
 }
 
-.leaflet-tile.map-tile-pdok-brt {
-  mix-blend-mode: multiply;
+.leaflet-pane.map-pdok-pane {
+  mix-blend-mode: normal;
 }
 
 .weather-side-panel [data-testid="forecast-table"] {
@@ -459,11 +459,23 @@ body {
 
 .weather-side-panel [data-testid="forecast-table"] th,
 .weather-side-panel [data-testid="forecast-table"] td {
-  padding-left: 0.35rem;
-  padding-right: 0.35rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  padding-left: 0.3rem;
+  padding-right: 0.3rem;
+  overflow: visible;
+  white-space: normal;
+  word-break: keep-all;
+  hyphens: none;
+  vertical-align: middle;
+}
+
+.weather-side-panel [data-testid="forecast-table"] .forecast-panel-wind {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  line-height: 1.15;
+  font-size: 0.75rem;
+  text-align: center;
 }
 
 .weather-side-panel [data-testid="forecast-table-wrap"] .overflow-x-auto {

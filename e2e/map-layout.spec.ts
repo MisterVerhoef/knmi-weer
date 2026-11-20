@@ -130,6 +130,31 @@ test.describe("map-first layout @desktop", () => {
     }
   });
 
+  test("OSM-onderlaag heeft grijstintfilter op pane", async ({ page }) => {
+    await openAmsterdamOnMap(page);
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const pane = document.querySelector(".map-osm-underlay-pane");
+          if (!pane) {
+            return "";
+          }
+          return getComputedStyle(pane).filter;
+        }),
+      )
+      .toMatch(/grayscale/i);
+    const tileFilter = await page.evaluate(() => {
+      const img = document.querySelector(
+        ".map-osm-underlay-pane img.leaflet-tile",
+      );
+      if (!img) {
+        return "";
+      }
+      return getComputedStyle(img).filter;
+    });
+    expect(tileFilter === "none" || tileFilter === "").toBe(true);
+  });
+
   test("weerpaneel heeft geen horizontale scroll", async ({ page }) => {
     await openAmsterdamOnMap(page);
     await openWeatherPanelDesktop(page);
@@ -150,6 +175,19 @@ test.describe("map-first layout @desktop", () => {
     await expect(
       panelForecast.getByTestId("forecast-hour-toggle"),
     ).toBeVisible();
+    await expect(
+      page.locator(
+        ".weather-side-panel--open [data-testid='forecast-table'][data-layout='panel']",
+      ),
+    ).toBeVisible();
+    const clippedCells = await page
+      .locator(
+        ".weather-side-panel--open [data-testid='forecast-table'] th, .weather-side-panel--open [data-testid='forecast-table'] td",
+      )
+      .evaluateAll((cells) =>
+        cells.filter((cell) => cell.scrollWidth > cell.clientWidth + 1).length,
+      );
+    expect(clippedCells).toBe(0);
   });
 
   test("toetsenbord: skip link en Verberg weer bereikbaar", async ({ page }) => {
