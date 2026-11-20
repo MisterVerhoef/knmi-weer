@@ -78,8 +78,8 @@ async function mockRealisticFrameFallback(page) {
 function mockRecentRadarTimes() {
   const slotMs = 5 * 60 * 1000;
   const newestMs = Math.floor(Date.now() / slotMs) * slotMs;
-  const times = [newestMs - 2 * slotMs, newestMs - slotMs, newestMs].map((ms) =>
-    new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z"),
+  const times = Array.from({ length: 24 }, (_, i) => newestMs - (23 - i) * slotMs).map(
+    (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z"),
   );
   return {
     times,
@@ -91,7 +91,38 @@ function mockRecentRadarTimes() {
   };
 }
 
+function mockForecastTimes() {
+  const slotMs = 5 * 60 * 1000;
+  const newestMs = Math.floor(Date.now() / slotMs) * slotMs;
+  const times = Array.from({ length: 25 }, (_, i) => newestMs + i * slotMs).map(
+    (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z"),
+  );
+  return {
+    referenceTime: times[0],
+    times,
+    layer: "precipitation_nowcast",
+    style: "rainrate-blue-to-purple/shaded",
+    usingApiKey: false,
+    intervalMinutes: 5,
+    stepCount: 25,
+  };
+}
+
 async function mockAppApisExceptRadar(page) {
+  await page.route("**/api/radar/forecast/times", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(mockForecastTimes()),
+    });
+  });
+  await page.route("**/api/radar/forecast/frame?*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: realisticRadarPng,
+    });
+  });
   await page.route("**/api/radar/times", async (route) => {
     await route.fulfill({
       status: 200,

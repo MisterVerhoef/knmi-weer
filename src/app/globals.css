@@ -537,11 +537,11 @@ body {
 
 /* --- Radar timeline: waarneming | nu | verwachting --- */
 
-/* --radar-split is set inline as a percentage (nowIndex / (len-1) * 100).
+/* --radar-split is set inline as a unitless fraction 0..1 (nowIndex / (len-1)).
    --radar-split-pos converts it to the thumb-center position, accounting
    for the 16px thumb: 8px + (100% - 16px) * split. */
 .radar-timeline-scope {
-  --radar-split-pos: calc(8px + (100% - 16px) * (var(--radar-split, 100%) / 100));
+  --radar-split-pos: calc(8px + (100% - 16px) * var(--radar-split, 1));
 }
 
 .radar-timeline-slider {
@@ -577,6 +577,29 @@ body {
   appearance: none;
   background: transparent;
   cursor: pointer;
+}
+
+.radar-timeline-range.radar-range-input {
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  margin: 0;
+}
+
+@media (max-width: 1023px) {
+  .radar-timeline-range.radar-range-input,
+  .radar-timeline-range.radar-range-input.radar-range-input--slim {
+    height: 18px;
+    min-height: 18px;
+  }
+
+  .radar-timeline-range::-webkit-slider-runnable-track {
+    height: 18px;
+  }
+
+  .radar-timeline-range::-webkit-slider-thumb {
+    margin-top: 1px;
+  }
 }
 
 .radar-timeline-range:disabled {

@@ -70,7 +70,7 @@ export function RainRadarControls({
   const hasForecast = nowIndex >= 0 && nowIndex < timeline.length - 1;
   const splitPercent = timelineSplitPercent(nowIndex, timeline.length);
   const splitStyle = {
-    "--radar-split": `${splitPercent}%`,
+    "--radar-split": String(splitPercent / 100),
   } as CSSProperties;
   const nowEntry = nowIndex >= 0 ? (timeline[nowIndex] ?? null) : null;
 
