@@ -59,14 +59,14 @@ test.describe("map-first layout @desktop", () => {
     await expect(page.getByTestId("rain-radar-controls")).toBeVisible();
     await expect(page.getByTestId("rain-radar-legend")).toBeVisible();
 
-    const radarImg = page.getByTestId("rain-radar-overlay-img");
-    await expect(radarImg).toBeVisible();
-    await expect
-      .poll(async () => radarImg.evaluate((el) => (el as HTMLImageElement).naturalWidth))
-      .toBeGreaterThan(0);
+    await expect(map).toHaveAttribute("data-radar-frame", "loaded", {
+      timeout: 45_000,
+    });
 
     const search = page.getByTestId("map-search-overlay");
-    const zoomCtl = page.locator(".leaflet-control-zoom");
+    const zoomCtl = page.locator(
+      "div.maplibregl-ctrl-group:has(button.maplibregl-ctrl-zoom-in)",
+    );
     const searchBox = await search.boundingBox();
     const zoomBox = await zoomCtl.boundingBox();
     expect(searchBox).not.toBeNull();
@@ -130,29 +130,15 @@ test.describe("map-first layout @desktop", () => {
     }
   });
 
-  test("OSM-onderlaag heeft grijstintfilter op pane", async ({ page }) => {
+  test("OSM-onderlaag is grijs via raster-saturation in de stijl", async ({
+    page,
+  }) => {
     await openAmsterdamOnMap(page);
-    await expect
-      .poll(async () =>
-        page.evaluate(() => {
-          const pane = document.querySelector(".map-osm-underlay-pane");
-          if (!pane) {
-            return "";
-          }
-          return getComputedStyle(pane).filter;
-        }),
-      )
-      .toMatch(/grayscale/i);
-    const tileFilter = await page.evaluate(() => {
-      const img = document.querySelector(
-        ".map-osm-underlay-pane img.leaflet-tile",
-      );
-      if (!img) {
-        return "";
-      }
-      return getComputedStyle(img).filter;
-    });
-    expect(tileFilter === "none" || tileFilter === "").toBe(true);
+    await expect(page.getByTestId("rain-radar-map")).toHaveAttribute(
+      "data-basemap-grey",
+      "true",
+      { timeout: 15_000 },
+    );
   });
 
   test("weerpaneel heeft geen horizontale scroll", async ({ page }) => {
@@ -243,7 +229,7 @@ test.describe("map-first layout @desktop", () => {
       (item) => item.testId === "location-search-input",
     );
     const zoomIdx = order.findIndex((item) =>
-      item.className.includes("leaflet-control-zoom-in"),
+      item.className.includes("maplibregl-ctrl-zoom-in"),
     );
     const playIdx = order.findIndex((item) => item.testId === "rain-radar-play");
     expect(searchIdx).toBeGreaterThanOrEqual(0);
@@ -377,7 +363,7 @@ test.describe("map-first mobile peek 375x667", () => {
     expect(mapStripHeight).toBeGreaterThanOrEqual(viewportHeight * 0.5 - 6);
     expect(visibleMapHeight).toBeGreaterThanOrEqual(viewportHeight * 0.38);
 
-    const zoomIn = page.locator(".leaflet-control-zoom-in");
+    const zoomIn = page.locator(".maplibregl-ctrl-zoom-in");
     await expect(zoomIn).toBeVisible();
     const zoomHit = await zoomIn.evaluate((el) => {
       const rect = el.getBoundingClientRect();
