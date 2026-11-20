@@ -42,5 +42,26 @@ export const RADAR_LAYER_WHITELIST = [RADAR_LAYER] as const;
 
 export const RADAR_STYLE_WHITELIST = [RADAR_STYLE] as const;
 
+/**
+ * KNMI radar nowcast (+0..+120 min) via WMS.
+ * Dataset radar_forecast_2.0a: layer precipitation_nowcast with a `time`
+ * dimension (valid forecast times) and a `reference_time` dimension
+ * (forecast issue times, default = latest issue).
+ */
+export const FORECAST_DATASET = "radar_forecast_2.0a" as const;
+
+export const FORECAST_LAYER = "precipitation_nowcast" as const;
+
+/** A forecast issued at reference R has 25 steps: R, R+5, ... R+120 min. */
+export const FORECAST_STEP_COUNT = 25;
+export const FORECAST_STEP_MINUTES = 5;
+
+export const FORECAST_TIMES_CACHE_SECONDS = 120;
+
+/** A reference (issue) time older than 3 hours is considered stale. */
+export const FORECAST_MAX_REFERENCE_AGE_MS = 3 * 60 * 60 * 1000;
+
+export const FORECAST_LAYER_WHITELIST = [FORECAST_LAYER] as const;
+
 export const FRAME_PLAY_MS = 500;
 export const FRAME_HOLD_LAST_MS = 1000;

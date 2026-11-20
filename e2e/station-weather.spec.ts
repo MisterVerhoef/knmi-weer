@@ -4,6 +4,7 @@ import {
   ensureWeatherDetailsVisible,
   precipPng,
   mockRecentRadarTimes,
+  registerRadarForecastMocks,
 } from "./helpers/weather-mocks";
 
 const mockForecast = {
@@ -114,6 +115,7 @@ async function mockApis(
       body: precipPng,
     });
   });
+  await registerRadarForecastMocks(page);
   await page.route("**/service.pdok.nl/**", async (route) => {
     await route.fulfill({
       status: 200,

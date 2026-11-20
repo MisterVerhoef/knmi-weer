@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { FRAME_HOLD_LAST_MS, FRAME_PLAY_MS } from "@/lib/radar/constants";
@@ -8,6 +8,13 @@ import { resolveRadarErrorMessage } from "@/lib/radar/errors-client";
 import type { RadarErrorCode } from "@/lib/radar/errors";
 import { radarBlobHasPrecipitation } from "@/lib/radar/frame-precipitation";
 import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
+import {
+  buildRadarTimeline,
+  nowIndexOf,
+  parseForecastTimesPayload,
+  type RadarForecastTimeline,
+  type RadarTimelineEntry,
+} from "@/lib/radar/timeline";
 import type { RadarTimesPayload } from "@/lib/radar/wms";
 
 import { AppAlert } from "../AppAlert";
@@ -34,8 +41,21 @@ type RadarLoadState =
 
 type PrecipitationWindowState = "unknown" | "empty" | "has_precip";
 
-function buildFrameUrl(time: string): string {
-  const params = new URLSearchParams({ time });
+type ForecastLoadState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "ready"; data: RadarForecastTimeline }
+  | { status: "unavailable" };
+
+/** Client-side frame cache so replaying the loop does not refetch (anon quota). */
+const FRAME_CACHE_MAX_ENTRIES = 60;
+
+function buildFrameUrl(entry: RadarTimelineEntry): string {
+  const params = new URLSearchParams({ time: entry.time });
+  if (entry.phase === "forecast" && entry.reference) {
+    params.set("reference", entry.reference);
+    return `/api/radar/forecast/frame?${params.toString()}`;
+  }
   return `/api/radar/frame?${params.toString()}`;
 }
 
@@ -57,13 +77,25 @@ export function RainRadarSection({
     useState<RadarErrorCode | null>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [precipState, setPrecipState] = useState<PrecipitationWindowState>("unknown");
+  const [forecastState, setForecastState] = useState<ForecastLoadState>({
+    status: "idle",
+  });
   const [noticesHost, setNoticesHost] = useState<HTMLElement | null>(null);
 
   const indexRef = useRef(0);
   const playingRef = useRef(false);
+  const loadedOnceRef = useRef(false);
+  const frameCacheRef = useRef(new Map<string, Blob>());
 
-  const times = loadState.status === "ready" ? loadState.data.times : [];
-  const currentTime = times[index] ?? null;
+  const times = useMemo(
+    () => (loadState.status === "ready" ? loadState.data.times : []),
+    [loadState],
+  );
+  const forecast = forecastState.status === "ready" ? forecastState.data : null;
+  const timeline = useMemo(() => buildRadarTimeline(times, forecast), [times, forecast]);
+  const nowIndex = nowIndexOf(timeline);
+  const currentEntry = timeline[index] ?? null;
+  const currentTime = currentEntry?.time ?? null;
 
   useEffect(() => {
     indexRef.current = index;
@@ -79,6 +111,25 @@ export function RainRadarSection({
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
+  }, []);
+
+  const fetchForecastTimes = useCallback(async () => {
+    // Keep a previously loaded forecast while revalidating (no flicker).
+    setForecastState((previous) =>
+      previous.status === "ready" ? previous : { status: "loading" },
+    );
+    try {
+      const response = await fetch("/api/radar/forecast/times");
+      const body: unknown = await response.json().catch(() => null);
+      const parsed = response.ok ? parseForecastTimesPayload(body) : null;
+      if (!parsed) {
+        setForecastState({ status: "unavailable" });
+        return;
+      }
+      setForecastState({ status: "ready", data: parsed });
+    } catch {
+      setForecastState({ status: "unavailable" });
+    }
   }, []);
 
   const fetchTimes = useCallback(async () => {
@@ -112,12 +163,23 @@ export function RainRadarSection({
       if (data.times.length === 0) {
         setLoadState({ status: "ready", data });
         setPrecipState("empty");
+        void fetchForecastTimes();
         return;
       }
 
       setLoadState({ status: "ready", data });
-      setIndex(Math.max(0, data.times.length - 1));
+      if (loadedOnceRef.current) {
+        // Refresh: keep the user's selection stable instead of jumping to "nu".
+        setIndex((previous) =>
+          Math.min(previous, Math.max(0, data.times.length - 1)),
+        );
+      } else {
+        loadedOnceRef.current = true;
+        setIndex(Math.max(0, data.times.length - 1));
+      }
       setPlaying(false);
+      // New observation list (new 5-min slot) => refetch the forecast times too.
+      void fetchForecastTimes();
     } catch {
       setLoadState({
         status: "error",
@@ -125,11 +187,12 @@ export function RainRadarSection({
         message: resolveRadarErrorMessage("upstream_error"),
       });
     }
-  }, []);
+  }, [fetchForecastTimes]);
 
   useEffect(() => {
     void fetchTimes();
-  }, [fetchTimes, latitude, longitude]);
+    void fetchForecastTimes();
+  }, [fetchTimes, fetchForecastTimes, latitude, longitude]);
 
   useEffect(() => {
     if (!mapFirst) {
@@ -155,39 +218,57 @@ export function RainRadarSection({
   }, [loadState, fetchTimes]);
 
   useEffect(() => {
-    if (!currentTime) {
+    if (!currentEntry || !currentTime) {
       setFrameUrl(null);
       return;
     }
 
     let cancelled = false;
-    const url = buildFrameUrl(currentTime);
+    const url = buildFrameUrl(currentEntry);
+    const phase = currentEntry.phase;
 
     async function loadFrame() {
       setFrameLoadError(null);
       setFrameLoadErrorCode(null);
       try {
-        const response = await fetch(url);
-        if (!response.ok) {
-          const body = (await response.json().catch(() => ({}))) as {
-            error?: { code?: RadarErrorCode };
-          };
-          const code = body.error?.code ?? "upstream_error";
-          if (!cancelled) {
-            setFrameLoadError(resolveRadarErrorMessage(code));
-            setFrameLoadErrorCode(code);
-            if (code !== "rate_limited") {
-              setFrameUrl(null);
+        let blob = frameCacheRef.current.get(url);
+        if (!blob) {
+          const response = await fetch(url);
+          if (!response.ok) {
+            const body = (await response.json().catch(() => ({}))) as {
+              error?: { code?: RadarErrorCode };
+            };
+            const code = body.error?.code ?? "upstream_error";
+            if (!cancelled) {
+              setFrameLoadError(resolveRadarErrorMessage(code));
+              setFrameLoadErrorCode(code);
+              if (code !== "rate_limited") {
+                setFrameUrl(null);
+              }
             }
+            return;
           }
-          return;
+          blob = await response.blob();
+          const cache = frameCacheRef.current;
+          cache.set(url, blob);
+          while (cache.size > FRAME_CACHE_MAX_ENTRIES) {
+            const oldest = cache.keys().next().value;
+            if (oldest === undefined) {
+              break;
+            }
+            cache.delete(oldest);
+          }
         }
-        const blob = await response.blob();
         if (cancelled) {
           return;
         }
 
-        if (indexRef.current === times.length - 1 && precipState === "unknown") {
+        // Precipitation window stays based on the latest observation frame only.
+        if (
+          phase === "observation" &&
+          indexRef.current === nowIndex &&
+          precipState === "unknown"
+        ) {
           const hasPrecip = await radarBlobHasPrecipitation(blob);
           if (!cancelled) {
             setPrecipState(hasPrecip ? "has_precip" : "empty");
@@ -215,7 +296,7 @@ export function RainRadarSection({
     return () => {
       cancelled = true;
     };
-  }, [currentTime, times.length, precipState]);
+  }, [currentTime, currentEntry, nowIndex, precipState]);
 
   useEffect(() => {
     return () => {
@@ -226,7 +307,7 @@ export function RainRadarSection({
   }, [frameUrl]);
 
   useEffect(() => {
-    if (!playing || times.length < 2 || prefersReducedMotion) {
+    if (!playing || timeline.length < 2 || prefersReducedMotion) {
       return;
     }
 
@@ -236,14 +317,14 @@ export function RainRadarSection({
     const schedule = () => {
       const currentIndex = indexRef.current;
       const delay =
-        currentIndex >= times.length - 1 ? FRAME_HOLD_LAST_MS : FRAME_PLAY_MS;
+        currentIndex >= timeline.length - 1 ? FRAME_HOLD_LAST_MS : FRAME_PLAY_MS;
 
       timeoutId = window.setTimeout(() => {
         if (cancelled || !playingRef.current) {
           return;
         }
         const next =
-          currentIndex >= times.length - 1 ? 0 : currentIndex + 1;
+          currentIndex >= timeline.length - 1 ? 0 : currentIndex + 1;
         setIndex(next);
         indexRef.current = next;
         schedule();
@@ -256,7 +337,7 @@ export function RainRadarSection({
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [playing, times.length, prefersReducedMotion]);
+  }, [playing, timeline.length, prefersReducedMotion]);
 
   const handleTogglePlay = () => {
     if (prefersReducedMotion) {
@@ -271,14 +352,20 @@ export function RainRadarSection({
 
   const showAnonFootnote =
     loadState.status === "ready" && !loadState.data.usingApiKey;
+  const showForecastNote =
+    loadState.status === "ready" && forecastState.status === "unavailable";
+  // "Radar loopt achter" is based on the latest OBSERVATION time, regardless
+  // of which timeline frame is currently shown.
   const frameLagNotice =
-    currentTime &&
-    Date.now() - new Date(currentTime).getTime() > 20 * 60 * 1000
+    loadState.status === "ready" &&
+    loadState.data.defaultTime &&
+    Date.now() - new Date(loadState.data.defaultTime).getTime() > 20 * 60 * 1000
       ? "Radar loopt achter"
       : null;
 
   const controlsProps = {
-    times,
+    timeline,
+    nowIndex,
     index,
     playing,
     onIndexChange: (next: number) => {
@@ -292,7 +379,7 @@ export function RainRadarSection({
     },
     onStepForward: () => {
       setPlaying(false);
-      setIndex((value) => Math.min(times.length - 1, value + 1));
+      setIndex((value) => Math.min(timeline.length - 1, value + 1));
     },
     disabled:
       frameLoadErrorCode !== null && frameLoadErrorCode !== "rate_limited",
@@ -313,7 +400,8 @@ export function RainRadarSection({
     loadState.status === "loading" ||
     loadState.status === "error" ||
     Boolean(frameLoadError) ||
-    showEmptyWindow;
+    showEmptyWindow ||
+    showForecastNote;
 
   const statusBlocks = (
     <>
@@ -350,6 +438,13 @@ export function RainRadarSection({
         <StationDataNotice
           message="Geen neerslag in de afgelopen 2 uur."
           testId="rain-radar-empty"
+        />
+      ) : null}
+
+      {showForecastNote ? (
+        <StationDataNotice
+          message="Verwachting tijdelijk niet beschikbaar; alleen waarnemingen."
+          testId="rain-radar-forecast-note"
         />
       ) : null}
 
