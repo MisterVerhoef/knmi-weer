@@ -155,19 +155,11 @@ export async function openAmsterdamOnMap(page: Page) {
   await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
   await page.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 15_000 });
   await expect(page.getByTestId("rain-radar-chrome")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId("rain-radar-overlay-img")).toBeVisible({
-    timeout: 45_000,
-  });
-  await expect
-    .poll(
-      () =>
-        page.getByTestId("rain-radar-overlay-img").evaluate((el) => {
-          const img = el as HTMLImageElement;
-          return img.complete && img.naturalWidth > 0;
-        }),
-      { timeout: 45_000 },
-    )
-    .toBe(true);
+  await expect(page.getByTestId("rain-radar-map")).toHaveAttribute(
+    "data-radar-frame",
+    "loaded",
+    { timeout: 45_000 },
+  );
   await expect
     .poll(async () => {
       const value = await page

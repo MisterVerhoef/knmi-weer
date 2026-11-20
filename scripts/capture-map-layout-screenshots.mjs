@@ -130,42 +130,13 @@ async function mockAppApisExceptRadar(page) {
 }
 
 async function assertRadarOverlayLoaded(page) {
-  const radarImg = page.getByTestId("rain-radar-overlay-img");
-  await expect(radarImg).toBeVisible({ timeout: 45_000 });
-  await expect
-    .poll(
-      () =>
-        radarImg.evaluate((el) => {
-          const img = el;
-          return img.complete && img.naturalWidth > 0;
-        }),
-      { timeout: 45_000 },
-    )
-    .toBe(true);
-
-  const opaque = await radarImg.evaluate((el) => {
-    const img = el;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.min(img.naturalWidth, 64);
-    canvas.height = Math.min(img.naturalHeight, 64);
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-      return true;
-    }
-    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] < 250) {
-        return false;
-      }
-    }
-    return true;
-  });
-  if (opaque) {
-    throw new Error(
-      "Radar frame looks fully opaque (mock fill?). Use live KNMI WMS or a transparent fixture.",
-    );
-  }
+  // The radar frame is painted as a MapLibre image source on the canvas; the
+  // container reports data-radar-frame="loaded" once the source has data.
+  await expect(page.getByTestId("rain-radar-map")).toHaveAttribute(
+    "data-radar-frame",
+    "loaded",
+    { timeout: 45_000 },
+  );
 }
 
 async function waitForLiveOrFixtureOverlay(page) {
@@ -259,12 +230,11 @@ async function capture(viewport, path, waitForMobilePeek) {
     throw new Error("Carto API key watermark visible on map tiles");
   }
   if (viewport.width >= 1024) {
-    const paneFilter = await page.evaluate(() => {
-      const pane = document.querySelector(".map-osm-underlay-pane");
-      return pane ? getComputedStyle(pane).filter : "";
-    });
-    if (!/grayscale/i.test(paneFilter)) {
-      throw new Error(`OSM pane filter missing grayscale: ${paneFilter}`);
+    const basemapGrey = await page
+      .getByTestId("rain-radar-map")
+      .getAttribute("data-basemap-grey");
+    if (basemapGrey !== "true") {
+      throw new Error(`OSM underlay not greyed (data-basemap-grey=${basemapGrey})`);
     }
   }
   await page.waitForTimeout(3500);
@@ -358,14 +328,13 @@ async function captureDesktopZoomOut(path) {
     timeout: 45_000,
   });
   await waitForLiveOrFixtureOverlay(page);
-  const paneFilter = await page.evaluate(() => {
-    const pane = document.querySelector(".map-osm-underlay-pane");
-    return pane ? getComputedStyle(pane).filter : "";
-  });
-  if (!/grayscale/i.test(paneFilter)) {
-    throw new Error(`OSM pane filter missing grayscale: ${paneFilter}`);
+  const basemapGrey = await page
+    .getByTestId("rain-radar-map")
+    .getAttribute("data-basemap-grey");
+  if (basemapGrey !== "true") {
+    throw new Error(`OSM underlay not greyed (data-basemap-grey=${basemapGrey})`);
   }
-  await page.locator(".leaflet-control-zoom-out").click();
+  await page.locator(".maplibregl-ctrl-zoom-out").click();
   await page.waitForTimeout(2000);
   const zoom = Number(
     await page.getByTestId("rain-radar-map").getAttribute("data-map-zoom"),
