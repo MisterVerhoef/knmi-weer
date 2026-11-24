@@ -13,7 +13,7 @@ const baseURL =
   "https://knmi-weer-git-cursor-map-first-layout-a1-23cc-eagle-inc.vercel.app";
 const vercelShare = process.env.VERCEL_SHARE_QUERY ?? "";
 
-const outDir = process.env.SCREENSHOT_OUT_DIR ?? "/opt/cursor/artifacts";
+const outDir = process.env.SCREENSHOT_OUT_DIR ?? join(process.cwd(), "screenshots-out");
 
 function buildHourly48() {
   const hours = [];
@@ -324,12 +324,13 @@ async function capture(viewport, path, waitForMobilePeek) {
     throw new Error("Carto API key watermark visible on map tiles");
   }
   if (viewport.width >= 1024) {
-    const basemapGrey = await page
-      .getByTestId("rain-radar-map")
-      .getAttribute("data-basemap-grey");
-    if (basemapGrey !== "true") {
-      throw new Error(`OSM underlay not greyed (data-basemap-grey=${basemapGrey})`);
-    }
+    // data-basemap-grey is set on the map "load" event, which can come
+    // after the radar overlay is ready (since #11): wait for it.
+    await expect(page.getByTestId("rain-radar-map")).toHaveAttribute(
+      "data-basemap-grey",
+      "true",
+      { timeout: 30_000 },
+    );
   }
   await page.waitForTimeout(3500);
   await page.screenshot({ path, fullPage: false });
@@ -422,12 +423,13 @@ async function captureDesktopZoomOut(path) {
     timeout: 45_000,
   });
   await waitForLiveOrFixtureOverlay(page);
-  const basemapGrey = await page
-    .getByTestId("rain-radar-map")
-    .getAttribute("data-basemap-grey");
-  if (basemapGrey !== "true") {
-    throw new Error(`OSM underlay not greyed (data-basemap-grey=${basemapGrey})`);
-  }
+  // data-basemap-grey is set on the map "load" event, which can come
+  // after the radar overlay is ready (since #11): wait for it.
+  await expect(page.getByTestId("rain-radar-map")).toHaveAttribute(
+    "data-basemap-grey",
+    "true",
+    { timeout: 30_000 },
+  );
   await page.locator(".maplibregl-ctrl-zoom-out").click();
   await page.waitForTimeout(2000);
   const zoom = Number(
