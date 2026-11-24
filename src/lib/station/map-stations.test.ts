@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  stationsObservationIsStale,
   stationDisplayTemperature,
   stationMarkerLabel,
   stationMarkerShowsTemperature,
@@ -174,5 +175,17 @@ describe("stationMarkerShowsTemperature", () => {
   it("shows only a dot below the threshold", () => {
     expect(stationMarkerShowsTemperature(6.9)).toBe(false);
     expect(stationMarkerShowsTemperature(6)).toBe(false);
+  });
+});
+
+describe("stationsObservationIsStale", () => {
+  const now = Date.parse("2026-11-24T10:00:00Z");
+  it("is fresh within an hour", () => {
+    expect(stationsObservationIsStale("2026-11-24T09:20:00Z", now)).toBe(false);
+  });
+  it("is stale after an hour, when missing or invalid", () => {
+    expect(stationsObservationIsStale("2026-11-20T13:10:00Z", now)).toBe(true);
+    expect(stationsObservationIsStale(null, now)).toBe(true);
+    expect(stationsObservationIsStale("nope", now)).toBe(true);
   });
 });

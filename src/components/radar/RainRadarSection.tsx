@@ -16,6 +16,7 @@ import {
   type RadarTimelineEntry,
 } from "@/lib/radar/timeline";
 import type { RadarTimesPayload } from "@/lib/radar/wms";
+import { stationsObservationIsStale } from "@/lib/station/map-stations";
 import type { MapStation, StationsResponse } from "@/lib/station/types";
 
 import { AppAlert } from "../AppAlert";
@@ -59,6 +60,9 @@ const FRAME_CACHE_MAX_ENTRIES = 60;
 
 /** Stations are refreshed at most every 10 minutes, only while visible. */
 const STATIONS_REFRESH_MS = 10 * 60 * 1000;
+
+/** Delay before re-asking when the server returned an old cache entry. */
+const STATIONS_STALE_RETRY_MS = 5000;
 
 /** Stable empty list so the map effect does not re-run on every render. */
 const NO_STATIONS: MapStation[] = [];
@@ -105,6 +109,10 @@ export function RainRadarSection({
   const frameCacheRef = useRef(new Map<string, Blob>());
   const onStationsLoadedRef = useRef(onStationsLoaded);
   const stationsFetchedAtMsRef = useRef(0);
+  const staleRetryTimerRef = useRef(0);
+  const fetchStationsRef = useRef<(allowStaleRetry?: boolean) => Promise<void>>(
+    async () => {},
+  );
 
   useEffect(() => {
     onStationsLoadedRef.current = onStationsLoaded;
@@ -116,7 +124,7 @@ export function RainRadarSection({
    * error or non-200 (e.g. 503 station_unavailable) is silent — no markers,
    * no error UI, and the last good data is kept.
    */
-  const fetchStations = useCallback(async () => {
+  const fetchStations = useCallback(async (allowStaleRetry = true) => {
     try {
       const response = await fetch("/api/stations");
       if (!response.ok) {
@@ -134,10 +142,24 @@ export function RainRadarSection({
       stationsFetchedAtMsRef.current = Date.now();
       setStationsData(data);
       onStationsLoadedRef.current?.(data.source.retrievedAt);
+      // After a long idle period the server cache serves its old entry once
+      // while it revalidates in the background: ask again shortly (once).
+      if (
+        allowStaleRetry &&
+        stationsObservationIsStale(data.source.observationTime, Date.now())
+      ) {
+        staleRetryTimerRef.current = window.setTimeout(() => {
+          void fetchStationsRef.current(false);
+        }, STATIONS_STALE_RETRY_MS);
+      }
     } catch {
       // Silent: keep the last good data.
     }
   }, []);
+
+  useEffect(() => {
+    fetchStationsRef.current = fetchStations;
+  }, [fetchStations]);
 
   useEffect(() => {
     void fetchStations();
@@ -157,6 +179,7 @@ export function RainRadarSection({
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       window.clearInterval(intervalId);
+      window.clearTimeout(staleRetryTimerRef.current);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
   }, [fetchStations]);

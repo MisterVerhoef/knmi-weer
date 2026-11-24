@@ -115,3 +115,21 @@ export const STATION_MARKER_CHIP_MIN_ZOOM = 7;
 export function stationMarkerShowsTemperature(appZoom: number): boolean {
   return appZoom >= STATION_MARKER_CHIP_MIN_ZOOM;
 }
+
+/** Observations older than this are treated as a stale server cache entry. */
+export const STATIONS_STALE_AFTER_MS = 60 * 60 * 1000;
+
+/** True when the newest observation is missing, unparsable or older than an hour. */
+export function stationsObservationIsStale(
+  observationTime: string | null,
+  nowMs: number,
+): boolean {
+  if (!observationTime) {
+    return true;
+  }
+  const ms = Date.parse(observationTime);
+  if (!Number.isFinite(ms)) {
+    return true;
+  }
+  return nowMs - ms > STATIONS_STALE_AFTER_MS;
+}
