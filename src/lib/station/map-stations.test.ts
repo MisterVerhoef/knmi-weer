@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   stationsObservationIsStale,
+  stationMarkerKind,
+  stationMeasuresOnlyWind,
+  stationMarkerWindText,
+  windArrowRotation,
   stationDisplayTemperature,
   stationMarkerLabel,
   stationMarkerShowsTemperature,
@@ -100,7 +104,7 @@ describe("stationMarkerLabel", () => {
       observation: { time: "2026-11-19T18:10:00Z", windSpeed10mKmh: 5.4 },
     };
     expect(stationMarkerLabel(windOnly)).toBe(
-      "Station De Bilt: wind 5 km/u",
+      "Station De Bilt: wind 5 km/u, meet alleen wind",
     );
   });
 
@@ -187,5 +191,20 @@ describe("stationsObservationIsStale", () => {
     expect(stationsObservationIsStale("2026-11-20T13:10:00Z", now)).toBe(true);
     expect(stationsObservationIsStale(null, now)).toBe(true);
     expect(stationsObservationIsStale("nope", now)).toBe(true);
+  });
+});
+
+describe("wind-only stations", () => {
+  const windOnly = { time: "2026-11-24T10:00:00Z", windSpeed10mKmh: 15.2, windDirectionDeg: 135 };
+  it("classifies the marker kind", () => {
+    expect(stationMarkerKind({ time: "t", temperatureC: 3 })).toBe("temperature");
+    expect(stationMarkerKind(windOnly)).toBe("wind");
+    expect(stationMarkerKind({ time: "t" })).toBe("none");
+    expect(stationMeasuresOnlyWind(windOnly)).toBe(true);
+  });
+  it("formats wind text and arrow rotation (blowing towards)", () => {
+    expect(stationMarkerWindText(windOnly)).toBe("15 km/u");
+    expect(windArrowRotation(windOnly)).toBe(315);
+    expect(windArrowRotation({ time: "t", windSpeed10mKmh: 3 })).toBeNull();
   });
 });

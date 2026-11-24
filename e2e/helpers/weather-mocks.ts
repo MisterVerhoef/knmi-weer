@@ -198,6 +198,18 @@ export function mockStationsResponse() {
         windSpeed10mKmh: 12.6,
         windDirectionDeg: 250,
       }),
+      // Wind-only station (no temperature): marker shows arrow + km/u.
+      station("0-20000-0-06248", "Wijdenes", 52.633, 5.173, {
+        windSpeed10mKmh: 15.1,
+        windDirectionDeg: 135,
+      }),
+      // Dense Randstad cluster so the collision layout has work to do.
+      station("0-20000-0-06257", "Wijk aan Zee", 52.506, 4.603, { temperatureC: 9.1 }),
+      station("0-20000-0-06225", "IJmuiden", 52.462, 4.555, { temperatureC: 9.3 }),
+      station("0-20000-0-06209", "IJmond", 52.465, 4.518, { temperatureC: 9.0 }),
+      station("0-20000-0-06215", "Voorschoten", 52.141, 4.437, { temperatureC: 10.1 }),
+      station("0-20000-0-06330", "Hoek van Holland", 51.991, 4.122, { temperatureC: 10.5 }),
+      station("0-20000-0-06348", "Cabauw", 51.97, 4.926, { temperatureC: 10.0 }),
       station("0-20000-0-06380", "Maastricht", 50.906, 5.762, {
         temperatureC: 11.5,
         windSpeed10mKmh: 9,

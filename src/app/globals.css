@@ -776,6 +776,31 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Wind-only stations: arrow (pointing where the wind blows to) + km/u. */
+.station-marker__arrow {
+  display: inline-block;
+  margin-right: 2px;
+  font-size: 11px;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.station-marker__arrow[hidden],
+.station-marker--dot .station-marker__arrow {
+  display: none;
+}
+
+.station-marker--wind {
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Hidden by the collision layout (another marker or the place label wins). */
+.station-marker--hidden {
+  visibility: hidden;
+  pointer-events: none;
+}
+
 /* Below the chip zoom the marker is a small dot without text (still focusable). */
 .station-marker--dot {
   width: 12px;
@@ -905,6 +930,13 @@ body {
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.station-popover__note {
+  margin-top: 0.4rem;
+  max-width: 13rem;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .station-popover__row dt {

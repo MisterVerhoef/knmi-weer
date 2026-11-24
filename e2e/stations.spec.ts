@@ -75,6 +75,46 @@ async function activate(page: Page, stationId: string) {
   }
 }
 
+/** Bounding boxes of the visible (not collision-hidden) station markers. */
+async function visibleMarkerBoxes(page: Page) {
+  return page.locator('[data-testid="station-marker"]:not(.station-marker--hidden)').evaluateAll(
+    (elements) =>
+      elements.map((element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          id: (element as HTMLElement).dataset.stationId ?? "",
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+        };
+      }),
+  );
+}
+
+type Rect = { left: number; top: number; right: number; bottom: number };
+
+function overlaps(a: Rect, b: Rect) {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+async function expectNoOverlaps(page: Page) {
+  await expect
+    .poll(async () => {
+      const boxes = await visibleMarkerBoxes(page);
+      const pairs: string[] = [];
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          if (overlaps(boxes[i]!, boxes[j]!)) {
+            pairs.push(`${boxes[i]!.id}~${boxes[j]!.id}`);
+          }
+        }
+      }
+      return boxes.length > 0 ? pairs : ["no visible markers"];
+    }, { timeout: 10_000 })
+    .toEqual([]);
+}
+
 test.describe("KNMI stations on the map", () => {
   test("markers appear and selecting one links the Gemeten card", async ({ page }) => {
     await openAmsterdam(page);
@@ -99,7 +139,7 @@ test.describe("KNMI stations on the map", () => {
     const measured = page.getByTestId("measured-weather-card");
     await expect(measured).toContainText("Berkhout");
     await expect(page.getByTestId("station-selected-note")).toContainText(
-      "Gekozen station: Berkhout",
+      "Gekozen op kaart: Berkhout",
     );
 
     await page.getByTestId("station-reset").click();
@@ -178,5 +218,75 @@ test.describe("KNMI stations on the map", () => {
     const body = await response.text();
     expect(body).not.toContain("KNMI_API_KEY");
     expect(response.request().headers()["authorization"]).toBeUndefined();
+  });
+
+  test("place label never covers Schiphol; Schiphol is clickable", async ({ page }) => {
+    await openAmsterdam(page);
+    const schiphol = marker(page, "0-20000-0-06240");
+    await expect(schiphol).toBeVisible({ timeout: 15_000 });
+    await expect(schiphol).not.toHaveClass(/station-marker--hidden/);
+    await expect
+      .poll(async () => {
+        const label = await page.locator(".radar-marker-label").boundingBox();
+        const dot = await page.locator(".radar-marker-dot").boundingBox();
+        const box = await schiphol.boundingBox();
+        if (!label || !dot || !box) {
+          return "missing";
+        }
+        const asRect = (b: { x: number; y: number; width: number; height: number }) => ({
+          left: b.x,
+          top: b.y,
+          right: b.x + b.width,
+          bottom: b.y + b.height,
+        });
+        return overlaps(asRect(label), asRect(box)) || overlaps(asRect(dot), asRect(box))
+          ? "overlap"
+          : "clear";
+      })
+      .toBe("clear");
+    if ((page.viewportSize()?.width ?? 1280) >= 1024) {
+      // A real pointer click: Playwright checks Schiphol receives it.
+      await schiphol.click();
+      await expect(page.getByTestId("station-popover")).toContainText("Amsterdam/Schiphol");
+    }
+  });
+
+  test("wind-only station shows arrow + km/u and explains it", async ({ page }) => {
+    await openAmsterdam(page);
+    const markers = page.locator('[data-testid="station-marker"]');
+    await expect(markers.first()).toBeAttached({ timeout: 15_000 });
+    // No bare "–" bubble anywhere.
+    const texts = await markers.allTextContents();
+    expect(texts.some((text) => text.includes("–"))).toBe(false);
+
+    const wijdenes = marker(page, "0-20000-0-06248");
+    await expect(wijdenes).toHaveAttribute("data-kind", "wind");
+    await expect(wijdenes).toHaveAttribute("aria-label", /meet alleen wind/);
+    await activate(page, "0-20000-0-06248");
+    await expect(page.getByTestId("station-popover-wind-only")).toHaveText(
+      "Dit station meet alleen wind.",
+    );
+    await page.keyboard.press("Escape");
+    await ensureWeatherDetailsVisible(page);
+    await expect(page.getByTestId("measured-wind-only-note")).toContainText(
+      "Dit station meet alleen wind",
+    );
+    await expect(page.getByTestId("station-selected-note")).toContainText(
+      "Gekozen op kaart: Wijdenes",
+    );
+    await expect(page.getByTestId("station-reset")).toHaveText("Terug naar dichtstbijzijnde");
+  });
+
+  test("visible markers never overlap, also after zooming out", async ({ page }) => {
+    await openAmsterdam(page);
+    await expect(page.getByTestId("station-marker").first()).toBeAttached({
+      timeout: 15_000,
+    });
+    await expectNoOverlaps(page);
+    const zoomOut = page.locator(".maplibregl-ctrl-zoom-out");
+    await zoomOut.click();
+    await expectNoOverlaps(page);
+    await zoomOut.click();
+    await expectNoOverlaps(page);
   });
 });

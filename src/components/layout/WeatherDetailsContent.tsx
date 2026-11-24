@@ -106,7 +106,7 @@ export function WeatherDetailsContent({
               data-testid="station-selected-note"
             >
               <p className="text-[var(--muted)]">
-                Gekozen station:{" "}
+                Gekozen op kaart:{" "}
                 <span className="font-semibold text-[var(--foreground)]">
                   {selectedStation.name}
                 </span>{" "}
@@ -120,7 +120,7 @@ export function WeatherDetailsContent({
                 data-testid="station-reset"
                 onClick={onClearSelectedStation}
               >
-                Dichtstbijzijnde station
+                Terug naar dichtstbijzijnde
               </button>
             </div>
           ) : null}

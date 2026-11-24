@@ -1,6 +1,6 @@
 import { STATION_COLLECTION } from "./constants";
 import { haversineDistanceKm } from "./haversine";
-import type { MapStation, StationObservationResponse } from "./types";
+import type { MapStation, StationObservation, StationObservationResponse } from "./types";
 import { formatIntegerNl, formatTempIntegerNl, formatWindKmhNl } from "@/lib/weather/format";
 
 export type MapBounds = {
@@ -53,6 +53,9 @@ export function stationMarkerLabel(station: MapStation): string {
 
   if (parts.length === 0) {
     return `Station ${station.name}: geen meting`;
+  }
+  if (observation.temperatureC === undefined) {
+    parts.push("meet alleen wind");
   }
   return `Station ${station.name}: ${parts.join(", ")}`;
 }
@@ -132,4 +135,48 @@ export function stationsObservationIsStale(
     return true;
   }
   return nowMs - ms > STATIONS_STALE_AFTER_MS;
+}
+
+/** What a station marker shows: temperature, wind (arrow + km/u), or a dot. */
+export type StationMarkerKind = "temperature" | "wind" | "none";
+
+function isNumber(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value);
+}
+
+export function stationMarkerKind(observation: StationObservation): StationMarkerKind {
+  if (isNumber(observation.temperatureC)) {
+    return "temperature";
+  }
+  if (isNumber(observation.windSpeed10mKmh)) {
+    return "wind";
+  }
+  return "none";
+}
+
+/** True for stations without temperature that do report wind. */
+export function stationMeasuresOnlyWind(observation: StationObservation): boolean {
+  return stationMarkerKind(observation) === "wind";
+}
+
+/** Copy shown in the popover and the Gemeten card for wind-only stations. */
+export const WIND_ONLY_NOTE = "Dit station meet alleen wind";
+
+/** Marker wind text, e.g. "15 km/u". */
+export function stationMarkerWindText(observation: StationObservation): string {
+  return isNumber(observation.windSpeed10mKmh)
+    ? formatWindKmhNl(observation.windSpeed10mKmh)
+    : "";
+}
+
+/**
+ * Rotation (degrees, clockwise from north) for an arrow pointing where the
+ * wind blows to; KNMI reports the direction the wind comes from. Null when
+ * the direction is unknown.
+ */
+export function windArrowRotation(observation: StationObservation): number | null {
+  if (!isNumber(observation.windDirectionDeg)) {
+    return null;
+  }
+  return Math.round((observation.windDirectionDeg + 180) % 360);
 }

@@ -30,8 +30,14 @@ import {
   RADAR_MAP_MAX_ZOOM,
   RADAR_MAP_MIN_ZOOM,
 } from "@/lib/radar/map-view";
+import { layoutStationMarkers, type Box } from "@/lib/station/marker-layout";
 import {
   stationDisplayTemperature,
+  stationMarkerKind,
+  stationMeasuresOnlyWind,
+  WIND_ONLY_NOTE,
+  stationMarkerWindText,
+  windArrowRotation,
   stationMarkerLabel,
   stationMarkerShowsTemperature,
   stationsInView,
@@ -117,6 +123,7 @@ const SMALL_SCREEN_QUERY = "(max-width: 1023px)";
 type StationMarkerElements = {
   button: HTMLButtonElement;
   temp: HTMLSpanElement;
+  arrow: HTMLSpanElement;
 };
 
 function createMarkerElement(placeName: string): {
@@ -141,11 +148,15 @@ function createStationMarkerElement(): StationMarkerElements {
   button.type = "button";
   button.className = "station-marker focus-ring";
   button.dataset.testid = "station-marker";
+  const arrow = document.createElement("span");
+  arrow.className = "station-marker__arrow";
+  arrow.setAttribute("aria-hidden", "true");
+  arrow.textContent = "\u2191";
   const temp = document.createElement("span");
   temp.className = "station-marker__temp";
   temp.setAttribute("aria-hidden", "true");
-  button.append(temp);
-  return { button, temp };
+  button.append(arrow, temp);
+  return { button, temp, arrow };
 }
 
 function applyStationMarkerState(
@@ -154,13 +165,57 @@ function applyStationMarkerState(
   showTemperature: boolean,
   selected: boolean,
 ): void {
-  elements.temp.textContent = stationDisplayTemperature(station);
+  const kind = stationMarkerKind(station.observation);
+  // Wind-only stations show an arrow + km/u instead of a bare "–"; stations
+  // without temperature or wind are a small dot.
+  const showText = showTemperature && kind !== "none";
+  const rotation = kind === "wind" ? windArrowRotation(station.observation) : null;
+  elements.temp.textContent =
+    kind === "temperature"
+      ? stationDisplayTemperature(station)
+      : kind === "wind"
+        ? stationMarkerWindText(station.observation)
+        : "";
+  elements.arrow.hidden = rotation === null;
+  elements.arrow.style.transform = rotation === null ? "" : `rotate(${rotation}deg)`;
   elements.button.setAttribute("aria-label", stationMarkerLabel(station));
   elements.button.dataset.stationId = station.id;
-  elements.button.classList.toggle("station-marker--chip", showTemperature);
-  elements.button.classList.toggle("station-marker--dot", !showTemperature);
+  elements.button.dataset.kind = kind;
+  elements.button.classList.toggle("station-marker--chip", showText);
+  elements.button.classList.toggle("station-marker--dot", !showText);
+  elements.button.classList.toggle("station-marker--wind", kind === "wind");
   elements.button.classList.toggle("station-marker--selected", selected);
   elements.button.setAttribute("aria-pressed", selected ? "true" : "false");
+}
+
+/** Priority for collision layout: temperature > wind > dot, nearer the place first. */
+function stationLayoutPriority(
+  station: MapStation,
+  point: { x: number; y: number },
+  focus: { x: number; y: number } | null,
+): number {
+  const kind = stationMarkerKind(station.observation);
+  const kindScore = kind === "temperature" ? 3 : kind === "wind" ? 2 : 1;
+  const distance = focus ? Math.hypot(point.x - focus.x, point.y - focus.y) : 0;
+  return kindScore * 100_000 - Math.min(distance, 99_999);
+}
+
+/** Element box relative to the container, or null when not rendered. */
+function relativeBox(element: Element | null | undefined, container: HTMLElement): Box | null {
+  if (!element) {
+    return null;
+  }
+  const rect = element.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) {
+    return null;
+  }
+  const origin = container.getBoundingClientRect();
+  return {
+    left: rect.left - origin.left,
+    top: rect.top - origin.top,
+    right: rect.right - origin.left,
+    bottom: rect.bottom - origin.top,
+  };
 }
 
 function stationBoundsOf(map: MaplibreMap): MapBounds {
@@ -430,9 +485,10 @@ export function RainRadarMap({
       return;
     }
     const point = map.project([station.longitude, station.latitude]);
+    const offset = stationMarkersRef.current.get(station.id)?.getOffset();
     const placement = clampStationPopoverPlacement({
-      pointX: point.x,
-      pointY: point.y,
+      pointX: point.x + (offset?.x ?? 0),
+      pointY: point.y + (offset?.y ?? 0),
       popoverWidth: popover.offsetWidth || 220,
       popoverHeight: popover.offsetHeight || 140,
       containerWidth: container.clientWidth,
@@ -442,6 +498,67 @@ export function RainRadarMap({
     });
     setPopoverPos(placement);
   }, [bottomReserveOf]);
+
+  /**
+   * Collision layout: stations move out of the way of the location marker
+   * (dot + place label) and of each other; markers that still do not fit are
+   * hidden (lower priority first). The selected station is always shown.
+   */
+  const layoutMarkers = useCallback((inView: MapStation[]) => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !container) {
+      return;
+    }
+    const obstacles: Box[] = [];
+    const locationElement = markerRef.current?.getElement();
+    if (locationElement) {
+      for (const child of Array.from(locationElement.children)) {
+        const box = relativeBox(child, container);
+        if (box) {
+          obstacles.push(box);
+        }
+      }
+    }
+    const location = markerRef.current?.getLngLat();
+    const focus = location ? map.project(location) : null;
+    const selectedId = selectedStationIdRef.current;
+    const items = [];
+    for (const station of inView) {
+      const elements = stationMarkerElsRef.current.get(station.id);
+      if (!elements) {
+        continue;
+      }
+      const point = map.project([station.longitude, station.latitude]);
+      items.push({
+        id: station.id,
+        x: point.x,
+        y: point.y,
+        width: elements.button.offsetWidth || 32,
+        height: elements.button.offsetHeight || 24,
+        priority: stationLayoutPriority(station, point, focus),
+        pinned: station.id === selectedId,
+      });
+    }
+    const placements = layoutStationMarkers(items, obstacles);
+    for (const [id, placement] of placements) {
+      const marker = stationMarkersRef.current.get(id);
+      const elements = stationMarkerElsRef.current.get(id);
+      if (!marker || !elements) {
+        continue;
+      }
+      marker.setOffset([placement.offsetX, placement.offsetY]);
+      const hidden = !placement.visible;
+      elements.button.classList.toggle("station-marker--hidden", hidden);
+      elements.button.tabIndex = hidden ? -1 : 0;
+      if (hidden) {
+        elements.button.setAttribute("aria-hidden", "true");
+      } else {
+        elements.button.removeAttribute("aria-hidden");
+      }
+      elements.button.dataset.offset = `${placement.offsetX},${placement.offsetY}`;
+    }
+  }, []);
 
   /**
    * Diff station markers against the stations inside the current view:
@@ -521,10 +638,12 @@ export function RainRadarMap({
       stationMarkerElsRef.current.set(station.id, created);
     }
 
+    layoutMarkers(inView);
+
     if (popoverStationRef.current) {
       positionPopover();
     }
-  }, [positionPopover]);
+  }, [positionPopover, layoutMarkers]);
 
   /** Throttled recompute of the station markers (no requests involved). */
   const scheduleStationSync = useCallback(() => {
@@ -805,7 +924,9 @@ export function RainRadarMap({
       map.once("moveend", () => syncMapViewDataset(container, map, markerPoint));
       syncMapViewDataset(container, map, markerPoint);
     }
-  }, [mapState, latitude, longitude, placeName]);
+    // The place label is an obstacle for the station layout: re-run it.
+    scheduleStationSync();
+  }, [mapState, latitude, longitude, placeName, scheduleStationSync]);
 
   useEffect(() => {
     frameUrlRef.current = frameUrl;
@@ -988,6 +1109,14 @@ export function RainRadarMap({
                   </div>
                 ) : null}
               </dl>
+              {stationMeasuresOnlyWind(popoverStation.observation) ? (
+                <p
+                  className="station-popover__note"
+                  data-testid="station-popover-wind-only"
+                >
+                  {WIND_ONLY_NOTE}.
+                </p>
+              ) : null}
             </div>,
             popoverHost,
           )
