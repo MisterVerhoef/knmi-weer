@@ -49,6 +49,9 @@ import {
   stationObservationSummary,
 } from "@/lib/station/station-popover";
 import type { MapStation } from "@/lib/station/types";
+import { MODEL_GRID_MAX_ZOOM } from "@/lib/model-grid/constants";
+import { modelGridLabel } from "@/lib/model-grid/grid";
+import type { ModelGridValue } from "@/lib/model-grid/types";
 
 /** MapLibre GL JS is lazy-loaded inside the map effect; this is its module type. */
 type MaplibreModule = typeof import("maplibre-gl");
@@ -74,6 +77,13 @@ type RainRadarMapProps = {
   onStationSelect?: (station: MapStation | null) => void;
   /** Map chrome hidden (mobile sheet expanded): popover anchors above the peek. */
   hideMapChrome?: boolean;
+  /**
+   * "Verwachting (model)" grid values for the current hour (empty = layer
+   * off). Shown as non-interactive labels that always give way to stations.
+   */
+  modelValues?: ModelGridValue[];
+  /** Model layer hidden because the map is zoomed in past MODEL_GRID_MAX_ZOOM. */
+  onModelZoomHiddenChange?: (hidden: boolean) => void;
 };
 
 /** Same extent the previous map's `RADAR_BOUNDS` covered (KNMI radar composite). */
@@ -210,6 +220,38 @@ function stationLayoutPriority(
   const kindScore = kind === "temperature" ? 3 : kind === "wind" ? 2 : 1;
   const distance = focus ? Math.hypot(point.x - focus.x, point.y - focus.y) : 0;
   return kindScore * 100_000 - Math.min(distance, 99_999);
+}
+
+/** Stable empty list so effects do not re-run on every render. */
+const NO_MODEL_VALUES: ModelGridValue[] = [];
+
+/** Extra space around model labels so the grid stays airy. */
+const MODEL_LABEL_PADDING_PX = 3;
+
+/** A model grid label: plain text, hidden from assistive tech (see caption). */
+function createModelLabelElement(): HTMLDivElement {
+  const element = document.createElement("div");
+  element.className = "model-grid-label";
+  element.dataset.testid = "model-grid-label";
+  element.setAttribute("aria-hidden", "true");
+  return element;
+}
+
+/** Grid values inside the view bounds expanded by `marginRatio`. */
+function modelValuesInView(
+  values: ModelGridValue[],
+  bounds: MapBounds,
+  marginRatio: number,
+): ModelGridValue[] {
+  const marginLon = (bounds.east - bounds.west) * marginRatio;
+  const marginLat = (bounds.north - bounds.south) * marginRatio;
+  return values.filter(
+    (value) =>
+      value.longitude >= bounds.west - marginLon &&
+      value.longitude <= bounds.east + marginLon &&
+      value.latitude >= bounds.south - marginLat &&
+      value.latitude <= bounds.north + marginLat,
+  );
 }
 
 /** Element box relative to the container, or null when not rendered. */
@@ -411,6 +453,8 @@ export function RainRadarMap({
   selectedStationId,
   onStationSelect,
   hideMapChrome,
+  modelValues = NO_MODEL_VALUES,
+  onModelZoomHiddenChange,
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
@@ -434,6 +478,16 @@ export function RainRadarMap({
   const stationsByIdRef = useRef<Map<string, MapStation>>(new Map());
   const stationMarkersRef = useRef<Map<string, MaplibreMarker>>(new Map());
   const stationMarkerElsRef = useRef<Map<string, StationMarkerElements>>(new Map());
+  // --- "Verwachting (model)" grid labels (A5) ---
+  const modelValuesRef = useRef<ModelGridValue[]>(modelValues);
+  const modelMarkersRef = useRef<Map<string, MaplibreMarker>>(new Map());
+  const modelLabelElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const onModelZoomHiddenChangeRef = useRef(onModelZoomHiddenChange);
+  const modelZoomHiddenRef = useRef(false);
+
+  useEffect(() => {
+    onModelZoomHiddenChangeRef.current = onModelZoomHiddenChange;
+  }, [onModelZoomHiddenChange]);
   const onStationSelectRef = useRef(onStationSelect);
   const selectedStationIdRef = useRef(selectedStationId);
   const hideMapChromeRef = useRef(hideMapChrome);
@@ -558,7 +612,53 @@ export function RainRadarMap({
         pinned: station.id === selectedId,
       });
     }
-    const placements = layoutStationMarkers(items, obstacles);
+    // While the "Verwachting (model)" layer is on, the model labels win: they
+    // are placed first (only the location marker and the selected station are
+    // in their way) and the dimmed stations give way to them.
+    const modelItems = [];
+    for (const [id, marker] of modelMarkersRef.current) {
+      const element = modelLabelElsRef.current.get(id);
+      if (!element) {
+        continue;
+      }
+      const point = map.project(marker.getLngLat());
+      modelItems.push({
+        id,
+        x: point.x,
+        y: point.y,
+        width: element.offsetWidth || 28,
+        height: element.offsetHeight || 20,
+        priority: focus ? -Math.hypot(point.x - focus.x, point.y - focus.y) : 0,
+      });
+    }
+    const modelActive = modelItems.length > 0;
+    const modelBoxes: Box[] = [];
+    if (modelActive) {
+      const selectedItem = items.find((item) => item.pinned);
+      const modelObstacles = [...obstacles];
+      if (selectedItem) {
+        modelObstacles.push({
+          left: selectedItem.x - selectedItem.width / 2,
+          top: selectedItem.y - selectedItem.height,
+          right: selectedItem.x + selectedItem.width / 2,
+          bottom: selectedItem.y,
+        });
+      }
+      const modelPlacements = layoutStationMarkers(modelItems, modelObstacles, {
+        padding: MODEL_LABEL_PADDING_PX,
+        preferredSpotOnly: true,
+      });
+      for (const [id, placement] of modelPlacements) {
+        modelLabelElsRef.current
+          .get(id)
+          ?.classList.toggle("model-grid-label--hidden", !placement.visible);
+        if (placement.visible) {
+          modelBoxes.push(placement.box);
+        }
+      }
+    }
+
+    const placements = layoutStationMarkers(items, [...obstacles, ...modelBoxes]);
     for (const [id, placement] of placements) {
       const marker = stationMarkersRef.current.get(id);
       const elements = stationMarkerElsRef.current.get(id);
@@ -568,6 +668,10 @@ export function RainRadarMap({
       marker.setOffset([placement.offsetX, placement.offsetY]);
       const hidden = !placement.visible;
       elements.button.classList.toggle("station-marker--hidden", hidden);
+      elements.button.classList.toggle(
+        "station-marker--dimmed",
+        modelActive && id !== selectedId,
+      );
       elements.button.tabIndex = hidden ? -1 : 0;
       if (hidden) {
         elements.button.setAttribute("aria-hidden", "true");
@@ -575,6 +679,46 @@ export function RainRadarMap({
         elements.button.removeAttribute("aria-hidden");
       }
       elements.button.dataset.offset = `${placement.offsetX},${placement.offsetY}`;
+    }
+  }, []);
+
+  /** Diff model labels against the grid values inside the current view. */
+  const syncModelMarkers = useCallback(() => {
+    const map = mapRef.current;
+    const maplibregl = maplibreRef.current;
+    if (!map || !maplibregl) {
+      return;
+    }
+    const zoomHidden =
+      modelValuesRef.current.length > 0 &&
+      maplibreZoomToApp(map.getZoom()) > MODEL_GRID_MAX_ZOOM + 0.01;
+    if (zoomHidden !== modelZoomHiddenRef.current) {
+      modelZoomHiddenRef.current = zoomHidden;
+      onModelZoomHiddenChangeRef.current?.(zoomHidden);
+    }
+    const inView = zoomHidden
+      ? []
+      : modelValuesInView(modelValuesRef.current, stationBoundsOf(map), STATION_VIEW_MARGIN);
+    const desired = new Map(inView.map((value) => [value.id, value]));
+    for (const [id, marker] of modelMarkersRef.current) {
+      if (!desired.has(id)) {
+        marker.remove();
+        modelMarkersRef.current.delete(id);
+        modelLabelElsRef.current.delete(id);
+      }
+    }
+    for (const value of inView) {
+      let element = modelLabelElsRef.current.get(value.id);
+      if (!element) {
+        element = createModelLabelElement();
+        element.dataset.pointId = value.id;
+        const marker = new maplibregl.Marker({ element, anchor: "bottom" })
+          .setLngLat([value.longitude, value.latitude])
+          .addTo(map);
+        modelMarkersRef.current.set(value.id, marker);
+        modelLabelElsRef.current.set(value.id, element);
+      }
+      element.textContent = modelGridLabel(value.temperatureC);
     }
   }, []);
 
@@ -656,12 +800,13 @@ export function RainRadarMap({
       stationMarkerElsRef.current.set(station.id, created);
     }
 
+    syncModelMarkers();
     layoutMarkers(inView);
 
     if (popoverStationRef.current) {
       positionPopover();
     }
-  }, [positionPopover, layoutMarkers]);
+  }, [positionPopover, layoutMarkers, syncModelMarkers]);
 
   /** Throttled recompute of the station markers (no requests involved). */
   const scheduleStationSync = useCallback(() => {
@@ -710,6 +855,8 @@ export function RainRadarMap({
     let map: MaplibreMap | null = null;
     let resizeObserver: ResizeObserver | null = null;
     const stationMarkers = stationMarkersRef.current;
+    const modelMarkers = modelMarkersRef.current;
+    const modelLabelEls = modelLabelElsRef.current;
     const stationMarkerEls = stationMarkerElsRef.current;
 
     const setup = async () => {
@@ -912,6 +1059,8 @@ export function RainRadarMap({
       initialViewAppliedRef.current = false;
       stationMarkers.clear();
       stationMarkerEls.clear();
+      modelMarkers.clear();
+      modelLabelEls.clear();
       popoverHostRef.current?.remove();
       popoverHostRef.current = null;
       setPopoverHost(null);
@@ -1046,6 +1195,12 @@ export function RainRadarMap({
     );
     syncStationMarkers();
   }, [stations, syncStationMarkers]);
+
+  // New model values (layer toggled, new hour or new data): re-sync labels.
+  useEffect(() => {
+    modelValuesRef.current = modelValues;
+    syncStationMarkers();
+  }, [modelValues, syncStationMarkers]);
 
   // Reflect the selected station on the existing markers (no rebuild).
   // A selection change from outside the map (e.g. "Terug naar dichtstbijzijnde"

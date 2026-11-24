@@ -267,6 +267,61 @@ export async function registerStationsMock(
   });
 }
 
+/**
+ * Coarse model grid (same shape as /api/model-grid) whose hourly times always
+ * include "now": 0.3° x 0.2° over the Netherlands, 3 hours from this hour.
+ */
+export function mockModelGridResponse() {
+  const hourMs = 60 * 60 * 1000;
+  const firstHour = Math.floor(Date.now() / hourMs) * hourMs;
+  const times = [0, 1, 2].map((i) => new Date(firstHour + i * hourMs).toISOString());
+  const points = [];
+  for (let row = 0; row <= 15; row++) {
+    for (let col = 0; col <= 13; col++) {
+      const latitude = Math.round((50.7 + row * 0.2) * 100) / 100;
+      const longitude = Math.round((3.3 + col * 0.3) * 100) / 100;
+      const base = 4 + col * 0.3 - row * 0.2;
+      points.push({
+        id: `${latitude.toFixed(2)}_${longitude.toFixed(2)}`,
+        latitude,
+        longitude,
+        values: [base, base + 1, base + 2].map((v) => Math.round(v * 10) / 10),
+      });
+    }
+  }
+  return {
+    variable: "temperature_2m",
+    unit: "°C",
+    times,
+    points,
+    source: {
+      provider: "open-meteo",
+      model: "knmi_harmonie_arome_netherlands",
+      retrievedAt: new Date().toISOString(),
+    },
+  };
+}
+
+export async function registerModelGridMock(
+  page: Page,
+  options: { counter?: { count: number }; status?: number } = {},
+) {
+  await page.route("**/api/model-grid", async (route) => {
+    if (options.counter) {
+      options.counter.count += 1;
+    }
+    const status = options.status ?? 200;
+    await route.fulfill({
+      status,
+      contentType: "application/json",
+      body:
+        status === 200
+          ? JSON.stringify(mockModelGridResponse())
+          : JSON.stringify({ error: { code: "upstream_error", message: "x" } }),
+    });
+  });
+}
+
 export const radarTimes = mockRecentRadarTimes();
 
 export const precipPng = readFileSync(
@@ -316,6 +371,7 @@ export async function registerBaselineMocks(page: Page) {
     }),
     registerRadarForecastMocks(page),
     registerStationsMock(page),
+    registerModelGridMock(page),
     page.route("**/service.pdok.nl/**", async (route) => {
       await route.fulfill({
         status: 200,

@@ -37,6 +37,8 @@ export type MarkerLayoutOptions = {
   padding?: number;
   /** Gap between the station point and a sideways/below spot. */
   gap?: number;
+  /** Only try the preferred spot (no sideways moves), e.g. for a regular grid. */
+  preferredSpotOnly?: boolean;
 };
 
 export function boxesOverlap(a: Box, b: Box): boolean {
@@ -98,7 +100,10 @@ export function layoutStationMarkers(
 
   for (const item of ordered) {
     let chosen: MarkerPlacement | null = null;
-    for (const [offsetX, offsetY] of candidateOffsets(item, gap)) {
+    const offsets: [number, number][] = options.preferredSpotOnly
+      ? [[0, 0]]
+      : candidateOffsets(item, gap);
+    for (const [offsetX, offsetY] of offsets) {
       const box = boxAt(item, offsetX, offsetY);
       const padded = inflate(box, padding);
       const free =

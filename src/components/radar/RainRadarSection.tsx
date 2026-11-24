@@ -19,8 +19,18 @@ import type { RadarTimesPayload } from "@/lib/radar/wms";
 import { stationsObservationIsStale } from "@/lib/station/map-stations";
 import type { MapStation, StationsResponse } from "@/lib/station/types";
 
+import { MODEL_GRID_ZOOM_HINT } from "@/lib/model-grid/constants";
+import {
+  modelGridHourIndex,
+  modelGridSummary,
+  modelGridValuesAt,
+  parseModelGridResponse,
+} from "@/lib/model-grid/grid";
+import type { ModelGridResponse, ModelGridValue } from "@/lib/model-grid/types";
+
 import { AppAlert } from "../AppAlert";
 import { StationDataNotice } from "../StationDataNotice";
+import { ModelLayerToggle, type ModelLayerStatus } from "./ModelLayerToggle";
 import { RainRadarControls } from "./RainRadarControls";
 import { RainRadarLegend } from "./RainRadarLegend";
 import { RainRadarMap } from "./RainRadarMap";
@@ -66,6 +76,36 @@ const STATIONS_STALE_RETRY_MS = 5000;
 
 /** Stable empty list so the map effect does not re-run on every render. */
 const NO_STATIONS: MapStation[] = [];
+const NO_MODEL_VALUES: ModelGridValue[] = [];
+
+/** The model layer is off by default; the choice is remembered locally. */
+const MODEL_LAYER_STORAGE_KEY = "knmi-weer:model-layer";
+/** Refetch the (server-cached) model grid at most every 30 minutes while on. */
+const MODEL_GRID_REFRESH_MS = 30 * 60 * 1000;
+/** Re-pick the model hour every minute (no request involved). */
+const MODEL_HOUR_TICK_MS = 60 * 1000;
+
+function readModelLayerPreference(): boolean {
+  try {
+    return window.localStorage.getItem(MODEL_LAYER_STORAGE_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+function writeModelLayerPreference(on: boolean): void {
+  try {
+    window.localStorage.setItem(MODEL_LAYER_STORAGE_KEY, on ? "on" : "off");
+  } catch {
+    // Private mode / storage disabled: the toggle still works for this visit.
+  }
+}
+
+/** Check for newer radar times at most this often. */
+const TIMES_REFRESH_INTERVAL_MS = 60_000;
+
+/** Old blob: URLs are revoked only after this delay (MapLibre may still load them). */
+const BLOB_REVOKE_DELAY_MS = 30_000;
 
 /** Times fetch must always leave the loading state, even if the request hangs. */
 const TIMES_FETCH_TIMEOUT_MS = 20_000;
@@ -105,11 +145,20 @@ export function RainRadarSection({
   });
   const [noticesHost, setNoticesHost] = useState<HTMLElement | null>(null);
   const [stationsData, setStationsData] = useState<StationsResponse | null>(null);
+  const [modelLayerOn, setModelLayerOn] = useState(false);
+  const [modelGrid, setModelGrid] = useState<ModelGridResponse | null>(null);
+  const [modelGridFailed, setModelGridFailed] = useState(false);
+  const [modelNowMs, setModelNowMs] = useState(() => Date.now());
+  const [modelZoomHidden, setModelZoomHidden] = useState(false);
+  const modelFetchedAtMsRef = useRef(0);
+  const modelFetchInFlightRef = useRef(false);
 
   const indexRef = useRef(0);
   const playingRef = useRef(false);
   const loadedOnceRef = useRef(false);
   const frameCacheRef = useRef(new Map<string, Blob>());
+  /** One stable blob: URL per frame URL, so re-showing a frame never churns URLs. */
+  const frameObjectUrlsRef = useRef(new Map<string, string>());
   const onStationsLoadedRef = useRef(onStationsLoaded);
   const stationsFetchedAtMsRef = useRef(0);
   const staleRetryTimerRef = useRef(0);
@@ -306,21 +355,25 @@ export function RainRadarSection({
     setNoticesHost(document.getElementById("map-first-notices-root"));
   }, [mapFirst]);
 
+  // Refresh the times list at most once a minute while the latest frame is
+  // older than 4 minutes. Never fetch straight from this effect: every fetch
+  // sets a new loadState, so an immediate call looped (endless /api/radar/times
+  // requests and frame reloads) whenever KNMI lagged > 4 min, e.g. the keyed
+  // WMS, which is typically 10–20 min behind.
+  const latestRadarTime = loadState.status === "ready" ? loadState.data.defaultTime : null;
   useEffect(() => {
-    if (loadState.status !== "ready") {
+    if (!latestRadarTime) {
       return;
     }
     const refreshIfStale = () => {
-      const latest = loadState.data.defaultTime;
-      const ageMs = Date.now() - new Date(latest).getTime();
+      const ageMs = Date.now() - new Date(latestRadarTime).getTime();
       if (ageMs > 4 * 60 * 1000) {
         void fetchTimes();
       }
     };
-    refreshIfStale();
-    const id = window.setInterval(refreshIfStale, 60_000);
+    const id = window.setInterval(refreshIfStale, TIMES_REFRESH_INTERVAL_MS);
     return () => window.clearInterval(id);
-  }, [loadState, fetchTimes]);
+  }, [latestRadarTime, fetchTimes]);
 
   useEffect(() => {
     if (!currentEntry || !currentTime) {
@@ -362,6 +415,11 @@ export function RainRadarSection({
               break;
             }
             cache.delete(oldest);
+            const oldObjectUrl = frameObjectUrlsRef.current.get(oldest);
+            frameObjectUrlsRef.current.delete(oldest);
+            if (oldObjectUrl) {
+              window.setTimeout(() => URL.revokeObjectURL(oldObjectUrl), BLOB_REVOKE_DELAY_MS);
+            }
           }
           if (
             !cancelled &&
@@ -387,13 +445,12 @@ export function RainRadarSection({
           }
         }
 
-        const objectUrl = URL.createObjectURL(blob);
-        setFrameUrl((previous) => {
-          if (previous?.startsWith("blob:")) {
-            URL.revokeObjectURL(previous);
-          }
-          return objectUrl;
-        });
+        let objectUrl = frameObjectUrlsRef.current.get(url);
+        if (!objectUrl) {
+          objectUrl = URL.createObjectURL(blob);
+          frameObjectUrlsRef.current.set(url, objectUrl);
+        }
+        setFrameUrl(objectUrl);
       } catch {
         if (!cancelled) {
           setFrameLoadError(resolveRadarErrorMessage("upstream_error"));
@@ -410,13 +467,16 @@ export function RainRadarSection({
     };
   }, [currentTime, currentEntry, nowIndex, precipState]);
 
+  // Blob URLs live as long as their cached frame; revoke them all on unmount.
   useEffect(() => {
+    const objectUrls = frameObjectUrlsRef.current;
     return () => {
-      if (frameUrl?.startsWith("blob:")) {
-        URL.revokeObjectURL(frameUrl);
+      for (const objectUrl of objectUrls.values()) {
+        URL.revokeObjectURL(objectUrl);
       }
+      objectUrls.clear();
     };
-  }, [frameUrl]);
+  }, []);
 
   useEffect(() => {
     if (!playing || timeline.length < 2 || prefersReducedMotion) {
@@ -450,6 +510,97 @@ export function RainRadarSection({
       window.clearTimeout(timeoutId);
     };
   }, [playing, timeline.length, prefersReducedMotion]);
+
+  // --- "Verwachting (model)" layer (A5) ---
+  useEffect(() => {
+    setModelLayerOn(readModelLayerPreference());
+  }, []);
+
+  /**
+   * One request for the whole NL grid, only while the layer is on, and at most
+   * every 30 minutes (the server caches the upstream call for an hour).
+   * Panning/zooming never fetches.
+   */
+  const fetchModelGrid = useCallback(async () => {
+    if (modelFetchInFlightRef.current) {
+      return;
+    }
+    modelFetchInFlightRef.current = true;
+    try {
+      const response = await fetch("/api/model-grid");
+      const body: unknown = response.ok ? await response.json().catch(() => null) : null;
+      const parsed = parseModelGridResponse(body);
+      if (parsed) {
+        modelFetchedAtMsRef.current = Date.now();
+        setModelGrid(parsed);
+        setModelGridFailed(false);
+        setModelNowMs(Date.now());
+      } else {
+        setModelGridFailed(true);
+      }
+    } catch {
+      setModelGridFailed(true);
+    } finally {
+      modelFetchInFlightRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!modelLayerOn) {
+      return;
+    }
+    const refreshIfDue = () => {
+      if (document.visibilityState === "hidden") {
+        return;
+      }
+      setModelNowMs(Date.now());
+      if (Date.now() - modelFetchedAtMsRef.current >= MODEL_GRID_REFRESH_MS) {
+        void fetchModelGrid();
+      }
+    };
+    refreshIfDue();
+    const id = window.setInterval(refreshIfDue, MODEL_HOUR_TICK_MS);
+    document.addEventListener("visibilitychange", refreshIfDue);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", refreshIfDue);
+    };
+  }, [modelLayerOn, fetchModelGrid]);
+
+  const handleToggleModelLayer = useCallback(() => {
+    setModelLayerOn((value) => {
+      writeModelLayerPreference(!value);
+      return !value;
+    });
+  }, []);
+
+  const modelHourIndex = modelGrid ? modelGridHourIndex(modelGrid.times, modelNowMs) : -1;
+  const modelValidTime = modelGrid && modelHourIndex >= 0 ? modelGrid.times[modelHourIndex] : null;
+  const modelValues = useMemo(
+    () =>
+      modelLayerOn && modelGrid && modelHourIndex >= 0
+        ? modelGridValuesAt(modelGrid, modelHourIndex)
+        : NO_MODEL_VALUES,
+    [modelLayerOn, modelGrid, modelHourIndex],
+  );
+  const modelStatus: ModelLayerStatus = !modelLayerOn
+    ? "off"
+    : modelValues.length > 0
+      ? "ready"
+      : modelGridFailed || (modelGrid && modelHourIndex < 0)
+        ? "unavailable"
+        : "loading";
+  const modelToggle = (
+    <ModelLayerToggle
+      on={modelLayerOn}
+      status={modelStatus}
+      validTime={modelValidTime}
+      summary={modelValidTime ? modelGridSummary(modelValues, modelValidTime) : null}
+      zoomHidden={modelZoomHidden}
+      onToggle={handleToggleModelLayer}
+      mapFirst={mapFirst}
+    />
+  );
 
   const handleTogglePlay = () => {
     if (prefersReducedMotion) {
@@ -583,6 +734,8 @@ export function RainRadarSection({
           setFrameLoadError(resolveRadarErrorMessage("upstream_error"))
         }
         stations={stationsData?.stations ?? NO_STATIONS}
+        modelValues={modelValues}
+        onModelZoomHiddenChange={setModelZoomHidden}
         selectedStationId={selectedStationId}
         onStationSelect={onStationSelect}
         hideMapChrome={hideMapChrome}
@@ -603,6 +756,8 @@ export function RainRadarSection({
         fitPadding={fitPadding}
         preferNlFill
         stations={stationsData?.stations ?? NO_STATIONS}
+        modelValues={modelValues}
+        onModelZoomHiddenChange={setModelZoomHidden}
         selectedStationId={selectedStationId}
         onStationSelect={onStationSelect}
         hideMapChrome={hideMapChrome}
@@ -620,6 +775,25 @@ export function RainRadarSection({
         <h2 id="radar-heading" className="sr-only">
           Regenradar
         </h2>
+        {/* Chrome first in the DOM: the radar bar (and the model toggle) come
+            before the map markers in the tab order; z-index keeps it on top. */}
+        <div className="map-first-chrome-layer" data-testid="rain-radar-ui-layer">
+          {loadState.status === "ready" && times.length > 0 && !hideMapChrome ? (
+            <div
+              className="rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first"
+              data-testid="rain-radar-chrome"
+            >
+              {modelToggle}
+              {controls}
+              <RainRadarLegend mapFirst />
+            </div>
+          ) : null}
+          {modelLayerOn && modelZoomHidden && !hideMapChrome ? (
+            <p className="model-zoom-hint" data-testid="model-zoom-hint">
+              {MODEL_GRID_ZOOM_HINT}
+            </p>
+          ) : null}
+        </div>
         <div className="map-first-map-surface">{mapNode}</div>
         {mapFirst && noticesHost && hasStatusNotices
           ? createPortal(
@@ -629,17 +803,6 @@ export function RainRadarSection({
               noticesHost,
             )
           : null}
-        <div className="map-first-chrome-layer" data-testid="rain-radar-ui-layer">
-          {loadState.status === "ready" && times.length > 0 && !hideMapChrome ? (
-            <div
-              className="rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first"
-              data-testid="rain-radar-chrome"
-            >
-              {controls}
-              <RainRadarLegend mapFirst />
-            </div>
-          ) : null}
-        </div>
       </section>
     );
   }
@@ -664,6 +827,7 @@ export function RainRadarSection({
           {mapNode}
           {controls}
           <RainRadarLegend />
+          {modelToggle}
         </>
       ) : null}
     </section>

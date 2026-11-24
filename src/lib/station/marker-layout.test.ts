@@ -51,3 +51,19 @@ describe("layoutStationMarkers", () => {
     expect(result.get("other")?.visible).toBe(false);
   });
 });
+
+describe("layoutStationMarkers preferredSpotOnly", () => {
+  it("never moves an item sideways; it hides it instead", () => {
+    const obstacle = { left: 90, top: 70, right: 110, bottom: 100 };
+    const placements = layoutStationMarkers(
+      [
+        { id: "free", x: 300, y: 100, width: 24, height: 16, priority: 1 },
+        { id: "blocked", x: 100, y: 100, width: 24, height: 16, priority: 1 },
+      ],
+      [obstacle],
+      { preferredSpotOnly: true },
+    );
+    expect(placements.get("free")).toMatchObject({ visible: true, offsetX: 0, offsetY: 0 });
+    expect(placements.get("blocked")?.visible).toBe(false);
+  });
+});
