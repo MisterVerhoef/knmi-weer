@@ -12,37 +12,13 @@ import {
 } from "@/lib/radar/constants";
 import { RadarUpstreamError } from "@/lib/radar/errors";
 import { forecastCacheKey, isValidForecastRequest } from "@/lib/radar/forecast";
+import { forecastFrameCache } from "@/lib/radar/frame-memory-cache";
 import type { RadarValidationResult } from "@/lib/radar/validation";
 import { fetchForecastFramePng } from "@/lib/radar/wms";
 
 export const dynamic = "force-dynamic";
 
 const FRAME_SERVER_REVALIDATE_SECONDS = 300;
-
-const memoryFrameCache = new Map<
-  string,
-  { body: ArrayBuffer; contentType: string; storedAt: number }
->();
-
-function readMemoryFrame(cacheKey: string): { body: ArrayBuffer; contentType: string } | null {
-  const entry = memoryFrameCache.get(cacheKey);
-  if (!entry) {
-    return null;
-  }
-  if (Date.now() - entry.storedAt > 86_400_000) {
-    memoryFrameCache.delete(cacheKey);
-    return null;
-  }
-  return { body: entry.body, contentType: entry.contentType };
-}
-
-function storeMemoryFrame(
-  cacheKey: string,
-  body: ArrayBuffer,
-  contentType: string,
-): void {
-  memoryFrameCache.set(cacheKey, { body, contentType, storedAt: Date.now() });
-}
 
 function parseForecastFrameQuery(
   searchParams: URLSearchParams,
@@ -124,7 +100,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       layer: FORECAST_LAYER,
       style: RADAR_STYLE,
     });
-    storeMemoryFrame(cacheKey, body, contentType);
+    forecastFrameCache.store(cacheKey, body, contentType);
 
     return new NextResponse(body, {
       status: 200,
@@ -138,7 +114,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     });
   } catch (error) {
     if (error instanceof RadarUpstreamError) {
-      const stale = readMemoryFrame(cacheKey);
+      const stale = forecastFrameCache.readLastGood(cacheKey);
       if (error.code === "rate_limited" && stale) {
         return new NextResponse(stale.body, {
           status: 200,

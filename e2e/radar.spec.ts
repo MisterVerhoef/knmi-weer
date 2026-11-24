@@ -256,4 +256,54 @@ test.describe("regenradar", () => {
       timeout: 15_000,
     });
   });
+
+  test("framefout eindigt laadtijd en toont quotummelding, ook op minZoom", async ({
+    page,
+  }) => {
+    await registerBaselineMocks(page);
+    await page.route("**/api/radar/frame?*", async (route) => {
+      await route.fulfill({
+        status: 429,
+        contentType: "application/json",
+        body: JSON.stringify({
+          error: { code: "rate_limited", message: "KNMI WMS rate limit exceeded." },
+        }),
+      });
+    });
+    await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
+    await page.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 15_000 });
+    const map = page.getByTestId("rain-radar-map");
+    await expect.poll(() => map.getAttribute("data-map-zoom"), { timeout: 15_000 }).not.toBeNull();
+    const frameError = page.getByTestId("rain-radar-frame-error");
+    await expect(frameError).toBeVisible({ timeout: 15_000 });
+    await expect(frameError).toContainText(
+      "KNMI-radar tijdelijk druk, laatste beeld wordt getoond",
+    );
+    await expect(page.getByTestId("rain-radar-loading")).toHaveCount(0);
+
+    const zoomOut = page.locator("button.maplibregl-ctrl-zoom-out");
+    for (let i = 0; i < 8; i += 1) {
+      const zoom = Number(await map.getAttribute("data-map-zoom"));
+      const minZoom = Number(await map.getAttribute("data-map-min-zoom"));
+      if (Number.isFinite(zoom) && Number.isFinite(minZoom) && zoom <= minZoom) {
+        break;
+      }
+      if (await zoomOut.isEnabled()) {
+        await zoomOut.click();
+      } else {
+        break;
+      }
+    }
+    await expect
+      .poll(async () => {
+        const zoom = Number(await map.getAttribute("data-map-zoom"));
+        const minZoom = Number(await map.getAttribute("data-map-min-zoom"));
+        return Number.isFinite(zoom) && Number.isFinite(minZoom) && zoom <= minZoom;
+      }, { timeout: 10_000 })
+      .toBe(true);
+    await expect(page.getByTestId("rain-radar-loading")).toHaveCount(0);
+    await expect(frameError).toBeVisible();
+    const radarFrame = await map.getAttribute("data-radar-frame");
+    expect(radarFrame).not.toBe("loading");
+  });
 });

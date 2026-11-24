@@ -67,6 +67,9 @@ const STATIONS_STALE_RETRY_MS = 5000;
 /** Stable empty list so the map effect does not re-run on every render. */
 const NO_STATIONS: MapStation[] = [];
 
+/** Times fetch must always leave the loading state, even if the request hangs. */
+const TIMES_FETCH_TIMEOUT_MS = 20_000;
+
 function buildFrameUrl(entry: RadarTimelineEntry): string {
   const params = new URLSearchParams({ time: entry.time });
   if (entry.phase === "forecast" && entry.reference) {
@@ -230,12 +233,17 @@ export function RainRadarSection({
   }, []);
 
   const fetchTimes = useCallback(async () => {
-    setLoadState({ status: "loading" });
+    setLoadState((previous) =>
+      previous.status === "ready" ? previous : { status: "loading" },
+    );
     setFrameLoadError(null);
+    setFrameLoadErrorCode(null);
     setPrecipState("unknown");
 
     try {
-      const response = await fetch("/api/radar/times");
+      const response = await fetch("/api/radar/times", {
+        signal: AbortSignal.timeout(TIMES_FETCH_TIMEOUT_MS),
+      });
       const body: unknown = await response.json();
 
       if (!response.ok) {
@@ -354,6 +362,13 @@ export function RainRadarSection({
               break;
             }
             cache.delete(oldest);
+          }
+          if (
+            !cancelled &&
+            response.headers.get("X-Radar-Stale") === "rate_limited"
+          ) {
+            setFrameLoadError(resolveRadarErrorMessage("rate_limited"));
+            setFrameLoadErrorCode("rate_limited");
           }
         }
         if (cancelled) {

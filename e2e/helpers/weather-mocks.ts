@@ -3,10 +3,23 @@ import { join } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
 
+/** Amsterdam calendar day (YYYY-MM-DD) offset from today, so "Vandaag" always matches. */
+function amsterdamDayKey(offsetDays: number): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Amsterdam",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000));
+}
+
+const TODAY = amsterdamDayKey(0);
+const TOMORROW = amsterdamDayKey(1);
+
 function buildHourly48() {
   const hours = [];
   for (let i = 0; i < 48; i++) {
-    const day = i < 24 ? "2026-11-19" : "2026-11-20";
+    const day = i < 24 ? TODAY : TOMORROW;
     const h = i % 24;
     hours.push({
       time: `${day}T${String(h).padStart(2, "0")}:00`,
@@ -28,7 +41,7 @@ export const mockForecast = {
     timezone: "Europe/Amsterdam",
   },
   current: {
-    time: "2026-11-19T14:00",
+    time: `${TODAY}T14:00`,
     temperature2m: 11.2,
     precipitation: 0.4,
     windSpeed10m: 18.5,

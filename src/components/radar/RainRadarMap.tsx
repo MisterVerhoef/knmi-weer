@@ -110,6 +110,8 @@ const MIN_CONTAINER_SIZE = 32;
 const RESIZE_REFIT_DELTA = 48;
 /** Pan to the marker when it falls outside the view shrunk by this ratio. */
 const MARKER_VIEW_PAD = 0.12;
+/** Never leave data-radar-frame="loading" hanging (e.g. at min zoom). */
+const FRAME_SETTLE_TIMEOUT_MS = 10_000;
 
 /** Margin ratio around the map bounds for station markers (see stationsInView). */
 const STATION_VIEW_MARGIN = 0.15;
@@ -964,22 +966,37 @@ export function RainRadarMap({
       // Style not ready yet; the map "load" handler applies this URL.
       pendingFrameUrlRef.current = frameUrl;
     }
-    // Independent preload of the same blob URL for a reliable error signal
-    // (the map "error" event does not always carry the source id); "loaded"
-    // is reported via the sourcedata handler below.
+    // Independent preload of the same blob URL so loading always settles,
+    // including at min zoom where MapLibre sourcedata may not fire.
     const image = new Image();
-    image.onerror = () => {
+    const settle = (state: "loaded" | "none", notifyError = false) => {
       if (token !== frameTokenRef.current || frameUrlRef.current !== frameUrl) {
+        return;
+      }
+      container.dataset.radarFrame = state;
+      if (!notifyError) {
         return;
       }
       if (erroredFrameRef.current === frameUrl) {
         return;
       }
       erroredFrameRef.current = frameUrl;
-      container.dataset.radarFrame = "none";
       onFrameOverlayErrorRef.current?.();
     };
+    image.onload = () => settle("loaded");
+    image.onerror = () => settle("none", true);
     image.src = frameUrl;
+    const timeoutId = window.setTimeout(() => {
+      if (container.dataset.radarFrame === "loading") {
+        settle("none", true);
+      }
+    }, FRAME_SETTLE_TIMEOUT_MS);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      image.onload = null;
+      image.onerror = null;
+    };
   }, [mapState, frameUrl, frameTime]);
 
   useEffect(() => {

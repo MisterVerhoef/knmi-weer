@@ -27,8 +27,8 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk (optioneel tot latere 
 
 | Variabele | Beschrijving |
 |-----------|----------------|
-| `KNMI_API_KEY` | **Alleen server-side.** Leeg in repo; eigenaar zet deze in Vercel (KNMI EDR, KNMI WMS). Nooit committen. |
-| `KNMI_WMS_API_KEY` | Optioneel, server-side. KNMI WMS voor regenradar; valt terug op `KNMI_API_KEY`, anders anonieme WMS. |
+| `KNMI_API_KEY` | **Alleen server-side.** KNMI EDR (stationsmetingen). Eigenaar zet deze in Vercel. Nooit committen. Niet gebruiken voor de regenradar. |
+| `KNMI_WMS_API_KEY` | Optioneel, **alleen server-side.** KNMI WMS voor de regenradar (`https://api.dataplatform.knmi.nl/wms/adaguc-server`). Zonder deze variabele valt de radar terug op de anonieme WMS. Dit is een aparte sleutel, niet `KNMI_API_KEY`. Zet hem in Vercel voor Production en Preview. Nooit committen. |
 | `OPEN_METEO_API_KEY` | Optioneel. Open-Meteo Customer API-sleutel voor de server weather-route (`/api/weather`). |
 
 ## Databron

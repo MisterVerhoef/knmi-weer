@@ -3,37 +3,13 @@ import { NextResponse } from "next/server";
 
 import { RADAR_FRAME_CACHE_SECONDS } from "@/lib/radar/constants";
 import { RadarUpstreamError } from "@/lib/radar/errors";
+import { observationFrameCache } from "@/lib/radar/frame-memory-cache";
 import { parseRadarFrameQuery, radarFrameCacheKey } from "@/lib/radar/validation";
 import { fetchRadarFramePng, isTimeInRecentRadarWindow } from "@/lib/radar/wms";
 
 export const dynamic = "force-dynamic";
 
 const FRAME_SERVER_REVALIDATE_SECONDS = 300;
-
-const memoryFrameCache = new Map<
-  string,
-  { body: ArrayBuffer; contentType: string; storedAt: number }
->();
-
-function readMemoryFrame(cacheKey: string): { body: ArrayBuffer; contentType: string } | null {
-  const entry = memoryFrameCache.get(cacheKey);
-  if (!entry) {
-    return null;
-  }
-  if (Date.now() - entry.storedAt > 86_400_000) {
-    memoryFrameCache.delete(cacheKey);
-    return null;
-  }
-  return { body: entry.body, contentType: entry.contentType };
-}
-
-function storeMemoryFrame(
-  cacheKey: string,
-  body: ArrayBuffer,
-  contentType: string,
-): void {
-  memoryFrameCache.set(cacheKey, { body, contentType, storedAt: Date.now() });
-}
 
 async function fetchFrameWithCache(
   cacheKey: string,
@@ -82,7 +58,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       layer,
       style,
     });
-    storeMemoryFrame(cacheKey, body, contentType);
+    observationFrameCache.store(cacheKey, body, contentType);
 
     return new NextResponse(body, {
       status: 200,
@@ -95,7 +71,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     });
   } catch (error) {
     if (error instanceof RadarUpstreamError) {
-      const stale = readMemoryFrame(cacheKey);
+      const stale = observationFrameCache.readLastGood(cacheKey);
       if (error.code === "rate_limited" && stale) {
         return new NextResponse(stale.body, {
           status: 200,
