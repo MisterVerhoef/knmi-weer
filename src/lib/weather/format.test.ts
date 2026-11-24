@@ -16,6 +16,9 @@ import {
   roundWindSpeedKmh,
   windDirectionToCompass,
   windSpeedToBeaufort,
+  beaufortDescriptionNl,
+  formatBeaufortLongNl,
+  formatBeaufortNl,
 } from "./format";
 
 describe("windSpeedToBeaufort", () => {
@@ -117,5 +120,26 @@ describe("formatObservationAgeNl", () => {
       text: "gemeten 17:00 · 2 uur geleden",
       isStale: true,
     });
+  });
+});
+describe("Beaufort-weergave", () => {
+  it("volgt de standaardgrenzen op afgeronde km/u", () => {
+    expect(windSpeedToBeaufort(0.4)).toBe(0);
+    expect(windSpeedToBeaufort(5.4)).toBe(1);
+    expect(windSpeedToBeaufort(5.6)).toBe(2);
+    expect(windSpeedToBeaufort(19)).toBe(3);
+    expect(windSpeedToBeaufort(20)).toBe(4);
+    expect(windSpeedToBeaufort(117)).toBe(11);
+    expect(windSpeedToBeaufort(118)).toBe(12);
+  });
+  it("geeft de Nederlandse omschrijving", () => {
+    expect(beaufortDescriptionNl(0)).toBe("windstil");
+    expect(beaufortDescriptionNl(4)).toBe("matig");
+    expect(beaufortDescriptionNl(5)).toBe("vrij krachtig");
+    expect(beaufortDescriptionNl(12)).toBe("orkaan");
+  });
+  it("formatteert kort en lang", () => {
+    expect(formatBeaufortNl(25)).toBe("Bft 4");
+    expect(formatBeaufortLongNl(25)).toBe("Bft 4 (matig)");
   });
 });

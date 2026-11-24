@@ -211,7 +211,7 @@ export function mockStationsResponse() {
         windSpeed10mKmh: 12.6,
         windDirectionDeg: 250,
       }),
-      // Wind-only station (no temperature): marker shows arrow + km/u.
+      // Wind-only station (no temperature): marker shows arrow + Bft.
       station("0-20000-0-06248", "Wijdenes", 52.633, 5.173, {
         windSpeed10mKmh: 15.1,
         windDirectionDeg: 135,

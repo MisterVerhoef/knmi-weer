@@ -251,7 +251,7 @@ test.describe("KNMI stations on the map", () => {
     }
   });
 
-  test("wind-only station shows arrow + km/u and explains it", async ({ page }) => {
+  test("wind-only station shows arrow + Beaufort and explains it", async ({ page }) => {
     await openAmsterdam(page);
     const markers = page.locator('[data-testid="station-marker"]');
     await expect(markers.first()).toBeAttached({ timeout: 15_000 });
@@ -261,8 +261,13 @@ test.describe("KNMI stations on the map", () => {
 
     const wijdenes = marker(page, "0-20000-0-06248");
     await expect(wijdenes).toHaveAttribute("data-kind", "wind");
-    await expect(wijdenes).toHaveAttribute("aria-label", /meet alleen wind/);
+    await expect(wijdenes).toHaveAttribute("aria-label", /Bft 3 \(matig\), meet alleen wind/);
+    // 15.1 km/u → Bft 3; wind is never shown in km/u any more.
+    await expect(wijdenes).toContainText("Bft 3");
+    expect(texts.some((text) => text.includes("km/u"))).toBe(false);
     await activate(page, "0-20000-0-06248");
+    await expect(page.getByTestId("station-popover")).toContainText("Bft 3 (matig) · ZO");
+    await expect(page.getByTestId("station-popover")).not.toContainText("km/u");
     await expect(page.getByTestId("station-popover-wind-only")).toHaveText(
       "Dit station meet alleen wind.",
     );

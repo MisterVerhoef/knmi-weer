@@ -88,7 +88,7 @@ describe("stationsInView", () => {
 describe("stationMarkerLabel", () => {
   it("formats temperature and wind in Dutch", () => {
     expect(stationMarkerLabel(deBilt)).toBe(
-      "Station De Bilt: 11 °C, wind 18 km/u",
+      "Station De Bilt: 11 °C, wind Bft 3 (matig)",
     );
   });
 
@@ -104,7 +104,7 @@ describe("stationMarkerLabel", () => {
       observation: { time: "2026-11-19T18:10:00Z", windSpeed10mKmh: 5.4 },
     };
     expect(stationMarkerLabel(windOnly)).toBe(
-      "Station De Bilt: wind 5 km/u, meet alleen wind",
+      "Station De Bilt: wind Bft 1 (zwak), meet alleen wind",
     );
   });
 
@@ -203,7 +203,7 @@ describe("wind-only stations", () => {
     expect(stationMeasuresOnlyWind(windOnly)).toBe(true);
   });
   it("formats wind text and arrow rotation (blowing towards)", () => {
-    expect(stationMarkerWindText(windOnly)).toBe("15 km/u");
+    expect(stationMarkerWindText(windOnly)).toBe("Bft 3");
     expect(windArrowRotation(windOnly)).toBe(315);
     expect(windArrowRotation({ time: "t", windSpeed10mKmh: 3 })).toBeNull();
   });

@@ -194,7 +194,7 @@ function applyStationMarkerState(
   selected: boolean,
 ): void {
   const kind = stationMarkerKind(station.observation);
-  // Wind-only stations show an arrow + km/u instead of a bare "–"; stations
+  // Wind-only stations show an arrow + Bft instead of a bare "–"; stations
   // without temperature or wind are a small dot.
   const showText = showTemperature && kind !== "none";
   const rotation = kind === "wind" ? windArrowRotation(station.observation) : null;

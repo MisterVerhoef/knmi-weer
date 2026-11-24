@@ -13,6 +13,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 
 import { mapFitPaddingForLayout } from "@/lib/radar/map-fit-padding";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { usePersistentFlag } from "@/lib/use-persistent-flag";
+import { TOP_PANEL_COLLAPSED_KEY } from "@/lib/ui-prefs";
 
 import {
   buildLocationSearchParams,
@@ -29,6 +31,7 @@ import type { MapStation, StationObservationResponse } from "@/lib/station/types
 import { stationToResponse } from "@/lib/station/map-stations";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
+import { IconChevronUp, IconSearch } from "./icons/ChromeIcons";
 import { GeolocationAlert } from "./GeolocationAlert";
 import { GeolocationButton } from "./GeolocationButton";
 import { LocationSearch } from "./LocationSearch";
@@ -85,10 +88,42 @@ export function WeatherApp() {
     () => false,
   );
   const isDesktopLayout = useMediaQuery("(min-width: 1024px)");
+  // Mobile: the search panel folds into a one-line bar (default) once a
+  // place is chosen; the choice is remembered.
+  const [topPanelCollapsedPref, setTopPanelCollapsedPref] = usePersistentFlag(
+    TOP_PANEL_COLLAPSED_KEY,
+    true,
+  );
 
   const bumpLayout = useCallback(() => {
     setLayoutEpoch((value) => value + 1);
   }, []);
+
+  const topPanelCollapsed = !isDesktopLayout && topPanelCollapsedPref;
+  /** Opened via the search icon: fold back once a new place is chosen. */
+  const reopenedForSearchRef = useRef(false);
+  const expandTopPanel = useCallback(
+    (focusSearch: boolean) => {
+      reopenedForSearchRef.current = focusSearch;
+      setTopPanelCollapsedPref(false);
+      window.requestAnimationFrame(() => {
+        bumpLayout();
+        if (focusSearch) {
+          locationSearchRef.current?.focus();
+          locationSearchRef.current?.select();
+        }
+      });
+    },
+    [bumpLayout, setTopPanelCollapsedPref],
+  );
+
+  useEffect(() => {
+    if (location && reopenedForSearchRef.current) {
+      reopenedForSearchRef.current = false;
+      setTopPanelCollapsedPref(true);
+      window.requestAnimationFrame(() => bumpLayout());
+    }
+  }, [location, bumpLayout, setTopPanelCollapsedPref]);
 
   useEffect(() => {
     const measureHeaderBottom = () => {
@@ -366,7 +401,8 @@ export function WeatherApp() {
         <div className="map-first-chrome-layer" data-testid="map-first-chrome-layer">
           <div
             ref={searchStackRef}
-            className="map-first-search-stack"
+            id="map-search-overlay"
+            className={`map-first-search-stack ${topPanelCollapsed && location ? "map-first-search-stack--collapsed" : ""}`}
             data-testid="map-search-overlay"
           >
             {layoutReady && isDesktopLayout ? (
@@ -412,6 +448,35 @@ export function WeatherApp() {
                   <GeolocationAlert message={geoError} />
                 </div>
               </>
+            ) : topPanelCollapsed && location ? (
+              <>
+                <div className="map-first-compact-bar" data-testid="top-panel-compact">
+                  <p className="map-first-compact-bar__place" data-testid="top-panel-place">
+                    {location.name}
+                  </p>
+                  <button
+                    type="button"
+                    className="map-first-chrome-icon-button focus-ring"
+                    aria-label="Zoek een andere plaats"
+                    data-testid="top-panel-search"
+                    onClick={() => expandTopPanel(true)}
+                  >
+                    <IconSearch />
+                  </button>
+                  <button
+                    type="button"
+                    className="map-first-chrome-icon-button map-first-chrome-icon-button--expand focus-ring"
+                    aria-label="Zoekpaneel uitklappen"
+                    aria-expanded={false}
+                    aria-controls="map-search-overlay"
+                    data-testid="top-panel-toggle"
+                    onClick={() => expandTopPanel(false)}
+                  >
+                    <IconChevronUp />
+                  </button>
+                </div>
+                <GeolocationAlert message={geoError} />
+              </>
             ) : (
               <>
                 <div className="map-first-search-row">
@@ -427,6 +492,22 @@ export function WeatherApp() {
                     onResult={handleGeoResult}
                     variant="icon"
                   />
+                  {location ? (
+                    <button
+                      type="button"
+                      className="map-first-chrome-icon-button focus-ring"
+                      aria-label="Zoekpaneel inklappen"
+                      aria-expanded
+                      aria-controls="map-search-overlay"
+                      data-testid="top-panel-toggle"
+                      onClick={() => {
+                        setTopPanelCollapsedPref(true);
+                        window.requestAnimationFrame(() => bumpLayout());
+                      }}
+                    >
+                      <IconChevronUp />
+                    </button>
+                  ) : null}
                 </div>
                 <GeolocationAlert message={geoError} />
               </>

@@ -11,7 +11,9 @@ const COMPASS_8 = [
 ] as const;
 
 /** Beaufort force from wind speed in km/h (WMO convention). */
-export function windSpeedToBeaufort(kmh: number): number {
+/** Standard km/u → Beaufort (0–12), on the rounded km/u that the app shows. */
+export function windSpeedToBeaufort(kmhRaw: number): number {
+  const kmh = Math.round(kmhRaw);
   if (kmh < 1) return 0;
   if (kmh < 6) return 1;
   if (kmh < 12) return 2;
@@ -77,6 +79,38 @@ export function formatTempIntegerNl(celsius: number): string {
 
 export function formatPercentNl(value: number): string {
   return `${formatIntegerNl(value)} %`;
+}
+
+/** KNMI's Dutch wording per Beaufort force. */
+const BEAUFORT_NL = [
+  "windstil",
+  "zwak",
+  "zwak",
+  "matig",
+  "matig",
+  "vrij krachtig",
+  "krachtig",
+  "hard",
+  "stormachtig",
+  "storm",
+  "zware storm",
+  "zeer zware storm",
+  "orkaan",
+] as const;
+
+export function beaufortDescriptionNl(bft: number): string {
+  return BEAUFORT_NL[Math.min(12, Math.max(0, Math.round(bft)))];
+}
+
+/** Compact wind force, e.g. "Bft 4". */
+export function formatBeaufortNl(kmh: number): string {
+  return `Bft ${windSpeedToBeaufort(kmh)}`;
+}
+
+/** Wind force with description, e.g. "Bft 4 (matig)". */
+export function formatBeaufortLongNl(kmh: number): string {
+  const bft = windSpeedToBeaufort(kmh);
+  return `Bft ${bft} (${beaufortDescriptionNl(bft)})`;
 }
 
 export function formatWindKmhNl(kmh: number): string {

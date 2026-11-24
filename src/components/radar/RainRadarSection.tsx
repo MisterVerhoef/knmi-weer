@@ -16,6 +16,9 @@ import {
   type RadarTimelineEntry,
 } from "@/lib/radar/timeline";
 import type { RadarTimesPayload } from "@/lib/radar/wms";
+import { RADAR_BAR_COLLAPSED_KEY } from "@/lib/ui-prefs";
+import { useMediaQuery } from "@/lib/use-media-query";
+import { usePersistentFlag } from "@/lib/use-persistent-flag";
 import { stationsObservationIsStale } from "@/lib/station/map-stations";
 import type { MapStation, StationsResponse } from "@/lib/station/types";
 
@@ -29,11 +32,13 @@ import {
 import type { ModelGridResponse, ModelGridValue } from "@/lib/model-grid/types";
 
 import { AppAlert } from "../AppAlert";
+import { IconChevronUp } from "../icons/ChromeIcons";
 import { StationDataNotice } from "../StationDataNotice";
 import { ModelLayerToggle, type ModelLayerStatus } from "./ModelLayerToggle";
 import { RainRadarControls } from "./RainRadarControls";
 import { RainRadarLegend } from "./RainRadarLegend";
 import { RainRadarMap } from "./RainRadarMap";
+import { RainRadarMiniBar } from "./RainRadarMiniBar";
 
 type RainRadarSectionProps = {
   latitude: number;
@@ -146,6 +151,12 @@ export function RainRadarSection({
   const [noticesHost, setNoticesHost] = useState<HTMLElement | null>(null);
   const [stationsData, setStationsData] = useState<StationsResponse | null>(null);
   const [modelLayerOn, setModelLayerOn] = useState(false);
+  const isDesktopLayout = useMediaQuery("(min-width: 1024px)");
+  // Mobile: radar bar folds into a mini bar (default), remembered.
+  const [radarBarCollapsedPref, setRadarBarCollapsedPref] = usePersistentFlag(
+    RADAR_BAR_COLLAPSED_KEY,
+    true,
+  );
   const [modelGrid, setModelGrid] = useState<ModelGridResponse | null>(null);
   const [modelGridFailed, setModelGridFailed] = useState(false);
   const [modelNowMs, setModelNowMs] = useState(() => Date.now());
@@ -653,9 +664,25 @@ export function RainRadarSection({
       : null,
   } as const;
 
+  const radarBarCollapsible = Boolean(mapFirst) && !isDesktopLayout;
+  const radarBarCollapsed = radarBarCollapsible && radarBarCollapsedPref;
+  const radarBarToggle = radarBarCollapsible ? (
+    <button
+      type="button"
+      className="map-first-chrome-icon-button map-first-chrome-icon-button--bottom focus-ring ml-auto"
+      onClick={() => setRadarBarCollapsedPref(true)}
+      aria-label="Radarbalk inklappen"
+      aria-expanded
+      aria-controls="rain-radar-chrome"
+      data-testid="rain-radar-bar-toggle"
+    >
+      <IconChevronUp />
+    </button>
+  ) : null;
+
   const controls =
     loadState.status === "ready" && times.length > 0 ? (
-      <RainRadarControls {...controlsProps} mapFirst={mapFirst} />
+      <RainRadarControls {...controlsProps} mapFirst={mapFirst} trailing={radarBarToggle} />
     ) : null;
 
   const hasStatusNotices =
@@ -779,14 +806,37 @@ export function RainRadarSection({
             before the map markers in the tab order; z-index keeps it on top. */}
         <div className="map-first-chrome-layer" data-testid="rain-radar-ui-layer">
           {loadState.status === "ready" && times.length > 0 && !hideMapChrome ? (
-            <div
-              className="rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first"
-              data-testid="rain-radar-chrome"
-            >
-              {modelToggle}
-              {controls}
-              <RainRadarLegend mapFirst />
-            </div>
+            radarBarCollapsed ? (
+              <div
+                id="rain-radar-chrome"
+                className="rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first rain-radar-chrome-overlay--mini"
+                data-testid="rain-radar-chrome"
+                data-collapsed="true"
+              >
+                <RainRadarMiniBar
+                  entry={timeline[index] ?? null}
+                  playing={playing}
+                  playDisabled={
+                    controlsProps.playDisabled || controlsProps.disabled || timeline.length < 2
+                  }
+                  lagNotice={frameLagNotice}
+                  onTogglePlay={handleTogglePlay}
+                  onExpand={() => setRadarBarCollapsedPref(false)}
+                  controlsId="rain-radar-chrome"
+                />
+              </div>
+            ) : (
+              <div
+                id="rain-radar-chrome"
+                className="rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first"
+                data-testid="rain-radar-chrome"
+                data-collapsed={radarBarCollapsible ? "false" : undefined}
+              >
+                {modelToggle}
+                {controls}
+                <RainRadarLegend mapFirst />
+              </div>
+            )
           ) : null}
           {modelLayerOn && modelZoomHidden && !hideMapChrome ? (
             <p className="model-zoom-hint" data-testid="model-zoom-hint">

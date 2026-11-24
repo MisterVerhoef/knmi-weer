@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 
 import {
+  formatBeaufortLongNl,
+  formatBeaufortNl,
   formatDistanceKmNl,
   formatIntegerNl,
   formatMeasuredSubtitle,
@@ -8,9 +10,7 @@ import {
   formatOneDecimalNl,
   formatPercentNl,
   formatPressureHpaNl,
-  formatWindKmhNl,
   windDirectionToCompass,
-  windSpeedToBeaufort,
 } from "@/lib/weather/format";
 import { stationMeasuresOnlyWind, WIND_ONLY_NOTE } from "@/lib/station/map-stations";
 import type { StationObservationResponse } from "@/lib/station/types";
@@ -97,11 +97,10 @@ export function MeasuredWeatherCard({ data, now }: MeasuredWeatherCardProps) {
                   directionDeg={observation.windDirectionDeg}
                 />
                 <span>
-                  {formatWindKmhNl(observation.windSpeed10mKmh)} · Bft{" "}
-                  {windSpeedToBeaufort(observation.windSpeed10mKmh)} ·{" "}
+                  {formatBeaufortLongNl(observation.windSpeed10mKmh)} ·{" "}
                   {windDirectionToCompass(observation.windDirectionDeg)}
                   {observation.windGust10mKmh !== undefined
-                    ? ` · windvlaag ${formatWindKmhNl(observation.windGust10mKmh)}`
+                    ? ` · windstoten ${formatBeaufortNl(observation.windGust10mKmh)}`
                     : ""}
                 </span>
               </span>
