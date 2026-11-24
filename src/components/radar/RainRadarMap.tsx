@@ -68,9 +68,15 @@ import {
 import { isDaylight } from "@/lib/weather/daylight";
 import { createWeatherGlyphSvg } from "@/components/icons/weather-glyphs";
 import { applyMap3dMode, MAP_3D_KEY } from "@/lib/radar/map-3d";
+import { isDistantPitchedLabel, mapAttributionFor, terrainShouldBeActive } from "@/lib/radar/terrain";
 import { usePersistentFlag } from "@/lib/use-persistent-flag";
 
 import { Map3dControl } from "./map-3d-control";
+import {
+  mountTerrainOverlay,
+  unmountTerrainOverlay,
+  type TerrainOverlayHandle,
+} from "./terrain-overlay";
 import { WeatherConditionIcon } from "@/components/icons/WeatherIcons";
 
 /** MapLibre GL JS is lazy-loaded inside the map effect; this is its module type. */
@@ -311,16 +317,21 @@ function modelValuesForView(map: MaplibreMap, values: ModelGridValue[]): ModelGr
     ? MODEL_GRID_MIN_LABEL_SPACING_PX
     : MODEL_GRID_MIN_LABEL_SPACING_WIDE_PX;
   const thinned = thinModelGrid(inView, modelGridStrideFor(map, minSpacingPx));
-  if (!narrow) {
-    return thinned;
-  }
-  const places = MAJOR_PLACE_NAMES.map((place) => ({
-    name: place.name,
-    at: map.project([place.longitude, place.latitude]),
-  }));
-  return thinned.filter(
-    (value) => !labelHitsPlaceName(map.project([value.longitude, value.latitude]), places),
-  );
+  const pitch = map.getPitch();
+  const viewportHeight = map.getContainer().clientHeight;
+  const places = narrow
+    ? MAJOR_PLACE_NAMES.map((place) => ({
+        name: place.name,
+        at: map.project([place.longitude, place.latitude]),
+      }))
+    : [];
+  return thinned.filter((value) => {
+    const at = map.project([value.longitude, value.latitude]);
+    if (isDistantPitchedLabel(at.y, viewportHeight, pitch)) {
+      return false;
+    }
+    return !(narrow && labelHitsPlaceName(at, places));
+  });
 }
 
 function createModelLabelElement(): HTMLDivElement {
@@ -591,6 +602,12 @@ export function RainRadarMap({
   const [mapState, setMapState] = useState<MaplibreMap | null>(null);
   // B1: opt-in 3D mode (tilt + rotate), remembered; 2D stays the default.
   const [map3d, setMap3d] = usePersistentFlag(MAP_3D_KEY, false);
+  const map3dRef = useRef(map3d);
+  map3dRef.current = map3d;
+  const terrainOverlayRef = useRef<TerrainOverlayHandle | null>(null);
+  const terrainWantedRef = useRef(false);
+  const attribControlRef = useRef<InstanceType<MaplibreModule["AttributionControl"]> | null>(null);
+  const attribHtmlRef = useRef(mapAttributionFor(false));
   const map3dControlRef = useRef<Map3dControl | null>(null);
   const toggleMap3dRef = useRef(() => setMap3d((value) => !value));
   const map3dAppliedRef = useRef(false);
@@ -709,6 +726,64 @@ export function RainRadarMap({
     toggleMap3dRef.current = () => setMap3d((value) => !value);
   }, [setMap3d]);
 
+  const syncTerrainLayer = useCallback((map: MaplibreMap) => {
+    const zoom = maplibreZoomToApp(map.getZoom());
+    const active = terrainShouldBeActive({ map3d: map3dRef.current, zoom });
+    const container = containerRef.current;
+    if (container) {
+      container.dataset.terrain = active ? "on" : "off";
+      if (!active) {
+        delete container.dataset.terrainReady;
+      }
+    }
+    const maplibre = maplibreRef.current;
+    const nextAttribution = mapAttributionFor(active);
+    if (
+      maplibre &&
+      attribControlRef.current &&
+      attribHtmlRef.current !== nextAttribution
+    ) {
+      map.removeControl(attribControlRef.current);
+      const next = new maplibre.AttributionControl({
+        compact: false,
+        customAttribution: nextAttribution,
+      });
+      map.addControl(next, "bottom-right");
+      attribControlRef.current = next;
+      attribHtmlRef.current = nextAttribution;
+    }
+    if (!active) {
+      terrainWantedRef.current = false;
+      if (terrainOverlayRef.current) {
+        unmountTerrainOverlay(terrainOverlayRef.current);
+        terrainOverlayRef.current = null;
+      }
+      return;
+    }
+    if (terrainOverlayRef.current) {
+      return;
+    }
+    terrainWantedRef.current = true;
+    void mountTerrainOverlay(map, {
+      onTileLoad: () => {
+        if (containerRef.current) {
+          containerRef.current.dataset.terrainReady = "true";
+        }
+      },
+      onError: () => {
+        if (containerRef.current && containerRef.current.dataset.terrain === "on") {
+          containerRef.current.dataset.terrain = "error";
+        }
+      },
+    }).then((handle) => {
+      if (!terrainWantedRef.current || mapRef.current !== map) {
+        unmountTerrainOverlay(handle);
+        return;
+      }
+      terrainOverlayRef.current = handle;
+    });
+  }, []);
+
   // Apply the 2D/3D mode. The first application restores the remembered mode
   // without animation; later toggles ease (instant under reduced motion).
   useEffect(() => {
@@ -724,7 +799,8 @@ export function RainRadarMap({
     if (container) {
       container.dataset.map3d = map3d ? "on" : "off";
     }
-  }, [mapState, map3d]);
+    syncTerrainLayer(map);
+  }, [mapState, map3d, syncTerrainLayer]);
 
   /**
    * Collision layout: stations move out of the way of the location marker
@@ -1057,13 +1133,13 @@ export function RainRadarMap({
       const map3dControl = new Map3dControl(() => toggleMap3dRef.current());
       map3dControlRef.current = map3dControl;
       map.addControl(map3dControl, "top-right");
-      map.addControl(
-        new maplibregl.AttributionControl({
-          compact: false,
-          customAttribution: MAP_ATTRIBUTION,
-        }),
-        "bottom-right",
-      );
+      const attribution = new maplibregl.AttributionControl({
+        compact: false,
+        customAttribution: MAP_ATTRIBUTION,
+      });
+      map.addControl(attribution, "bottom-right");
+      attribControlRef.current = attribution;
+      attribHtmlRef.current = MAP_ATTRIBUTION;
 
       mapRef.current = map;
       initialViewAppliedRef.current = false;
@@ -1101,6 +1177,7 @@ export function RainRadarMap({
           return;
         }
         syncMapViewDataset(container, map, currentMarkerPoint(markerRef.current));
+        syncTerrainLayer(map);
       };
 
       map.on("moveend", reportView);
@@ -1207,6 +1284,10 @@ export function RainRadarMap({
         map.off("zoomend", scheduleStationSync);
         map.off("click", handleMapClick);
         map.off("zoomstart", handleZoomStart);
+        unmountTerrainOverlay(terrainOverlayRef.current);
+        terrainOverlayRef.current = null;
+        terrainWantedRef.current = false;
+        attribControlRef.current = null;
         map.remove();
       }
       mapRef.current = null;
@@ -1224,7 +1305,7 @@ export function RainRadarMap({
       setPopoverHost(null);
       setMapState(null);
     };
-  }, [scheduleStationSync, handleMapClick, handleZoomStart, syncStationMarkers]);
+  }, [scheduleStationSync, handleMapClick, handleZoomStart, syncStationMarkers, syncTerrainLayer]);
 
   useEffect(() => {
     const map = mapState;
