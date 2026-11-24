@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RadarUpstreamError } from "@/lib/radar/errors";
+import { forecastFrameCache } from "@/lib/radar/frame-memory-cache";
 
 const SECRET = "super-secret-test-key-456";
 process.env.KNMI_API_KEY = SECRET;
@@ -50,6 +51,7 @@ import { GET } from "./route";
 describe("GET /api/radar/forecast/frame", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    forecastFrameCache.clear();
     fetchForecastFramePngMock.mockImplementation(async () => ({
       body: new Uint8Array([137, 80, 78, 71]).buffer,
       contentType: "image/png",
@@ -138,6 +140,19 @@ describe("GET /api/radar/forecast/frame", () => {
     expect(second.headers.get("X-Radar-Stale")).toBe("rate_limited");
     expect(second.headers.get("Cache-Control")).toBe("public, max-age=60");
     expect(second.headers.get("X-Radar-Reference")).toBe(reference);
+  });
+
+  it("serveert het laatste goede forecast-frame als een andere stap rate-limited is", async () => {
+    const reference = recentReference();
+    const first = await GET(new Request(frameUrl(reference, 50)));
+    expect(first.status).toBe(200);
+
+    fetchForecastFramePngMock.mockRejectedValue(
+      new RadarUpstreamError("rate_limited", 429),
+    );
+    const second = await GET(new Request(frameUrl(reference, 55)));
+    expect(second.status).toBe(200);
+    expect(second.headers.get("X-Radar-Stale")).toBe("rate_limited");
   });
 
   it("lekt geen API-sleutel in response of headers", async () => {

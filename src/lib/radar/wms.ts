@@ -18,7 +18,7 @@ import {
   WMS_ANONYMOUS_BASE,
   WMS_AUTH_BASE,
 } from "./constants";
-import { RadarUpstreamError } from "./errors";
+import { RadarUpstreamError, type RadarErrorCode } from "./errors";
 import { buildForecastTimes, parseForecastDimensions } from "./forecast";
 import { expandWmsTimeDimension, isValidRadarFrameTime } from "./parse-time";
 
@@ -49,8 +49,9 @@ const ANONYMOUS_WMS_AUTH: WmsAuth = {
 };
 
 export function resolveWmsAuth(): WmsAuth {
-  const key =
-    process.env.KNMI_WMS_API_KEY?.trim() || process.env.KNMI_API_KEY?.trim();
+  // WMS uses only KNMI_WMS_API_KEY. KNMI_API_KEY is reserved for EDR stations
+  // and is not valid for the radar WMS endpoint.
+  const key = process.env.KNMI_WMS_API_KEY?.trim();
   if (key) {
     return {
       baseUrl: WMS_AUTH_BASE,
@@ -61,7 +62,37 @@ export function resolveWmsAuth(): WmsAuth {
   return ANONYMOUS_WMS_AUTH;
 }
 
-/** Prefer API key when configured; always keep anonymous as fallback. */
+/** True when an upstream 403 body reports a quota / rate-limit, not a missing key. */
+export function isQuotaExceededBody(body: string): boolean {
+  return body.toLowerCase().includes("quota exceeded");
+}
+
+export function classifyWmsHttpStatus(
+  status: number,
+  bodyText = "",
+): { code: RadarErrorCode; httpStatus: number } {
+  if (status === 429 || (status === 403 && isQuotaExceededBody(bodyText))) {
+    return { code: "rate_limited", httpStatus: 429 };
+  }
+  if (status === 401 || status === 403) {
+    return { code: "missing_key", httpStatus: 503 };
+  }
+  return { code: "radar_unavailable", httpStatus: 503 };
+}
+
+async function throwForWmsFailure(response: Response): Promise<void> {
+  if (response.ok) {
+    return;
+  }
+  let bodyText = "";
+  if (response.status === 403) {
+    bodyText = await response.text().catch(() => "");
+  }
+  const classified = classifyWmsHttpStatus(response.status, bodyText);
+  throw new RadarUpstreamError(classified.code, classified.httpStatus);
+}
+
+/** Prefer the WMS API key when configured; always keep anonymous as fallback. */
 export function resolveWmsAuthCandidates(): WmsAuth[] {
   const primary = resolveWmsAuth();
   if (primary.usingApiKey) {
@@ -107,17 +138,7 @@ async function fetchWmsCapabilitiesXml(
     throw new RadarUpstreamError("upstream_error", 503);
   }
 
-  if (response.status === 429) {
-    throw new RadarUpstreamError("rate_limited", 429);
-  }
-
-  if (response.status === 401 || response.status === 403) {
-    throw new RadarUpstreamError("missing_key", 503);
-  }
-
-  if (!response.ok) {
-    throw new RadarUpstreamError("radar_unavailable", 503);
-  }
+  await throwForWmsFailure(response);
 
   return { xml: await response.text(), auth };
 }
@@ -325,17 +346,7 @@ async function fetchWmsGetMapForAuth(
     throw new RadarUpstreamError("upstream_error", 503);
   }
 
-  if (response.status === 401 || response.status === 403) {
-    throw new RadarUpstreamError("missing_key", 503);
-  }
-
-  if (response.status === 429) {
-    throw new RadarUpstreamError("rate_limited", 429);
-  }
-
-  if (!response.ok) {
-    throw new RadarUpstreamError("radar_unavailable", 503);
-  }
+  await throwForWmsFailure(response);
 
   const contentType = response.headers.get("content-type") ?? "image/png";
   const body = await response.arrayBuffer();
@@ -356,9 +367,6 @@ async function fetchWmsGetMapWithFallback(
       if (error instanceof RadarUpstreamError) {
         lastError = error;
         if (error.code === "missing_key" && candidate.usingApiKey) {
-          continue;
-        }
-        if (error.code === "rate_limited" && candidates.length > 1) {
           continue;
         }
       }
@@ -438,20 +446,7 @@ async function fetchRadarLegendForAuth(
     throw new RadarUpstreamError("upstream_error", 503);
   }
 
-  if (response.status === 401 || response.status === 403) {
-    throw new RadarUpstreamError(
-      auth.usingApiKey ? "missing_key" : "radar_unavailable",
-      503,
-    );
-  }
-
-  if (response.status === 429) {
-    throw new RadarUpstreamError("rate_limited", 429);
-  }
-
-  if (!response.ok) {
-    throw new RadarUpstreamError("radar_unavailable", 503);
-  }
+  await throwForWmsFailure(response);
 
   return {
     body: await response.arrayBuffer(),
@@ -473,9 +468,6 @@ export async function fetchRadarLegendPng(): Promise<{
       if (error instanceof RadarUpstreamError) {
         lastError = error;
         if (error.code === "missing_key" && candidate.usingApiKey) {
-          continue;
-        }
-        if (error.code === "rate_limited" && candidates.length > 1) {
           continue;
         }
       }
