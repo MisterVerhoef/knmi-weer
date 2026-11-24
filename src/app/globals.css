@@ -968,3 +968,42 @@ body {
   white-space: nowrap;
   border-width: 0;
 }
+/*
+ * "Verwachting (model)" grid labels (A5): deliberately unlike the station
+ * bubbles (no fill, dashed square outline, italic, muted) so model values are
+ * never mistaken for KNMI measurements. Not interactive.
+ */
+.maplibregl-map .maplibregl-marker.model-grid-label {
+  z-index: 0;
+}
+
+.model-grid-label {
+  padding: 0 4px;
+  border: 1px dashed color-mix(in srgb, var(--muted) 75%, transparent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+
+.model-grid-label--hidden {
+  visibility: hidden;
+}
+
+.model-layer-swatch {
+  display: inline-block;
+  padding: 0 3px;
+  border: 1px dashed color-mix(in srgb, var(--muted) 75%, transparent);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 10px;
+  font-style: italic;
+  line-height: 14px;
+}
