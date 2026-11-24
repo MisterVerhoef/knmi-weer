@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { FRAME_HOLD_LAST_MS, FRAME_PLAY_MS } from "@/lib/radar/constants";
 import { resolveRadarErrorMessage } from "@/lib/radar/errors-client";
 import type { RadarErrorCode } from "@/lib/radar/errors";
+import { RADAR_FRAME_URL_VERSION } from "@/lib/radar/frame-data-cache";
 import { radarBlobHasPrecipitation } from "@/lib/radar/frame-precipitation";
 import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
 import {
@@ -116,7 +117,8 @@ const BLOB_REVOKE_DELAY_MS = 30_000;
 const TIMES_FETCH_TIMEOUT_MS = 20_000;
 
 function buildFrameUrl(entry: RadarTimelineEntry): string {
-  const params = new URLSearchParams({ time: entry.time });
+  // `v` skips frames cached by browsers/CDN before the data-cache fix.
+  const params = new URLSearchParams({ time: entry.time, v: RADAR_FRAME_URL_VERSION });
   if (entry.phase === "forecast" && entry.reference) {
     params.set("reference", entry.reference);
     return `/api/radar/forecast/frame?${params.toString()}`;

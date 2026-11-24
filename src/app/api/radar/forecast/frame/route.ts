@@ -1,6 +1,9 @@
-import { unstable_cache } from "next/cache";
 import { NextResponse } from "next/server";
 
+import {
+  fetchFrameThroughDataCache,
+  type FramePayload,
+} from "@/lib/radar/frame-data-cache";
 import {
   FORECAST_LAYER,
   RADAR_FRAME_CACHE_SECONDS,
@@ -69,12 +72,12 @@ function parseForecastFrameQuery(
 async function fetchFrameWithCache(
   cacheKey: string,
   params: Parameters<typeof fetchForecastFramePng>[0],
-): Promise<{ body: ArrayBuffer; contentType: string }> {
-  return unstable_cache(
+): Promise<FramePayload> {
+  return fetchFrameThroughDataCache(
+    ["radar-forecast-frame-v2", cacheKey],
     () => fetchForecastFramePng(params),
-    ["radar-forecast-frame", cacheKey],
-    { revalidate: FRAME_SERVER_REVALIDATE_SECONDS },
-  )();
+    FRAME_SERVER_REVALIDATE_SECONDS,
+  );
 }
 
 export async function GET(request: Request): Promise<NextResponse> {

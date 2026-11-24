@@ -212,3 +212,76 @@ test.describe("wind in Beaufort", () => {
     await expect(page.locator("body")).not.toContainText("km/u");
   });
 });
+
+test.describe("radar frames load on every visit (data-cache regression)", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  async function expectFrameLoaded(page: Page) {
+    await expect(page.getByTestId("rain-radar-map")).toHaveAttribute("data-radar-frame", "loaded", {
+      timeout: 45_000,
+    });
+    await expect(page.getByTestId("rain-radar-frame-error")).toHaveCount(0);
+  }
+
+  test("frames load twice in a row, bars collapsed and expanded", async ({ page }, testInfo) => {
+    const frameRequests: string[] = [];
+    page.on("request", (request) => {
+      if (/\/api\/radar\/(forecast\/)?frame\?/.test(request.url())) {
+        frameRequests.push(request.url());
+      }
+    });
+    await openAmsterdamOnMap(page);
+    await expectFrameLoaded(page);
+    await page.reload();
+    await expectFrameLoaded(page);
+
+    if (testInfo.project.name === "mobile-chrome") {
+      await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute("data-collapsed", "true");
+      await page.getByTestId("rain-radar-bar-toggle").click();
+      await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute("data-collapsed", "false");
+      await expectFrameLoaded(page);
+      await page.reload();
+      await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute(
+        "data-collapsed",
+        "false",
+        { timeout: 15_000 },
+      );
+      await expectFrameLoaded(page);
+    }
+
+    // Versioned URLs skip frames cached before the fix.
+    expect(frameRequests.length).toBeGreaterThan(0);
+    for (const url of frameRequests) {
+      expect(new URL(url).searchParams.get("v")).toBe("2");
+    }
+  });
+});
+
+test.describe("48h hour cards on mobile show Beaufort", () => {
+  test.beforeEach(({ }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile-chrome", "mobile layout only");
+  });
+
+  test("each card shows an arrow and 'Bft N' without breaking the strip", async ({ page }) => {
+    await openAmsterdamOnMap(page);
+    await ensureWeatherDetailsVisible(page);
+    const strip = page.getByTestId("forecast-mobile");
+    await expect(strip).toBeVisible();
+    const wind = strip.getByTestId("forecast-hour-card-wind");
+    await expect(wind.first()).toBeVisible();
+    await expect(wind.first()).toContainText(/^Bft \d+/);
+    await expect(wind.first().locator("svg")).toHaveCount(1);
+    expect(await wind.count()).toBeGreaterThan(10);
+    // One line, inside its 112 px card.
+    const fits = await wind.first().evaluate((el) => {
+      const card = el.closest("article")!.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return { h: box.height, l: box.left - card.left, r: card.right - box.right, w: box.width, cw: card.width, sw: el.scrollWidth };
+    });
+    // One line (icon is 24 px high), inside the card, nothing clipped.
+    expect(fits.h).toBeLessThanOrEqual(28);
+    expect(fits.l).toBeGreaterThanOrEqual(0);
+    expect(fits.r).toBeGreaterThanOrEqual(0);
+    expect(fits.sw).toBeLessThanOrEqual(Math.ceil(fits.w));
+  });
+});

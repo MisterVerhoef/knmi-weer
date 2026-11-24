@@ -336,6 +336,7 @@ function HourCard({
   const weather = describeWeather(hour.weatherCode);
   const precip = formatMmNl(hour.precipitation);
   const hasRain = hour.precipitation > 0;
+  const windLabel = `${formatBeaufortLongNl(hour.windSpeed10m)} · ${windDirectionToCompass(hour.windDirection10m)}`;
 
   return (
     <article
@@ -352,6 +353,18 @@ function HourCard({
         className={`text-center text-xs tabular-nums ${hasRain ? "font-semibold text-[var(--accent)]" : "text-[var(--muted)]"}`}
       >
         {precip}
+      </p>
+      <p
+        className="mt-1 flex items-center justify-center gap-1 whitespace-nowrap text-xs font-medium tabular-nums"
+        title={windLabel}
+        data-testid="forecast-hour-card-wind"
+      >
+        <IconWindArrow
+          className="shrink-0 text-[var(--accent)]"
+          directionDeg={hour.windDirection10m}
+        />
+        <span aria-hidden>{formatBeaufortNl(hour.windSpeed10m)}</span>
+        <span className="sr-only">Wind {windLabel}</span>
       </p>
     </article>
   );
