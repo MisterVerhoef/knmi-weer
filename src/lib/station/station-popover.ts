@@ -1,8 +1,8 @@
 import {
   formatAmsterdamClock,
+  formatBeaufortLongNl,
   formatIntegerNl,
   formatMmNl,
-  formatWindKmhNl,
   windDirectionToCompass,
 } from "@/lib/weather/format";
 
@@ -16,7 +16,7 @@ export type StationObservationSummary = {
   measuredAt: string;
   /** e.g. "11 °C", or null when unknown. */
   temperature: string | null;
-  /** e.g. "18 km/u · ZW", or null when no wind speed is known. */
+  /** e.g. "Bft 3 (matig) · ZW", or null when no wind speed is known. */
   wind: string | null;
   /** Precipitation of the last hour, e.g. "0,2 mm", or null. */
   precipitationLastHour: string | null;
@@ -35,7 +35,7 @@ export function stationObservationSummary(
 
   let wind: string | null = null;
   if (observation.windSpeed10mKmh !== undefined) {
-    const speed = formatWindKmhNl(observation.windSpeed10mKmh);
+    const speed = formatBeaufortLongNl(observation.windSpeed10mKmh);
     wind =
       observation.windDirectionDeg !== undefined
         ? `${speed} · ${windDirectionToCompass(observation.windDirectionDeg)}`

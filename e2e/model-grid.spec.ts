@@ -211,7 +211,7 @@ test.describe("Verwachting (model) layer", () => {
     await openAmsterdam(page, { status: 503 });
     await page.getByTestId("model-layer-toggle").click();
     await expect(page.getByTestId("model-layer-caption")).toContainText(
-      "Modelverwachting tijdelijk niet beschikbaar",
+      "Verwachting (model) tijdelijk niet beschikbaar",
     );
     await expect(page.getByTestId("model-grid-label")).toHaveCount(0);
     await expect(page.getByTestId("station-marker").first()).toBeAttached();

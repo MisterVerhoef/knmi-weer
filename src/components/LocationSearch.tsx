@@ -49,6 +49,12 @@ export function LocationSearch({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const suppressListUntilEditRef = useRef(false);
+  /**
+   * Text we put in the field ourselves (chosen place, URL naam, "Mijn
+   * locatie"). It is a label, not a search: never geocode it until the user
+   * edits the field.
+   */
+  const prefilledQueryRef = useRef<string | null>(null);
 
   const closeList = useCallback(() => {
     setOpen(false);
@@ -57,6 +63,7 @@ export function LocationSearch({
 
   useEffect(() => {
     if (selectedPlaceName) {
+      prefilledQueryRef.current = selectedPlaceName.trim();
       setQuery(selectedPlaceName);
       suppressListUntilEditRef.current = true;
       closeList();
@@ -79,6 +86,14 @@ export function LocationSearch({
     }
 
     const trimmed = query.trim();
+    if (prefilledQueryRef.current !== null && trimmed === prefilledQueryRef.current) {
+      setSuggestions([]);
+      setOpen(false);
+      setFetching(false);
+      setLastFetchedQuery(null);
+      setStatus(null);
+      return;
+    }
     if (trimmed.length < 2) {
       setSuggestions([]);
       setOpen(false);
@@ -154,6 +169,7 @@ export function LocationSearch({
         return;
       }
       const data = (await response.json()) as LocationLookupResponse;
+      prefilledQueryRef.current = data.location.name.trim();
       setQuery(data.location.name);
       setStatus(null);
       onSelect({
@@ -221,6 +237,7 @@ export function LocationSearch({
         value={query}
         onChange={(e) => {
           suppressListUntilEditRef.current = false;
+          prefilledQueryRef.current = null;
           setQuery(e.target.value);
         }}
         onFocus={() => {

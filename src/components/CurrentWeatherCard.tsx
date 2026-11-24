@@ -1,13 +1,12 @@
 import type { ReactNode } from "react";
 
 import {
+  formatBeaufortLongNl,
   formatIntegerNl,
   formatMmNl,
   formatPercentNl,
   formatUpdatedClock,
-  formatWindKmhNl,
   windDirectionToCompass,
-  windSpeedToBeaufort,
 } from "@/lib/weather/format";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
 import { describeWeather } from "@/lib/weather/weather-code";
@@ -33,8 +32,7 @@ export function CurrentWeatherCard({
   const { current } = forecast;
   const temp = formatIntegerNl(current.temperature2m);
   const precip = formatMmNl(current.precipitation);
-  const windKmh = formatWindKmhNl(current.windSpeed10m);
-  const beaufort = windSpeedToBeaufort(current.windSpeed10m);
+  const wind = formatBeaufortLongNl(current.windSpeed10m);
   const compass = windDirectionToCompass(current.windDirection10m);
   const updated = formatUpdatedClock(current.time);
   const weather = describeWeather(current.weatherCode);
@@ -91,7 +89,7 @@ export function CurrentWeatherCard({
                 directionDeg={current.windDirection10m}
               />
               <span>
-                {windKmh} · Bft {beaufort} · {compass}
+                {wind} · {compass}
               </span>
             </span>
           }

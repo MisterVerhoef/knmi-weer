@@ -1,7 +1,12 @@
 import { STATION_COLLECTION } from "./constants";
 import { haversineDistanceKm } from "./haversine";
 import type { MapStation, StationObservation, StationObservationResponse } from "./types";
-import { formatIntegerNl, formatTempIntegerNl, formatWindKmhNl } from "@/lib/weather/format";
+import {
+  formatBeaufortLongNl,
+  formatBeaufortNl,
+  formatIntegerNl,
+  formatTempIntegerNl,
+} from "@/lib/weather/format";
 
 export type MapBounds = {
   west: number;
@@ -38,7 +43,7 @@ export function stationsInView(
 
 /**
  * Dutch aria-label for a station marker, e.g.
- * `Station De Bilt: 11 °C, wind 18 km/u`.
+ * `Station De Bilt: 11 °C, wind Bft 3 (matig)`.
  */
 export function stationMarkerLabel(station: MapStation): string {
   const observation = station.observation;
@@ -48,7 +53,7 @@ export function stationMarkerLabel(station: MapStation): string {
     parts.push(`${formatIntegerNl(observation.temperatureC)} °C`);
   }
   if (observation.windSpeed10mKmh !== undefined) {
-    parts.push(`wind ${formatWindKmhNl(observation.windSpeed10mKmh)}`);
+    parts.push(`wind ${formatBeaufortLongNl(observation.windSpeed10mKmh)}`);
   }
 
   if (parts.length === 0) {
@@ -137,7 +142,7 @@ export function stationsObservationIsStale(
   return nowMs - ms > STATIONS_STALE_AFTER_MS;
 }
 
-/** What a station marker shows: temperature, wind (arrow + km/u), or a dot. */
+/** What a station marker shows: temperature, wind (arrow + Bft), or a dot. */
 export type StationMarkerKind = "temperature" | "wind" | "none";
 
 function isNumber(value: number | undefined): value is number {
@@ -162,10 +167,10 @@ export function stationMeasuresOnlyWind(observation: StationObservation): boolea
 /** Copy shown in the popover and the Gemeten card for wind-only stations. */
 export const WIND_ONLY_NOTE = "Dit station meet alleen wind";
 
-/** Marker wind text, e.g. "15 km/u". */
+/** Marker wind text, e.g. "Bft 3". */
 export function stationMarkerWindText(observation: StationObservation): string {
   return isNumber(observation.windSpeed10mKmh)
-    ? formatWindKmhNl(observation.windSpeed10mKmh)
+    ? formatBeaufortNl(observation.windSpeed10mKmh)
     : "";
 }
 

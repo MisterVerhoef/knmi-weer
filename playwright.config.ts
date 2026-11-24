@@ -3,6 +3,24 @@ import { defineConfig, devices } from "@playwright/test";
 const port = 3100;
 const baseURL = `http://127.0.0.1:${port}`;
 
+/**
+ * Existing specs exercise the full mobile chrome, so they start with the
+ * collapsible top panel and radar bar unfolded. `e2e/mobile-collapse.spec.ts`
+ * resets this to test the real (collapsed) mobile default.
+ */
+export const expandedChromeStorageState = {
+  cookies: [],
+  origins: [
+    {
+      origin: baseURL,
+      localStorage: [
+        { name: "knmi-weer:top-panel-collapsed", value: "0" },
+        { name: "knmi-weer:radar-bar-collapsed", value: "0" },
+      ],
+    },
+  ],
+};
+
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
@@ -13,6 +31,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "on-first-retry",
+    storageState: expandedChromeStorageState,
   },
   projects: [
     {

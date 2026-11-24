@@ -830,7 +830,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Wind-only stations: arrow (pointing where the wind blows to) + km/u. */
+/* Wind-only stations: arrow (pointing where the wind blows to) + Bft. */
 .station-marker__arrow {
   display: inline-flex;
   flex: none;
@@ -1158,3 +1158,75 @@ body {
 
 
 
+
+/* ---------- Collapsible mobile chrome ---------- */
+
+/* 44×44 icon buttons used by the collapse toggles and the compact bars. */
+.map-first-chrome-icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* Chevron points up = "fold away"; down = "unfold". */
+.map-first-chrome-icon-button[aria-expanded="false"] svg {
+  transform: rotate(180deg);
+}
+
+/* Bottom bars unfold upwards: up = unfold, down = fold away. */
+.map-first-chrome-icon-button--bottom[aria-expanded="false"] svg {
+  transform: none;
+}
+
+.map-first-chrome-icon-button--bottom[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.map-first-compact-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.map-first-compact-bar__place {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding-left: 0.4rem;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+  /* The brand row is desktop-only (the base rule above overrode `hidden`). */
+  .map-first-brand {
+    display: none;
+  }
+
+  .map-first-search-stack--collapsed {
+    padding: 0.35rem;
+  }
+
+  /* Mini radar bar: play, time, unfold. */
+  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--mini {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem;
+    max-height: none;
+  }
+
+  .rain-radar-chrome-overlay--mini ~ .model-zoom-hint {
+    bottom: calc(var(--weather-chrome-bottom, 7rem) + 4.25rem);
+  }
+}

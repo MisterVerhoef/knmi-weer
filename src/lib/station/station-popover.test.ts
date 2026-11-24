@@ -27,7 +27,7 @@ describe("stationObservationSummary", () => {
     // 17:10Z = 18:10 in Europe/Amsterdam (winter time, CET = UTC+1).
     expect(summary.measuredAt).toBe("18:10");
     expect(summary.temperature).toBe("11 °C");
-    expect(summary.wind).toBe("18 km/u · ZW");
+    expect(summary.wind).toBe("Bft 3 (matig) · ZW");
     expect(summary.precipitationLastHour).toBe("0,2 mm");
   });
 
@@ -38,7 +38,7 @@ describe("stationObservationSummary", () => {
     };
     const summary = stationObservationSummary(sparse);
     expect(summary.temperature).toBeNull();
-    expect(summary.wind).toBe("5 km/u");
+    expect(summary.wind).toBe("Bft 1 (zwak)");
     expect(summary.precipitationLastHour).toBeNull();
   });
 
@@ -47,7 +47,7 @@ describe("stationObservationSummary", () => {
       ...station,
       observation: { time: "2026-11-19T17:10:00Z", windSpeed10mKmh: 12, windDirectionDeg: undefined },
     };
-    expect(stationObservationSummary(noDir).wind).toBe("12 km/u");
+    expect(stationObservationSummary(noDir).wind).toBe("Bft 3 (matig)");
   });
 });
 

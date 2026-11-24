@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type CSSProperties } from "react";
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 
 import {
   formatTimelineAriaValuetext,
@@ -26,6 +26,8 @@ type RainRadarControlsProps = {
   anonFootnote?: string | null;
   /** Tighter layout in the map-first mobile chrome */
   mapFirst?: boolean;
+  /** Extra control at the end of the first row (mobile collapse toggle). */
+  trailing?: ReactNode;
 };
 
 function IconPlay() {
@@ -61,6 +63,7 @@ export function RainRadarControls({
   lagNotice,
   anonFootnote,
   mapFirst,
+  trailing,
 }: RainRadarControlsProps) {
   const [now, setNow] = useState(() => new Date());
   const [showAnonInfo, setShowAnonInfo] = useState(false);
@@ -167,6 +170,7 @@ export function RainRadarControls({
             ℹ
           </button>
         ) : null}
+        {trailing}
       </div>
 
       <label className={`flex flex-col gap-1 ${mapFirst ? "py-0.5 max-lg:gap-0 max-lg:py-0" : "py-2"}`}>

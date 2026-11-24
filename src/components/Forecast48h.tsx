@@ -7,12 +7,12 @@ import {
   takeNextHours,
 } from "@/lib/weather/hourly";
 import {
+  formatBeaufortLongNl,
+  formatBeaufortNl,
   formatIntegerNl,
   formatMmNl,
   formatPercentNl,
-  formatWindKmhNl,
   windDirectionToCompass,
-  windSpeedToBeaufort,
 } from "@/lib/weather/format";
 import type { WeatherConditions, WeatherForecastResponse } from "@/lib/weather/types";
 import { describeWeather } from "@/lib/weather/weather-code";
@@ -258,12 +258,12 @@ function HourTableRow({
 }) {
   const weather = describeWeather(hour.weatherCode);
   const precip = formatMmNl(hour.precipitation);
-  const windKmh = formatWindKmhNl(hour.windSpeed10m);
-  const bft = windSpeedToBeaufort(Math.round(hour.windSpeed10m));
+  const bft = formatBeaufortNl(hour.windSpeed10m);
+  const bftLong = formatBeaufortLongNl(hour.windSpeed10m);
   const compass = windDirectionToCompass(hour.windDirection10m);
   const hasRain = hour.precipitation > 0;
 
-  const windTitle = `${windKmh} · Bft ${bft} · ${compass}`;
+  const windTitle = `${bftLong} · ${compass}`;
 
   return (
     <tr className="border-b border-[var(--border)]/70">
@@ -306,7 +306,7 @@ function HourTableRow({
               directionDeg={hour.windDirection10m}
             />
             <span className="tabular-nums">
-              {formatIntegerNl(Math.round(hour.windSpeed10m))} km/u
+              {bft}
             </span>
           </span>
         ) : (
@@ -316,7 +316,7 @@ function HourTableRow({
               directionDeg={hour.windDirection10m}
             />
             <span className="tabular-nums">
-              {windKmh} · Bft {bft} · {compass}
+              {bftLong} · {compass}
             </span>
           </span>
         )}
