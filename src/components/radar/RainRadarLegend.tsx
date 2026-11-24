@@ -69,7 +69,7 @@ export function RainRadarLegend({ mapFirst }: RainRadarLegendProps) {
               <span className="text-xs font-medium">Legenda</span>
               <button
                 type="button"
-                className="focus-ring rounded-md border border-[var(--border)] bg-[var(--background)] px-2 py-0.5 text-xs font-medium"
+                className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--background)] px-3 text-xs font-medium"
                 onClick={() => setOpen(false)}
                 aria-expanded
               >
@@ -88,7 +88,7 @@ export function RainRadarLegend({ mapFirst }: RainRadarLegendProps) {
             />
             <button
               type="button"
-              className="focus-ring shrink-0 rounded-md border border-[var(--border)] bg-[var(--background)] px-2 py-1 text-xs font-medium"
+              className="focus-ring inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--background)] px-3 text-xs font-medium"
               onClick={() => setOpen(true)}
               aria-expanded={false}
               data-testid="rain-radar-legend-toggle"

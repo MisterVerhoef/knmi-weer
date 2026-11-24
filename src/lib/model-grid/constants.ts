@@ -36,3 +36,9 @@ export const MODEL_GRID_MAX_ZOOM = 10;
 
 /** Shown instead of the labels above {@link MODEL_GRID_MAX_ZOOM}. */
 export const MODEL_GRID_ZOOM_HINT = "Zoom uit voor het modelraster" as const;
+
+/**
+ * Minimum on-screen distance between neighbouring labels on a narrow
+ * viewport. Closer than this, only every second grid point (per axis) shows.
+ */
+export const MODEL_GRID_MIN_LABEL_SPACING_PX = 60;

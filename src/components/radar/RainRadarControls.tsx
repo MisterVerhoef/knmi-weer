@@ -5,6 +5,7 @@ import { useEffect, useId, useState, type CSSProperties } from "react";
 import {
   formatTimelineAriaValuetext,
   formatTimelineLabel,
+  formatTimelineLabelCompact,
   timelineSplitPercent,
   type RadarTimelineEntry,
 } from "@/lib/radar/timeline";
@@ -66,6 +67,7 @@ export function RainRadarControls({
   const anonInfoId = useId();
   const currentEntry = timeline[index] ?? null;
   const clockLabel = currentEntry ? formatTimelineLabel(currentEntry, now) : "—";
+  const clockLabelCompact = currentEntry ? formatTimelineLabelCompact(currentEntry, now) : "—";
   const maxIndex = Math.max(0, timeline.length - 1);
   const hasForecast = nowIndex >= 0 && nowIndex < timeline.length - 1;
   const splitPercent = timelineSplitPercent(nowIndex, timeline.length);
@@ -81,7 +83,8 @@ export function RainRadarControls({
 
   const playLabel = playing ? "Pauze" : "Afspelen";
   const buttonClass = mapFirst
-    ? `${controlButtonClass} max-lg:min-h-9 max-lg:min-w-9 max-lg:bg-[var(--background)] max-lg:px-2`
+    ? // Mobile: still a full 44×44 tap target (WCAG 2.5.5), just a lighter fill.
+      `${controlButtonClass} max-lg:bg-[var(--background)] max-lg:px-2`
     : controlButtonClass;
 
   return (
@@ -106,7 +109,7 @@ export function RainRadarControls({
         </button>
         <button
           type="button"
-          className={`${buttonClass} ${mapFirst ? "max-lg:min-w-9" : "min-w-[7.5rem]"}`}
+          className={`${buttonClass} ${mapFirst ? "" : "min-w-[7.5rem]"}`}
           onClick={onTogglePlay}
           disabled={disabled || playDisabled || timeline.length < 2}
           aria-label={playing ? "Pauzeer animatie" : "Speel animatie af"}
@@ -132,14 +135,24 @@ export function RainRadarControls({
               : ""
           }${
             mapFirst
-              ? "ml-auto min-w-0 truncate text-sm font-semibold tabular-nums max-lg:ml-0 max-lg:flex-1 max-lg:text-xs"
+              ? "ml-auto min-w-0 whitespace-nowrap text-sm font-semibold tabular-nums max-lg:ml-1 max-lg:flex-1"
               : "ml-auto text-sm font-semibold tabular-nums"
           }`}
           dateTime={currentEntry?.time ?? undefined}
           data-testid="rain-radar-clock"
           data-phase={currentEntry?.phase}
         >
-          {clockLabel}
+          {mapFirst ? (
+            <>
+              <span className="max-lg:hidden">{clockLabel}</span>
+              <span className="lg:hidden" aria-hidden>
+                {clockLabelCompact}
+              </span>
+              <span className="sr-only lg:hidden">{clockLabel}</span>
+            </>
+          ) : (
+            clockLabel
+          )}
         </time>
         {mapFirst && anonFootnote ? (
           <button

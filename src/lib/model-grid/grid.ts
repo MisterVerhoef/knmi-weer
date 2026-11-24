@@ -133,3 +133,37 @@ export function parseModelGridResponse(body: unknown): ModelGridResponse | null 
   );
   return pointsOk ? (candidate as ModelGridResponse) : null;
 }
+
+/**
+ * Stride (1, 2 or 4) so neighbouring labels sit at least `minSpacingPx`
+ * apart, given the on-screen spacing of one grid step on each axis.
+ */
+export function modelGridStride(
+  stepPxX: number,
+  stepPxY: number,
+  minSpacingPx: number,
+): 1 | 2 | 4 {
+  const spacing = Math.min(Math.abs(stepPxX), Math.abs(stepPxY));
+  if (!(spacing > 0)) {
+    return 1;
+  }
+  if (spacing >= minSpacingPx) {
+    return 1;
+  }
+  return spacing * 2 >= minSpacingPx ? 2 : 4;
+}
+
+/** Keep only grid points whose row and column index are multiples of `stride`. */
+export function thinModelGrid<T extends { latitude: number; longitude: number }>(
+  values: T[],
+  stride: number,
+): T[] {
+  if (stride <= 1) {
+    return values;
+  }
+  return values.filter((value) => {
+    const row = Math.round((value.latitude - MODEL_GRID_BOUNDS.minLat) / MODEL_GRID_STEP_LAT);
+    const column = Math.round((value.longitude - MODEL_GRID_BOUNDS.minLon) / MODEL_GRID_STEP_LON);
+    return row % stride === 0 && column % stride === 0;
+  });
+}
