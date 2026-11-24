@@ -90,6 +90,26 @@ export function formatTimelineLabel(
   return `${formatAmsterdamClock(entry.time)} · +${entry.leadMinutes ?? 0} min (verwachting)`;
 }
 
+/**
+ * Short clock for the narrow mobile radar bar: "15:40 · −14 min",
+ * "15:52 · nu" or "16:05 · +25 min". The full label stays the accessible text.
+ */
+export function formatTimelineLabelCompact(
+  entry: RadarTimelineEntry,
+  now: Date = new Date(),
+): string {
+  const clock = formatAmsterdamClock(entry.time);
+  if (entry.phase === "forecast") {
+    return `${clock} · +${entry.leadMinutes ?? 0} min`;
+  }
+  const observed = new Date(entry.time).getTime();
+  if (Number.isNaN(observed)) {
+    return clock;
+  }
+  const ageMinutes = Math.floor(Math.max(0, now.getTime() - observed) / 60_000);
+  return ageMinutes < 5 ? `${clock} · nu` : `${clock} · \u2212${ageMinutes} min`;
+}
+
 /** Accessible valuetext for the timeline slider. */
 export function formatTimelineAriaValuetext(
   entry: RadarTimelineEntry,

@@ -5,6 +5,7 @@ import {
   buildRadarTimeline,
   formatTimelineAriaValuetext,
   formatTimelineLabel,
+  formatTimelineLabelCompact,
   nowIndexOf,
   parseForecastTimesPayload,
   timelineSplitPercent,
@@ -210,5 +211,33 @@ describe("parseForecastTimesPayload", () => {
       times: ["2026-11-20T10:05:00Z", "slecht"],
     });
     expect(parsed!.times).toEqual(["2026-11-20T10:05:00Z"]);
+  });
+});
+
+describe("formatTimelineLabelCompact", () => {
+  const now = new Date("2026-11-20T10:35:00.000Z");
+  it("toont −minuten voor oudere waarnemingen", () => {
+    expect(
+      formatTimelineLabelCompact(
+        { time: "2026-11-20T10:21:00Z", phase: "observation", leadMinutes: null, reference: null },
+        now,
+      ),
+    ).toBe("11:21 · \u221214 min");
+  });
+  it("toont 'nu' voor een verse waarneming", () => {
+    expect(
+      formatTimelineLabelCompact(
+        { time: "2026-11-20T10:35:00Z", phase: "observation", leadMinutes: null, reference: null },
+        now,
+      ),
+    ).toBe("11:35 · nu");
+  });
+  it("toont +minuten voor de verwachting", () => {
+    expect(
+      formatTimelineLabelCompact(
+        { time: "2026-11-20T11:00:00Z", phase: "forecast", leadMinutes: 25, reference: "2026-11-20T10:35:00Z" },
+        now,
+      ),
+    ).toBe("12:00 · +25 min");
   });
 });

@@ -6,8 +6,10 @@ import {
   modelGridHourIndex,
   modelGridLabel,
   modelGridSummary,
+  modelGridStride,
   modelGridValuesAt,
   parseModelGridResponse,
+  thinModelGrid,
 } from "./grid";
 
 describe("buildModelGridCoordinates", () => {
@@ -78,5 +80,34 @@ describe("parseModelGridResponse", () => {
       points: [{ id: "a", latitude: 52, longitude: 5, values: [3] }],
     };
     expect(parseModelGridResponse(body)).toBe(body);
+  });
+});
+
+describe("modelGridStride", () => {
+  it("houdt het volle raster bij genoeg ruimte", () => {
+    expect(modelGridStride(70, 64, 60)).toBe(1);
+  });
+  it("neemt elk tweede punt bij ~36 px (mobiel)", () => {
+    expect(modelGridStride(36, 40, 60)).toBe(2);
+  });
+  it("neemt elk vierde punt als het nog dichter is", () => {
+    expect(modelGridStride(18, 20, 60)).toBe(4);
+  });
+  it("valt terug op 1 bij ongeldige maten", () => {
+    expect(modelGridStride(0, Number.NaN, 60)).toBe(1);
+  });
+});
+
+describe("thinModelGrid", () => {
+  const points = buildModelGridCoordinates();
+  it("laat bij stride 1 alles staan", () => {
+    expect(thinModelGrid(points, 1)).toHaveLength(points.length);
+  });
+  it("houdt bij stride 2 ongeveer een kwart over, op vaste rasterposities", () => {
+    const thinned = thinModelGrid(points, 2);
+    expect(thinned.length).toBeGreaterThan(points.length / 5);
+    expect(thinned.length).toBeLessThan(points.length / 3);
+    expect(thinned.some((p) => p.latitude === MODEL_GRID_BOUNDS.minLat && p.longitude === MODEL_GRID_BOUNDS.minLon)).toBe(true);
+    expect(thinModelGrid(points, 2)).toEqual(thinned);
   });
 });

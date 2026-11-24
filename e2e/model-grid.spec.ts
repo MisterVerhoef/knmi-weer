@@ -88,7 +88,7 @@ test.describe("Verwachting (model) layer", () => {
     // innerText = only the rendered (desktop or mobile) variant.
     await expect
       .poll(() => page.getByTestId("model-layer-toggle-label").innerText())
-      .toMatch(/^(Verwachting \(model\)|Model) \d{2}:\d{2}$/);
+      .toMatch(/^Verwachting \(model\) \d{2}:\d{2}$/);
     await expect(page.getByTestId("model-grid-label").first()).toBeAttached({ timeout: 10_000 });
     await expect(page.getByTestId("model-layer-caption")).toContainText("HARMONIE");
     await expect(page.getByTestId("model-layer-caption")).toContainText("geen meting");
@@ -108,6 +108,10 @@ test.describe("Verwachting (model) layer", () => {
 
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    // Same name off and on, on every viewport.
+    await expect.poll(() => page.getByTestId("model-layer-toggle-label").innerText()).toBe(
+      "Verwachting (model)",
+    );
     await expect(page.getByTestId("model-grid-label")).toHaveCount(0);
     await expect(page.locator(".station-marker--dimmed")).toHaveCount(0);
   });
@@ -126,7 +130,8 @@ test.describe("Verwachting (model) layer", () => {
           .map((id) => id.split("_").map(Number))
           .filter(([lat, lon]) => lat >= 51.9 && lat <= 52.7 && lon >= 4.5 && lon <= 6.0).length,
       );
-    expect(overLand).toBeGreaterThanOrEqual(6);
+    // Mobile shows every second grid point (and skips big place names).
+    expect(overLand).toBeGreaterThanOrEqual(test.info().project.name === "mobile-chrome" ? 4 : 6);
     const label = page.locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)').first();
     await expect(label).toHaveCSS("font-size", "12px");
     await expect(label).toHaveCSS("color", "rgb(85, 85, 85)");

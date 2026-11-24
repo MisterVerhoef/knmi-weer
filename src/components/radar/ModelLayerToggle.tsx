@@ -1,6 +1,6 @@
 "use client";
 
-import { MODEL_GRID_ZOOM_HINT } from "@/lib/model-grid/constants";
+import { MODEL_GRID_LABEL, MODEL_GRID_ZOOM_HINT } from "@/lib/model-grid/constants";
 import { formatAmsterdamClock } from "@/lib/weather/format";
 
 export type ModelLayerStatus = "off" | "loading" | "ready" | "unavailable";
@@ -21,7 +21,8 @@ type ModelLayerToggleProps = {
 
 /**
  * Switch for the "Verwachting (model)" layer. The pill itself shows the state
- * (filled accent + check when on) and the model hour ("Model 13:00"); the
+ * (filled accent + check when on) and the model hour ("Verwachting (model)
+ * 13:00"); the
  * caption names it as a model forecast (HARMONIE via Open-Meteo), separate
  * from the KNMI measurements (station bubbles) and the radar.
  */
@@ -63,25 +64,11 @@ export function ModelLayerToggle({
         <span className="model-layer-swatch" aria-hidden>
           7°
         </span>
-        {on ? (
-          <span data-testid="model-layer-toggle-label">
-            <span className={mapFirst ? "max-lg:hidden" : undefined}>Verwachting </span>
-            {mapFirst ? <span className="lg:hidden">Model</span> : null}
-            <span className={mapFirst ? "max-lg:hidden" : undefined}>(model)</span>
-            {hour ? <span className="tabular-nums"> {hour}</span> : null}
-          </span>
-        ) : (
-          <span data-testid="model-layer-toggle-label">
-            {mapFirst ? (
-              <>
-                <span className="max-lg:hidden">Verwachting (model)</span>
-                <span className="lg:hidden">Modelverwachting</span>
-              </>
-            ) : (
-              "Verwachting (model)"
-            )}
-          </span>
-        )}
+        {/* One name in every state and viewport (matches the layer label). */}
+        <span data-testid="model-layer-toggle-label">
+          {MODEL_GRID_LABEL}
+          {hour ? <span className="tabular-nums"> {hour}</span> : null}
+        </span>
       </button>
       <span
         id="model-layer-caption"

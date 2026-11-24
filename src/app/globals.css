@@ -264,10 +264,60 @@ body {
     padding: 0.45rem 0.55rem;
   }
 
+  /* Mobile radar bar, three rows: play controls + full clock; slider;
+     legend + model pill. Every control is a 44×44 tap target. DOM order (pill
+     first) is kept for the tab order; the grid only places it visually. */
   .rain-radar-chrome-overlay--map-first {
     border-radius: 0.65rem;
-    max-height: 7rem;
+    max-height: 9.5rem;
     overflow: hidden;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "controls controls"
+      "legend toggle";
+    align-items: center;
+    column-gap: 0.5rem;
+    row-gap: 0.15rem;
+    padding: 0.35rem 0.55rem;
+  }
+
+  /* Legend row: 44 px hitboxes, drawn as ~34 px chips (transparent 5 px
+     top/bottom border + negative margin), so the bar stays short enough to
+     keep the map visible on small phones. */
+  .rain-radar-chrome-overlay--map-first [data-testid="rain-radar-legend"] button,
+  .rain-radar-chrome-overlay--map-first .model-layer--map-first .model-layer-toggle {
+    min-height: 2.75rem;
+    margin-block: -5px;
+    border: 0;
+    border-block: 5px solid transparent;
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .rain-radar-chrome-overlay--map-first .model-layer--map-first .model-layer-toggle[aria-pressed="true"] {
+    box-shadow: none;
+  }
+
+  .rain-radar-chrome-overlay--map-first > [data-testid="rain-radar-controls"] {
+    grid-area: controls;
+    min-width: 0;
+  }
+
+  .rain-radar-chrome-overlay--map-first > [data-testid="rain-radar-legend"] {
+    grid-area: legend;
+    min-width: 0;
+  }
+
+  .rain-radar-chrome-overlay--map-first > .model-layer--map-first {
+    grid-area: toggle;
+  }
+
+  /* No model pill (e.g. not rendered): the legend takes the whole row. */
+  .rain-radar-chrome-overlay--map-first:not(:has(.model-layer--map-first)) {
+    grid-template-areas:
+      "controls controls"
+      "legend legend";
   }
 
   .rain-radar-chrome-overlay--map-first:has(
@@ -276,8 +326,12 @@ body {
   .rain-radar-chrome-overlay--map-first:has(
       [data-testid="rain-radar-legend"] button[aria-expanded="true"]
     ) {
-    max-height: min(42vh, 14rem);
+    max-height: min(42vh, 15rem);
     overflow: auto;
+    grid-template-areas:
+      "controls controls"
+      "toggle toggle"
+      "legend legend";
   }
 
   .map-first-app[data-sheet-snap="expanded"] .rain-radar-chrome-overlay {
@@ -970,12 +1024,13 @@ body {
 }
 /*
  * "Verwachting (model)" grid labels (A5): deliberately unlike the station
- * bubbles (no fill, dashed square outline, italic, muted) so model values are
- * never mistaken for KNMI measurements. Not interactive.
+ * bubbles (square chip, thin solid edge, italic, grey) so model values are
+ * never mistaken for KNMI measurements. Not interactive. (A dashed edge read
+ * as a loading state, hence solid.)
  */
 .maplibregl-map .maplibregl-marker.model-grid-label {
   padding: 0 4px;
-  border: 1px dashed #6b6b6b;
+  border: 1px solid rgb(0 0 0 / 0.18);
   border-radius: 3px;
   background: rgb(255 255 255 / 0.82);
   color: #555;
@@ -994,11 +1049,11 @@ body {
 
 .model-grid-label {
   padding: 0 4px;
-  border: 1px dashed color-mix(in srgb, var(--muted) 75%, transparent);
+  border: 1px solid rgb(0 0 0 / 0.18);
   border-radius: 3px;
-  background: color-mix(in srgb, var(--card) 72%, transparent);
-  color: var(--muted);
-  font-size: 11px;
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+  color: #555;
+  font-size: 12px;
   font-style: italic;
   font-weight: 500;
   line-height: 16px;
@@ -1054,7 +1109,7 @@ body {
 .model-layer-swatch {
   display: inline-block;
   padding: 0 3px;
-  border: 1px dashed #6b6b6b;
+  border: 1px solid rgb(0 0 0 / 0.18);
   border-radius: 3px;
   color: #555;
   background: #fff;
@@ -1063,14 +1118,12 @@ body {
   line-height: 14px;
 }
 
-/* Mobile radar bar: the pill sits top-right on the play-controls row, so the
-   bar keeps its height (and it is first in the tab order). */
+/* Mobile: the pill is a full 44 px tap target in the legend row. */
 @media (max-width: 1023px) {
-  .rain-radar-chrome-overlay .model-layer--map-first {
-    position: absolute;
-    top: 0.45rem;
-    right: 0.55rem;
-    z-index: 1;
+  .model-layer--map-first .model-layer-toggle {
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
   }
 }
 
@@ -1098,17 +1151,10 @@ body {
     right: auto;
     left: 50%;
     transform: translateX(-50%);
-    bottom: calc(var(--weather-chrome-bottom, 7rem) + 7.75rem);
+    bottom: calc(var(--weather-chrome-bottom, 7rem) + 10.25rem);
   }
 }
 
 
 
-@media (max-width: 1023px) {
-  /* Keep the play-controls row clear of the model pill (top-right). */
-  .rain-radar-chrome-overlay--map-first:has(.model-layer--map-first)
-    [data-testid="rain-radar-controls"]
-    > div:first-child {
-    padding-right: 9rem;
-  }
-}
+

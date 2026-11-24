@@ -10,7 +10,7 @@ import type {
 } from "maplibre-gl";
 
 import { RADAR_NL_BBOX } from "@/lib/radar/constants";
-import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
+import { clampFitPaddingToCanvas, type MapFitPadding } from "@/lib/radar/map-fit-padding";
 import {
   buildMapStyle,
   appZoomToMaplibre,
@@ -49,8 +49,14 @@ import {
   stationObservationSummary,
 } from "@/lib/station/station-popover";
 import type { MapStation } from "@/lib/station/types";
-import { MODEL_GRID_MAX_ZOOM } from "@/lib/model-grid/constants";
-import { modelGridLabel } from "@/lib/model-grid/grid";
+import {
+  MODEL_GRID_MAX_ZOOM,
+  MODEL_GRID_MIN_LABEL_SPACING_PX,
+  MODEL_GRID_STEP_LAT,
+  MODEL_GRID_STEP_LON,
+} from "@/lib/model-grid/constants";
+import { modelGridLabel, modelGridStride, thinModelGrid } from "@/lib/model-grid/grid";
+import { labelHitsPlaceName, MAJOR_PLACE_NAMES } from "@/lib/model-grid/place-names";
 import type { ModelGridValue } from "@/lib/model-grid/types";
 
 /** MapLibre GL JS is lazy-loaded inside the map effect; this is its module type. */
@@ -229,6 +235,41 @@ const NO_MODEL_VALUES: ModelGridValue[] = [];
 const MODEL_LABEL_PADDING_PX = 3;
 
 /** A model grid label: plain text, hidden from assistive tech (see caption). */
+/**
+ * Grid stride so labels sit at least MODEL_GRID_MIN_LABEL_SPACING_PX apart
+ * (narrow viewports only); zooming in brings every point back.
+ */
+function modelGridStrideFor(map: MaplibreMap): 1 | 2 | 4 {
+  const center = map.getCenter();
+  const origin = map.project([center.lng, center.lat]);
+  const east = map.project([center.lng + MODEL_GRID_STEP_LON, center.lat]);
+  const north = map.project([center.lng, center.lat + MODEL_GRID_STEP_LAT]);
+  return modelGridStride(east.x - origin.x, origin.y - north.y, MODEL_GRID_MIN_LABEL_SPACING_PX);
+}
+
+function isNarrowViewport(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
+}
+
+/**
+ * Model values to show: those in view; on a narrow viewport thinned to a
+ * coarser grid and without labels that would cover a major place name.
+ */
+function modelValuesForView(map: MaplibreMap, values: ModelGridValue[]): ModelGridValue[] {
+  const inView = modelValuesInView(values, stationBoundsOf(map), STATION_VIEW_MARGIN);
+  if (!isNarrowViewport()) {
+    return inView;
+  }
+  const thinned = thinModelGrid(inView, modelGridStrideFor(map));
+  const places = MAJOR_PLACE_NAMES.map((place) => ({
+    name: place.name,
+    at: map.project([place.longitude, place.latitude]),
+  }));
+  return thinned.filter(
+    (value) => !labelHitsPlaceName(map.project([value.longitude, value.latitude]), places),
+  );
+}
+
 function createModelLabelElement(): HTMLDivElement {
   const element = document.createElement("div");
   element.className = "model-grid-label";
@@ -351,7 +392,17 @@ function clampViewToNl(
   marker: MaplibreMarker | null,
 ): void {
   map.resize();
-  const pad = fitPadding ?? DEFAULT_FIT_PADDING;
+  const canvas = map.getCanvas();
+  const pad = clampFitPaddingToCanvas(
+    fitPadding ?? DEFAULT_FIT_PADDING,
+    canvas.clientWidth,
+    canvas.clientHeight,
+  );
+  if (!pad) {
+    // 0 px canvas (hidden/collapsed): nothing to frame now; the next resize
+    // or layout change frames NL again.
+    return;
+  }
   const fit = map.cameraForBounds(VIEW_FIT_BOUNDS_LNG_LAT, {
     padding: { top: pad.top, right: pad.right, bottom: pad.bottom, left: pad.left },
   });
@@ -696,9 +747,7 @@ export function RainRadarMap({
       modelZoomHiddenRef.current = zoomHidden;
       onModelZoomHiddenChangeRef.current?.(zoomHidden);
     }
-    const inView = zoomHidden
-      ? []
-      : modelValuesInView(modelValuesRef.current, stationBoundsOf(map), STATION_VIEW_MARGIN);
+    const inView = zoomHidden ? [] : modelValuesForView(map, modelValuesRef.current);
     const desired = new Map(inView.map((value) => [value.id, value]));
     for (const [id, marker] of modelMarkersRef.current) {
       if (!desired.has(id)) {
