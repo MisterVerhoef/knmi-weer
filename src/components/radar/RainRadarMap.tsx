@@ -153,7 +153,17 @@ function createStationMarkerElement(): StationMarkerElements {
   const arrow = document.createElement("span");
   arrow.className = "station-marker__arrow";
   arrow.setAttribute("aria-hidden", "true");
-  arrow.textContent = "\u2191";
+  // 12 px SVG arrow (pointing up; rotated to where the wind blows to).
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 12 12");
+  svg.setAttribute("width", "12");
+  svg.setAttribute("height", "12");
+  svg.setAttribute("focusable", "false");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M6 1 L10.5 7 H7.4 V11 H4.6 V7 H1.5 Z");
+  path.setAttribute("fill", "currentColor");
+  svg.append(path);
+  arrow.append(svg);
   const temp = document.createElement("span");
   temp.className = "station-marker__temp";
   temp.setAttribute("aria-hidden", "true");
@@ -678,6 +688,12 @@ export function RainRadarMap({
     }
   }, []);
 
+  const handleZoomStart = useCallback(() => {
+    if (popoverStationRef.current) {
+      closePopover(false);
+    }
+  }, [closePopover]);
+
   const handleMapClick = useCallback(() => {
     if (popoverStationRef.current) {
       closePopover(true);
@@ -788,6 +804,8 @@ export function RainRadarMap({
       map.on("moveend", scheduleStationSync);
       map.on("zoomend", scheduleStationSync);
       map.on("click", handleMapClick);
+      // Zooming moves the bubble away from the popover: close it.
+      map.on("zoomstart", handleZoomStart);
 
       map.on("load", () => {
         if (!map) {
@@ -883,6 +901,7 @@ export function RainRadarMap({
         map.off("moveend", scheduleStationSync);
         map.off("zoomend", scheduleStationSync);
         map.off("click", handleMapClick);
+        map.off("zoomstart", handleZoomStart);
         map.remove();
       }
       mapRef.current = null;
@@ -898,7 +917,7 @@ export function RainRadarMap({
       setPopoverHost(null);
       setMapState(null);
     };
-  }, [scheduleStationSync, handleMapClick, syncStationMarkers]);
+  }, [scheduleStationSync, handleMapClick, handleZoomStart, syncStationMarkers]);
 
   useEffect(() => {
     const map = mapState;
@@ -1029,9 +1048,15 @@ export function RainRadarMap({
   }, [stations, syncStationMarkers]);
 
   // Reflect the selected station on the existing markers (no rebuild).
+  // A selection change from outside the map (e.g. "Terug naar dichtstbijzijnde"
+  // in the panel) closes a popover that belongs to another station.
   useEffect(() => {
+    const open = popoverStationRef.current;
+    if (open && open.id !== selectedStationId) {
+      closePopover(false);
+    }
     syncStationMarkers();
-  }, [selectedStationId, syncStationMarkers]);
+  }, [selectedStationId, syncStationMarkers, closePopover]);
 
   // Measure + place the popover once it is rendered (and on host/map ready).
   useLayoutEffect(() => {
