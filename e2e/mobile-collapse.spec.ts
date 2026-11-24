@@ -276,8 +276,12 @@ test.describe("48h hour cards on mobile show Beaufort", () => {
     const fits = await wind.first().evaluate((el) => {
       const card = el.closest("article")!.getBoundingClientRect();
       const box = el.getBoundingClientRect();
-      return box.height < 24 && box.left >= card.left && box.right <= card.right;
+      return { h: box.height, l: box.left - card.left, r: card.right - box.right, w: box.width, cw: card.width, sw: el.scrollWidth };
     });
-    expect(fits).toBe(true);
+    // One line (icon is 24 px high), inside the card, nothing clipped.
+    expect(fits.h).toBeLessThanOrEqual(28);
+    expect(fits.l).toBeGreaterThanOrEqual(0);
+    expect(fits.r).toBeGreaterThanOrEqual(0);
+    expect(fits.sw).toBeLessThanOrEqual(Math.ceil(fits.w));
   });
 });
