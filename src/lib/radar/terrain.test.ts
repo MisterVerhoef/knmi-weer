@@ -5,6 +5,8 @@ import {
   isDistantPitchedLabel,
   mapAttributionFor,
   TERRAIN_MIN_ZOOM,
+  BUILDINGS_MIN_ZOOM,
+  buildingsShouldBeActive,
   terrainShouldBeActive,
 } from "@/lib/radar/terrain";
 
@@ -50,5 +52,20 @@ describe("isDistantPitchedLabel", () => {
 
   it("does nothing with an empty viewport", () => {
     expect(isDistantPitchedLabel(0, 0, 50)).toBe(false);
+  });
+});
+
+describe("buildingsShouldBeActive", () => {
+  it("is off in 2D and off in 3D below the building zoom", () => {
+    expect(buildingsShouldBeActive({ map3d: false, zoom: 16 })).toBe(false);
+    expect(buildingsShouldBeActive({ map3d: true, zoom: 13 })).toBe(false);
+    expect(buildingsShouldBeActive({ map3d: true, zoom: BUILDINGS_MIN_ZOOM - 0.1 })).toBe(
+      false,
+    );
+  });
+
+  it("is on in 3D from the building zoom upward", () => {
+    expect(buildingsShouldBeActive({ map3d: true, zoom: BUILDINGS_MIN_ZOOM })).toBe(true);
+    expect(buildingsShouldBeActive({ map3d: true, zoom: 16 })).toBe(true);
   });
 });

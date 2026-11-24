@@ -28,6 +28,7 @@ import {
   RADAR_MAP_FIT_BOUNDS,
   RADAR_MAP_FIT_MAX_ZOOM,
   RADAR_MAP_MAX_ZOOM,
+  RADAR_MAP_MAX_ZOOM_3D,
   RADAR_MAP_MIN_ZOOM,
 } from "@/lib/radar/map-view";
 import { layoutStationMarkers, type Box } from "@/lib/station/marker-layout";
@@ -68,13 +69,22 @@ import {
 import { isDaylight } from "@/lib/weather/daylight";
 import { createWeatherGlyphSvg } from "@/components/icons/weather-glyphs";
 import { applyMap3dMode, MAP_3D_KEY } from "@/lib/radar/map-3d";
-import { isDistantPitchedLabel, mapAttributionFor, terrainShouldBeActive } from "@/lib/radar/terrain";
+import {
+  buildingsShouldBeActive,
+  isDistantPitchedLabel,
+  mapAttributionFor,
+  TERRAIN_MIN_ZOOM,
+  terrainShouldBeActive,
+} from "@/lib/radar/terrain";
 import { usePersistentFlag } from "@/lib/use-persistent-flag";
 
 import { Map3dControl } from "./map-3d-control";
+import { MapRecenterControl } from "./map-recenter-control";
 import {
   mountTerrainOverlay,
   unmountTerrainOverlay,
+  updateTerrainOverlay,
+  type OverlayLayerFlags,
   type TerrainOverlayHandle,
 } from "./terrain-overlay";
 import { WeatherConditionIcon } from "@/components/icons/WeatherIcons";
@@ -609,6 +619,13 @@ export function RainRadarMap({
   const attribControlRef = useRef<InstanceType<MaplibreModule["AttributionControl"]> | null>(null);
   const attribHtmlRef = useRef(mapAttributionFor(false));
   const map3dControlRef = useRef<Map3dControl | null>(null);
+  const recenterControlRef = useRef<MapRecenterControl | null>(null);
+  const recenterRef = useRef<() => void>(() => {});
+  const overlayFlagsRef = useRef<OverlayLayerFlags>({ terrain: false, buildings: false });
+  const placeNameRef = useRef(placeName);
+  placeNameRef.current = placeName;
+  const locationRef = useRef({ latitude, longitude });
+  locationRef.current = { latitude, longitude };
   const toggleMap3dRef = useRef(() => setMap3d((value) => !value));
   const map3dAppliedRef = useRef(false);
   const markerRef = useRef<MaplibreMarker | null>(null);
@@ -726,18 +743,64 @@ export function RainRadarMap({
     toggleMap3dRef.current = () => setMap3d((value) => !value);
   }, [setMap3d]);
 
+  useEffect(() => {
+    recenterRef.current = () => {
+      const map = mapRef.current;
+      const { latitude: lat, longitude: lon } = locationRef.current;
+      if (!map || !placeNameRef.current) {
+        return;
+      }
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const target = { center: [lon, lat] as [number, number] };
+      if (reducedMotion) {
+        map.jumpTo(target);
+      } else {
+        map.easeTo({ ...target, duration: 400 });
+      }
+    };
+  }, []);
+
   const syncTerrainLayer = useCallback((map: MaplibreMap) => {
+    const overlayCallbacks = {
+      onTerrainTileLoad: () => {
+        if (containerRef.current) {
+          containerRef.current.dataset.terrainReady = "true";
+        }
+      },
+      onBuildingsTileLoad: () => {
+        if (containerRef.current) {
+          containerRef.current.dataset.buildingsReady = "true";
+        }
+      },
+      onTerrainError: () => {
+        if (containerRef.current && containerRef.current.dataset.terrain === "on") {
+          containerRef.current.dataset.terrain = "error";
+        }
+      },
+      onBuildingsError: () => {
+        if (containerRef.current && containerRef.current.dataset.buildings === "on") {
+          containerRef.current.dataset.buildings = "error";
+        }
+      },
+    };
     const zoom = maplibreZoomToApp(map.getZoom());
-    const active = terrainShouldBeActive({ map3d: map3dRef.current, zoom });
+    const map3dOn = map3dRef.current;
+    const terrainOn = terrainShouldBeActive({ map3d: map3dOn, zoom });
+    const buildingsOn = buildingsShouldBeActive({ map3d: map3dOn, zoom });
     const container = containerRef.current;
     if (container) {
-      container.dataset.terrain = active ? "on" : "off";
-      if (!active) {
+      container.dataset.terrain = terrainOn ? "on" : "off";
+      container.dataset.buildings = buildingsOn ? "on" : "off";
+      if (!terrainOn) {
         delete container.dataset.terrainReady;
       }
+      if (!buildingsOn) {
+        delete container.dataset.buildingsReady;
+      }
     }
+    recenterControlRef.current?.setVisible(Boolean(placeNameRef.current) && zoom >= TERRAIN_MIN_ZOOM);
     const maplibre = maplibreRef.current;
-    const nextAttribution = mapAttributionFor(active);
+    const nextAttribution = mapAttributionFor(terrainOn || buildingsOn);
     if (
       maplibre &&
       attribControlRef.current &&
@@ -752,30 +815,27 @@ export function RainRadarMap({
       attribControlRef.current = next;
       attribHtmlRef.current = nextAttribution;
     }
-    if (!active) {
+    const flags: OverlayLayerFlags = { terrain: terrainOn, buildings: buildingsOn };
+    const anyLayer = terrainOn || buildingsOn;
+    if (!anyLayer) {
       terrainWantedRef.current = false;
+      overlayFlagsRef.current = flags;
       if (terrainOverlayRef.current) {
         unmountTerrainOverlay(terrainOverlayRef.current);
         terrainOverlayRef.current = null;
       }
       return;
     }
+    terrainWantedRef.current = true;
+    const prev = overlayFlagsRef.current;
+    overlayFlagsRef.current = flags;
     if (terrainOverlayRef.current) {
+      if (prev.terrain !== flags.terrain || prev.buildings !== flags.buildings) {
+        void updateTerrainOverlay(terrainOverlayRef.current, flags, overlayCallbacks);
+      }
       return;
     }
-    terrainWantedRef.current = true;
-    void mountTerrainOverlay(map, {
-      onTileLoad: () => {
-        if (containerRef.current) {
-          containerRef.current.dataset.terrainReady = "true";
-        }
-      },
-      onError: () => {
-        if (containerRef.current && containerRef.current.dataset.terrain === "on") {
-          containerRef.current.dataset.terrain = "error";
-        }
-      },
-    }).then((handle) => {
+    void mountTerrainOverlay(map, flags, overlayCallbacks).then((handle) => {
       if (!terrainWantedRef.current || mapRef.current !== map) {
         unmountTerrainOverlay(handle);
         return;
@@ -792,6 +852,12 @@ export function RainRadarMap({
       return;
     }
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const maxAppZoom = map3d ? RADAR_MAP_MAX_ZOOM_3D : RADAR_MAP_MAX_ZOOM;
+    const maxMlZoom = appZoomToMaplibre(maxAppZoom);
+    if (!map3d && map.getZoom() > maxMlZoom + 1e-6) {
+      map.jumpTo({ zoom: maxMlZoom });
+    }
+    map.setMaxZoom(maxMlZoom);
     applyMap3dMode(map, map3d, { reducedMotion, animate: map3dAppliedRef.current });
     map3dAppliedRef.current = true;
     map3dControlRef.current?.setOn(map3d);
@@ -1133,6 +1199,9 @@ export function RainRadarMap({
       const map3dControl = new Map3dControl(() => toggleMap3dRef.current());
       map3dControlRef.current = map3dControl;
       map.addControl(map3dControl, "top-right");
+      const recenterControl = new MapRecenterControl(() => recenterRef.current());
+      recenterControlRef.current = recenterControl;
+      map.addControl(recenterControl, "top-right");
       const attribution = new maplibregl.AttributionControl({
         compact: false,
         customAttribution: MAP_ATTRIBUTION,

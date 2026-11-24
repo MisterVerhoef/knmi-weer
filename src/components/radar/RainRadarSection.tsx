@@ -23,7 +23,6 @@ import { usePersistentFlag } from "@/lib/use-persistent-flag";
 import { stationsObservationIsStale } from "@/lib/station/map-stations";
 import type { MapStation, StationsResponse } from "@/lib/station/types";
 
-import { MODEL_GRID_ZOOM_HINT } from "@/lib/model-grid/constants";
 import {
   modelGridHourIndex,
   modelGridSummary,
@@ -903,11 +902,6 @@ export function RainRadarSection({
                 <RainRadarLegend mapFirst />
               </div>
             )
-          ) : null}
-          {modelLayerOn && modelZoomHidden && !hideMapChrome ? (
-            <p className="model-zoom-hint" data-testid="model-zoom-hint">
-              {MODEL_GRID_ZOOM_HINT}
-            </p>
           ) : null}
         </div>
         <div className="map-first-map-surface">{mapNode}</div>

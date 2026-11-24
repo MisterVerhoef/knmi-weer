@@ -72,10 +72,14 @@ export function ModelLayerToggle({
       </button>
       <span
         id="model-layer-caption"
-        className={`min-w-0 text-[var(--muted)] ${mapFirst ? "max-lg:hidden" : ""}`}
+        className={`min-w-0 text-[var(--muted)] ${mapFirst && !zoomHidden ? "max-lg:hidden" : ""}`}
         data-testid="model-layer-caption"
       >
-        {caption}
+        {on && status === "ready" && zoomHidden ? (
+          <span data-testid="model-zoom-hint">{caption}</span>
+        ) : (
+          caption
+        )}
       </span>
       <span className="sr-only" role="status" data-testid="model-layer-summary">
         {on && status === "ready" && summary
