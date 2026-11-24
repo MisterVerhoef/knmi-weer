@@ -39,9 +39,9 @@ export function ModelLayerToggle({
   const caption = !on
     ? "Temperatuur volgens het weermodel"
     : status === "loading"
-      ? "Modelverwachting laden…"
+      ? "Verwachting (model) laden…"
       : status === "unavailable"
-        ? "Modelverwachting tijdelijk niet beschikbaar"
+        ? "Verwachting (model) tijdelijk niet beschikbaar"
         : zoomHidden
           ? MODEL_GRID_ZOOM_HINT
           : "HARMONIE-uurwaarde · geen meting";
