@@ -38,6 +38,6 @@ export type ModelGridValue = {
   temperatureC: number;
   /** WMO weather code for that hour, null when the model has none. */
   weatherCode: number | null;
-  /** Daylight at that point and hour (null: unknown, treat as day). */
+  /** Daylight at that point and hour (null: unknown, checked via sun elevation). */
   isDay: boolean | null;
 };

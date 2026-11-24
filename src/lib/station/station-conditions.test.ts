@@ -37,11 +37,18 @@ describe("nearestModelCondition", () => {
     expect(nearestModelCondition(54.9, 4.0, grid)).toBeNull();
   });
 
-  it("treats an unknown is_day as day", () => {
+  it("falls back to a sun-elevation check when is_day is unknown (never assumes day)", () => {
     const [point] = grid;
+    const unknown = [{ ...point!, isDay: null }];
+    // 12:00 UTC = 13:00 in the Netherlands: day. 22:00 UTC = 23:00: night.
     expect(
-      nearestModelCondition(52.1, 5.1, [{ ...point!, isDay: null }])?.isDay,
+      nearestModelCondition(52.1, 5.1, unknown, undefined, new Date("2026-11-24T12:00:00Z"))
+        ?.isDay,
     ).toBe(true);
+    expect(
+      nearestModelCondition(52.1, 5.1, unknown, undefined, new Date("2026-11-24T22:00:00Z"))
+        ?.isDay,
+    ).toBe(false);
   });
 });
 
@@ -50,5 +57,16 @@ describe("withModelConditions", () => {
     const list = [station];
     expect(withModelConditions(list, [])).toBe(list);
     expect(withModelConditions(list, grid)[0]?.condition?.code).toBe(95);
+  });
+
+  it("passes the model valid time through to the condition", () => {
+    const [withTime] = withModelConditions([station], grid, "2026-11-24T12:00:00.000Z");
+    expect(withTime?.condition).toEqual({
+      code: 95,
+      isDay: true,
+      source: "model",
+      validTime: "2026-11-24T12:00:00.000Z",
+    });
+    expect(withModelConditions([station], grid)[0]?.condition?.validTime).toBeNull();
   });
 });

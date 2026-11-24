@@ -23,6 +23,8 @@ export type StationObservationSummary = {
   precipitationLastHour: string | null;
   /** Weather picture of the nearest model point, e.g. "Onweer", or null. */
   condition: string | null;
+  /** Model valid time of that picture in Europe/Amsterdam, e.g. "14:00", or null. */
+  conditionTime: string | null;
 };
 
 export function stationObservationSummary(
@@ -60,6 +62,9 @@ export function stationObservationSummary(
           const text = weatherConditionText(station.condition.code, station.condition.isDay);
           return text.charAt(0).toUpperCase() + text.slice(1);
         })()
+      : null,
+    conditionTime: station.condition?.validTime
+      ? formatAmsterdamClock(station.condition.validTime)
       : null,
   };
 }

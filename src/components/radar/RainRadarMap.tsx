@@ -52,6 +52,7 @@ import type { MapStation } from "@/lib/station/types";
 import {
   MODEL_GRID_MAX_ZOOM,
   MODEL_GRID_MIN_LABEL_SPACING_PX,
+  MODEL_GRID_MIN_LABEL_SPACING_WIDE_PX,
   MODEL_GRID_STEP_LAT,
   MODEL_GRID_STEP_LON,
 } from "@/lib/model-grid/constants";
@@ -64,6 +65,7 @@ import {
   weatherGlyphFor,
   type WeatherGlyphKind,
 } from "@/lib/weather/weather-code";
+import { isDaylight } from "@/lib/weather/daylight";
 import { createWeatherGlyphSvg } from "@/components/icons/weather-glyphs";
 import { WeatherConditionIcon } from "@/components/icons/WeatherIcons";
 
@@ -155,6 +157,8 @@ type StationMarkerElements = {
 
 /** Weather pictogram size on map markers (px). */
 const MARKER_GLYPH_PX = 16;
+/** Weather pictogram size on model grid labels (px): smaller, they are background. */
+const MODEL_LABEL_GLYPH_PX = 12;
 
 /** Glyph for a marker condition, or null without one. */
 function markerGlyph(condition: { code: number; isDay: boolean } | null | undefined) {
@@ -162,11 +166,15 @@ function markerGlyph(condition: { code: number; isDay: boolean } | null | undefi
 }
 
 /** Swap the pictogram only when the glyph changes (markers re-sync often). */
-function setMarkerGlyph(host: HTMLElement, glyph: WeatherGlyphKind | null): void {
+function setMarkerGlyph(
+  host: HTMLElement,
+  glyph: WeatherGlyphKind | null,
+  sizePx: number = MARKER_GLYPH_PX,
+): void {
   const next = glyph ?? "";
   if (host.dataset.glyph !== next) {
     host.dataset.glyph = next;
-    host.replaceChildren(...(glyph ? [createWeatherGlyphSvg(glyph, MARKER_GLYPH_PX)] : []));
+    host.replaceChildren(...(glyph ? [createWeatherGlyphSvg(glyph, sizePx)] : []));
   }
   host.hidden = glyph === null;
 }
@@ -272,15 +280,15 @@ const MODEL_LABEL_PADDING_PX = 3;
 
 /** A model grid label: plain text, hidden from assistive tech (see caption). */
 /**
- * Grid stride so labels sit at least MODEL_GRID_MIN_LABEL_SPACING_PX apart
- * (narrow viewports only); zooming in brings every point back.
+ * Grid stride so labels sit at least `minSpacingPx` apart; zooming in brings
+ * every point back.
  */
-function modelGridStrideFor(map: MaplibreMap): 1 | 2 | 4 {
+function modelGridStrideFor(map: MaplibreMap, minSpacingPx: number): 1 | 2 | 4 {
   const center = map.getCenter();
   const origin = map.project([center.lng, center.lat]);
   const east = map.project([center.lng + MODEL_GRID_STEP_LON, center.lat]);
   const north = map.project([center.lng, center.lat + MODEL_GRID_STEP_LAT]);
-  return modelGridStride(east.x - origin.x, origin.y - north.y, MODEL_GRID_MIN_LABEL_SPACING_PX);
+  return modelGridStride(east.x - origin.x, origin.y - north.y, minSpacingPx);
 }
 
 function isNarrowViewport(): boolean {
@@ -288,15 +296,20 @@ function isNarrowViewport(): boolean {
 }
 
 /**
- * Model values to show: those in view; on a narrow viewport thinned to a
- * coarser grid and without labels that would cover a major place name.
+ * Model values to show: those in view, thinned to a coarser grid so labels sit
+ * far enough apart on every viewport (wider minimum on wide viewports); on a
+ * narrow viewport also without labels that would cover a major place name.
  */
 function modelValuesForView(map: MaplibreMap, values: ModelGridValue[]): ModelGridValue[] {
   const inView = modelValuesInView(values, stationBoundsOf(map), STATION_VIEW_MARGIN);
-  if (!isNarrowViewport()) {
-    return inView;
+  const narrow = isNarrowViewport();
+  const minSpacingPx = narrow
+    ? MODEL_GRID_MIN_LABEL_SPACING_PX
+    : MODEL_GRID_MIN_LABEL_SPACING_WIDE_PX;
+  const thinned = thinModelGrid(inView, modelGridStrideFor(map, minSpacingPx));
+  if (!narrow) {
+    return thinned;
   }
-  const thinned = thinModelGrid(inView, modelGridStrideFor(map));
   const places = MAJOR_PLACE_NAMES.map((place) => ({
     name: place.name,
     at: map.project([place.longitude, place.latitude]),
@@ -324,15 +337,17 @@ function createModelLabelElement(): HTMLDivElement {
 function applyModelLabel(element: HTMLDivElement, value: ModelGridValue): void {
   const [icon, text] = element.children as unknown as [HTMLSpanElement, HTMLSpanElement];
   text.textContent = modelGridLabel(value.temperatureC);
+  // Unknown is_day is never assumed to be day: sun-elevation safety net.
+  const isDay = value.isDay ?? isDaylight(value.latitude, value.longitude, new Date());
   const glyph = markerGlyph(
-    value.weatherCode === null ? null : { code: value.weatherCode, isDay: value.isDay ?? true },
+    value.weatherCode === null ? null : { code: value.weatherCode, isDay },
   );
-  setMarkerGlyph(icon, glyph);
+  setMarkerGlyph(icon, glyph, MODEL_LABEL_GLYPH_PX);
   element.dataset.condition = glyph ?? "";
   element.title =
     value.weatherCode === null
       ? ""
-      : `${modelGridLabel(value.temperatureC)}, ${weatherConditionText(value.weatherCode, value.isDay ?? true)} (model)`;
+      : `${modelGridLabel(value.temperatureC)}, ${weatherConditionText(value.weatherCode, isDay)} (model)`;
 }
 
 /** Grid values inside the view bounds expanded by `marginRatio`. */
@@ -1407,7 +1422,10 @@ export function RainRadarMap({
                 ) : null}
                 {popoverSummary.condition && popoverStation.condition ? (
                   <div className="station-popover__row" data-testid="station-popover-condition">
-                    <dt>Weerbeeld (model)</dt>
+                    <dt>
+                      Weerbeeld (model
+                      {popoverSummary.conditionTime ? `, ${popoverSummary.conditionTime}` : ""})
+                    </dt>
                     <dd className="station-popover__condition">
                       <WeatherConditionIcon
                         kind={describeWeather(popoverStation.condition.code).icon}

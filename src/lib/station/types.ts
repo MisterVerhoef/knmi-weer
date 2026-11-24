@@ -104,6 +104,8 @@ export type MarkerCondition = {
   code: number;
   isDay: boolean;
   source: "model";
+  /** Model valid time (ISO, UTC) of the hour this condition is for. */
+  validTime?: string | null;
 };
 
 export type MapStation = {

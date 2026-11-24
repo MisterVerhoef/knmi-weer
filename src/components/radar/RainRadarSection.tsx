@@ -656,8 +656,9 @@ export function RainRadarSection({
   );
   const modelValues = modelLayerOn ? modelHourValues : NO_MODEL_VALUES;
   const mapStations = useMemo(
-    () => withModelConditions(stationsData?.stations ?? NO_STATIONS, modelHourValues),
-    [stationsData, modelHourValues],
+    () =>
+      withModelConditions(stationsData?.stations ?? NO_STATIONS, modelHourValues, modelValidTime),
+    [stationsData, modelHourValues, modelValidTime],
   );
   const modelStatus: ModelLayerStatus = !modelLayerOn
     ? "off"

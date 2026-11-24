@@ -271,27 +271,89 @@ export async function registerStationsMock(
  * Coarse model grid (same shape as /api/model-grid) whose hourly times always
  * include "now": 0.3° x 0.2° over the Netherlands, 3 hours from this hour.
  */
-/** Cycled over the mock grid so every pictogram shows up somewhere. */
+/** Cycled far away from Amsterdam so every pictogram still shows up somewhere. */
 const MOCK_WEATHER_CODES = [0, 2, 3, 61, 81, 95, 45, 73];
 
-export function mockModelGridResponse() {
+/** Reference point of the "Nu" card (Amsterdam). */
+const MOCK_AMSTERDAM = { latitude: 52.37, longitude: 4.9 };
+
+export type MockModelGridOptions = {
+  /** Force night: isDay = 0 for every hour (for day/night pictogram tests). */
+  forceNight?: boolean;
+  /**
+   * Weather code per grid point. Default: spatially coherent — the same code as
+   * the "Nu" card (mockForecast.current) around Amsterdam, varied only far away.
+   */
+  weatherCodeFor?: (latitude: number, longitude: number, index: number) => number;
+};
+
+/** Hour of an ISO time in Europe/Amsterdam (0–23). */
+function amsterdamHourOf(iso: string): number {
+  return Number(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Amsterdam",
+      hour: "2-digit",
+      hourCycle: "h23",
+    }).format(new Date(iso)),
+  );
+}
+
+/**
+ * Mock is_day per hour: realistic for the Netherlands in November — light
+ * roughly between 08:00 and 16:00 Europe/Amsterdam, dark otherwise.
+ */
+function mockIsDay(iso: string): 0 | 1 {
+  const hour = amsterdamHourOf(iso);
+  return hour >= 8 && hour < 16 ? 1 : 0;
+}
+
+/** Rough distance in km (equirectangular, plenty for a mock). */
+function approxDistanceKm(
+  lat1: number,
+  lon1: number,
+  lat2: number,
+  lon2: number,
+): number {
+  const dLat = (lat2 - lat1) * 111;
+  const dLon = (lon2 - lon1) * 111 * Math.cos((lat1 * Math.PI) / 180);
+  return Math.hypot(dLat, dLon);
+}
+
+export function mockModelGridResponse(options: MockModelGridOptions = {}) {
   const hourMs = 60 * 60 * 1000;
   const firstHour = Math.floor(Date.now() / hourMs) * hourMs;
   const times = [0, 1, 2].map((i) => new Date(firstHour + i * hourMs).toISOString());
+  const isDay = options.forceNight ? [0, 0, 0] : times.map((time) => mockIsDay(time));
+  const weatherCodeFor =
+    options.weatherCodeFor ??
+    ((latitude: number, longitude: number, index: number): number => {
+      const km = approxDistanceKm(
+        latitude,
+        longitude,
+        MOCK_AMSTERDAM.latitude,
+        MOCK_AMSTERDAM.longitude,
+      );
+      // Around Amsterdam the grid agrees with the "Nu" card (Bewolkt); only far
+      // away the codes vary, so the map and the card never contradict.
+      return km <= 120
+        ? mockForecast.current.weatherCode
+        : MOCK_WEATHER_CODES[index % MOCK_WEATHER_CODES.length]!;
+    });
   const points = [];
   for (let row = 0; row <= 15; row++) {
     for (let col = 0; col <= 13; col++) {
       const latitude = Math.round((50.7 + row * 0.2) * 100) / 100;
       const longitude = Math.round((3.3 + col * 0.3) * 100) / 100;
       const base = 4 + col * 0.3 - row * 0.2;
+      // One code per point for all hours: spatially and temporally coherent.
+      const weatherCode = weatherCodeFor(latitude, longitude, row * 100 + col);
       points.push({
         id: `${latitude.toFixed(2)}_${longitude.toFixed(2)}`,
         latitude,
         longitude,
         values: [base, base + 1, base + 2].map((v) => Math.round(v * 10) / 10),
-        // Varied weather: thunder in the south-west, rain, showers, clear.
-        weatherCodes: [0, 1, 2].map(() => MOCK_WEATHER_CODES[(row + col) % MOCK_WEATHER_CODES.length]!),
-        isDay: [1, 1, 1],
+        weatherCodes: [weatherCode, weatherCode, weatherCode],
+        isDay,
       });
     }
   }
@@ -310,7 +372,7 @@ export function mockModelGridResponse() {
 
 export async function registerModelGridMock(
   page: Page,
-  options: { counter?: { count: number }; status?: number } = {},
+  options: { counter?: { count: number }; status?: number; grid?: MockModelGridOptions } = {},
 ) {
   await page.route("**/api/model-grid", async (route) => {
     if (options.counter) {
@@ -322,7 +384,7 @@ export async function registerModelGridMock(
       contentType: "application/json",
       body:
         status === 200
-          ? JSON.stringify(mockModelGridResponse())
+          ? JSON.stringify(mockModelGridResponse(options.grid ?? {}))
           : JSON.stringify({ error: { code: "upstream_error", message: "x" } }),
     });
   });

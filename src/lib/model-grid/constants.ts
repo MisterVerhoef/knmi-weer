@@ -45,3 +45,9 @@ export const MODEL_GRID_ZOOM_HINT = "Zoom uit voor het modelraster" as const;
  * viewport. Closer than this, only every second grid point (per axis) shows.
  */
 export const MODEL_GRID_MIN_LABEL_SPACING_PX = 60;
+
+/**
+ * Minimum on-screen distance between neighbouring labels on a wide viewport
+ * (desktop): the map is bigger, so the grid is thinned there too (~70 px).
+ */
+export const MODEL_GRID_MIN_LABEL_SPACING_WIDE_PX = 70;
