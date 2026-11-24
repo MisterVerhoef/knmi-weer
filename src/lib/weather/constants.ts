@@ -30,6 +30,7 @@ export const HOURLY_PARAMS = [
   "wind_direction_10m",
   "cloud_cover",
   "weather_code",
+  "is_day",
 ] as const;
 
 export const CURRENT_PARAMS = [...HOURLY_PARAMS] as const;

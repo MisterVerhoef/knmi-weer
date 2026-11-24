@@ -111,3 +111,32 @@ describe("thinModelGrid", () => {
     expect(thinModelGrid(points, 2)).toEqual(thinned);
   });
 });
+
+describe("modelGridValuesAt weather picture", () => {
+  it("passes the hour's weather code and day flag through", () => {
+    const [value] = modelGridValuesAt(
+      {
+        points: [
+          {
+            id: "p",
+            latitude: 52,
+            longitude: 5,
+            values: [3, 4],
+            weatherCodes: [61, 95],
+            isDay: [1, 0],
+          },
+        ],
+      },
+      1,
+    );
+    expect(value).toMatchObject({ temperatureC: 4, weatherCode: 95, isDay: false });
+  });
+
+  it("uses null for older payloads without weather fields", () => {
+    const [value] = modelGridValuesAt(
+      { points: [{ id: "p", latitude: 52, longitude: 5, values: [3] }] },
+      0,
+    );
+    expect(value).toMatchObject({ weatherCode: null, isDay: null });
+  });
+});

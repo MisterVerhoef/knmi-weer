@@ -7,6 +7,7 @@ import {
 } from "@/lib/weather/format";
 
 import type { MapStation } from "./types";
+import { weatherConditionText } from "@/lib/weather/weather-code";
 
 /**
  * Display strings for the station popover (all Dutch, Europe/Amsterdam).
@@ -20,6 +21,8 @@ export type StationObservationSummary = {
   wind: string | null;
   /** Precipitation of the last hour, e.g. "0,2 mm", or null. */
   precipitationLastHour: string | null;
+  /** Weather picture of the nearest model point, e.g. "Onweer", or null. */
+  condition: string | null;
 };
 
 export function stationObservationSummary(
@@ -52,6 +55,12 @@ export function stationObservationSummary(
     temperature,
     wind,
     precipitationLastHour,
+    condition: station.condition
+      ? (() => {
+          const text = weatherConditionText(station.condition.code, station.condition.isDay);
+          return text.charAt(0).toUpperCase() + text.slice(1);
+        })()
+      : null,
   };
 }
 

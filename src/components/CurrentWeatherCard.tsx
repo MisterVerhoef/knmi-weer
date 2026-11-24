@@ -67,6 +67,7 @@ export function CurrentWeatherCard({
         >
           <WeatherConditionIcon
             kind={weather.icon}
+            isDay={current.isDay ?? true}
             className="text-[var(--accent)]"
           />
           <span className="text-lg font-medium">{weather.label}</span>

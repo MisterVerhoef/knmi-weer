@@ -27,6 +27,8 @@ export type WeatherConditions = {
   windDirection10m: number;
   cloudCover: number;
   weatherCode: number;
+  /** Daylight (Open-Meteo is_day); absent in older cached responses. */
+  isDay?: boolean;
 };
 
 export type WeatherForecastResponse = {
@@ -52,6 +54,7 @@ export type OpenMeteoForecastPayload = {
     wind_direction_10m?: number;
     cloud_cover?: number;
     weather_code?: number;
+    is_day?: number;
   };
   hourly?: {
     time?: string[];
@@ -61,5 +64,6 @@ export type OpenMeteoForecastPayload = {
     wind_direction_10m?: (number | null)[];
     cloud_cover?: (number | null)[];
     weather_code?: (number | null)[];
+    is_day?: (number | null)[];
   };
 };

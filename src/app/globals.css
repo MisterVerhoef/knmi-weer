@@ -852,6 +852,25 @@ body {
   display: none;
 }
 
+/* Weather pictogram (nearest model point) left of the temperature. */
+.station-marker__icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  /* Keep the chip as tall as a text-only chip. */
+  margin: -1px 3px -1px -2px;
+}
+
+.station-marker__icon svg {
+  display: block;
+}
+
+.station-marker__icon[hidden],
+.station-marker--dot .station-marker__icon {
+  display: none;
+}
+
 .station-marker--wind {
   font-weight: 500;
   color: var(--muted);
@@ -1061,6 +1080,27 @@ body {
   white-space: nowrap;
   pointer-events: none;
   user-select: none;
+}
+
+.station-popover__condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.model-grid-label__icon {
+  display: inline-flex;
+  vertical-align: -3px;
+  margin-right: 2px;
+  margin-left: -1px;
+}
+
+.model-grid-label__icon[hidden] {
+  display: none;
+}
+
+.model-grid-label__icon svg {
+  display: block;
 }
 
 .model-grid-label--hidden {

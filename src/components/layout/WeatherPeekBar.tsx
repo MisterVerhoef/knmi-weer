@@ -32,6 +32,7 @@ export function WeatherPeekBar({ placeName, forecast }: WeatherPeekBarProps) {
         >
           <WeatherConditionIcon
             kind={weather.icon}
+            isDay={forecast.current.isDay ?? true}
             className="shrink-0 text-[var(--accent)]"
           />
           <span>{weather.label}</span>

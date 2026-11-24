@@ -10,7 +10,7 @@ import {
   MODEL_GRID_CACHE_SECONDS,
   MODEL_GRID_FETCH_TIMEOUT_MS,
   MODEL_GRID_FORECAST_HOURS,
-  MODEL_GRID_VARIABLE,
+  MODEL_GRID_HOURLY_FIELDS,
 } from "./constants";
 import { buildModelGridCoordinates, type GridCoordinate } from "./grid";
 import type { ModelGridErrorCode, ModelGridResponse } from "./types";
@@ -31,6 +31,8 @@ type OpenMeteoLocationPayload = {
   hourly?: {
     time?: number[];
     temperature_2m?: (number | null)[];
+    weather_code?: (number | null)[];
+    is_day?: (number | null)[];
   };
 };
 
@@ -42,7 +44,7 @@ export function buildModelGridUrl(points: GridCoordinate[]): string {
     latitude: points.map((point) => point.latitude.toFixed(2)).join(","),
     longitude: points.map((point) => point.longitude.toFixed(2)).join(","),
     models: WEATHER_MODEL,
-    hourly: MODEL_GRID_VARIABLE,
+    hourly: MODEL_GRID_HOURLY_FIELDS,
     forecast_hours: String(MODEL_GRID_FORECAST_HOURS),
     timezone: "GMT",
     timeformat: "unixtime",
@@ -86,7 +88,10 @@ export function mapModelGridPayload(
     unit: "°C",
     times,
     points: points.map((point, index) => {
-      const series = rows[index]?.hourly?.temperature_2m ?? [];
+      const hourly = rows[index]?.hourly;
+      const series = hourly?.temperature_2m ?? [];
+      const codes = hourly?.weather_code ?? [];
+      const day = hourly?.is_day ?? [];
       return {
         id: point.id,
         latitude: point.latitude,
@@ -96,6 +101,14 @@ export function mapModelGridPayload(
           return typeof value === "number" && Number.isFinite(value)
             ? Math.round(value * 10) / 10
             : null;
+        }),
+        weatherCodes: times.map((_, hour) => {
+          const code = codes[hour];
+          return typeof code === "number" && Number.isInteger(code) ? code : null;
+        }),
+        isDay: times.map((_, hour) => {
+          const flag = day[hour];
+          return flag === 0 || flag === 1 ? flag : null;
         }),
       };
     }),
@@ -132,7 +145,7 @@ async function fetchModelGrid(): Promise<ModelGridResponse> {
   return mapModelGridPayload(payload, points, retrievedAt);
 }
 
-const cachedModelGrid = unstable_cache(fetchModelGrid, ["knmi-model-grid", "v1"], {
+const cachedModelGrid = unstable_cache(fetchModelGrid, ["knmi-model-grid", "v2"], {
   revalidate: MODEL_GRID_CACHE_SECONDS,
 });
 

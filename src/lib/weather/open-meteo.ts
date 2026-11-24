@@ -18,6 +18,11 @@ import type {
   WeatherForecastResponse,
 } from "./types";
 import { resolveWeatherCode } from "./weather-code";
+
+/** `isDay` only when Open-Meteo sent a valid is_day (0/1). */
+function dayFlag(value: number | null | undefined): { isDay?: boolean } {
+  return value === 0 || value === 1 ? { isDay: value === 1 } : {};
+}
 import { roundCoordinate } from "./validation";
 
 function requireNumber(value: number | null | undefined, field: string): number {
@@ -100,6 +105,7 @@ export function mapOpenMeteoPayload(
         precipitation,
         cloudCover,
       ),
+      ...dayFlag(hourly.is_day?.[i]),
     });
   }
 
@@ -130,6 +136,7 @@ export function mapOpenMeteoPayload(
         currentPrecipitation,
         currentCloudCover,
       ),
+      ...dayFlag(current.is_day),
     },
     hourly: hourlyRows,
     source: {

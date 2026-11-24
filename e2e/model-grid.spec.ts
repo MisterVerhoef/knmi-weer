@@ -59,7 +59,9 @@ async function expectModelLabelsClear(page: Page) {
 }
 
 test.describe("Verwachting (model) layer", () => {
-  test("off by default: no labels and no model request", async ({ page }) => {
+  test("off by default: no labels; one model request feeds the station icons", async ({
+    page,
+  }) => {
     const counter = { count: 0 };
     await openAmsterdam(page, { counter });
     const toggle = page.getByTestId("model-layer-toggle");
@@ -67,7 +69,8 @@ test.describe("Verwachting (model) layer", () => {
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(toggle).toContainText("Verwachting (model)");
     await expect(page.getByTestId("model-grid-label")).toHaveCount(0);
-    expect(counter.count).toBe(0);
+    // Loaded in the background for the weather pictograms on station markers.
+    await expect.poll(() => counter.count).toBe(1);
   });
 
   test("toggle on: one request, accent pill with model hour, no fetch on zoom/pan, labels clear of stations", async ({

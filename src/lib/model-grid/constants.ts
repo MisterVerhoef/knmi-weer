@@ -28,6 +28,9 @@ export const MODEL_GRID_FETCH_TIMEOUT_MS = 10_000;
 
 export const MODEL_GRID_VARIABLE = "temperature_2m" as const;
 
+/** Hourly fields requested per point: temperature plus the weather picture. */
+export const MODEL_GRID_HOURLY_FIELDS = "temperature_2m,weather_code,is_day" as const;
+
 /** Visible layer label (also used as the screen-reader name). */
 export const MODEL_GRID_LABEL = "Verwachting (model)" as const;
 

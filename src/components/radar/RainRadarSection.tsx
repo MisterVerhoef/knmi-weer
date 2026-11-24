@@ -31,6 +31,7 @@ import {
   parseModelGridResponse,
 } from "@/lib/model-grid/grid";
 import type { ModelGridResponse, ModelGridValue } from "@/lib/model-grid/types";
+import { withModelConditions } from "@/lib/station/station-conditions";
 
 import { AppAlert } from "../AppAlert";
 import { IconChevronUp } from "../icons/ChromeIcons";
@@ -608,10 +609,10 @@ export function RainRadarSection({
     }
   }, []);
 
+  // Always loaded (one server-cached request per hour): besides the optional
+  // "Verwachting (model)" layer it supplies the weather pictogram on the
+  // station markers, because KNMI station data carries no weather code.
   useEffect(() => {
-    if (!modelLayerOn) {
-      return;
-    }
     const refreshIfDue = () => {
       if (document.visibilityState === "hidden") {
         return;
@@ -628,7 +629,14 @@ export function RainRadarSection({
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", refreshIfDue);
     };
-  }, [modelLayerOn, fetchModelGrid]);
+  }, [fetchModelGrid]);
+
+  // Turning the layer on retries at once when the background load failed.
+  useEffect(() => {
+    if (modelLayerOn && !modelGrid) {
+      void fetchModelGrid();
+    }
+  }, [modelLayerOn, modelGrid, fetchModelGrid]);
 
   const handleToggleModelLayer = useCallback(() => {
     setModelLayerOn((value) => {
@@ -639,12 +647,17 @@ export function RainRadarSection({
 
   const modelHourIndex = modelGrid ? modelGridHourIndex(modelGrid.times, modelNowMs) : -1;
   const modelValidTime = modelGrid && modelHourIndex >= 0 ? modelGrid.times[modelHourIndex] : null;
-  const modelValues = useMemo(
+  const modelHourValues = useMemo(
     () =>
-      modelLayerOn && modelGrid && modelHourIndex >= 0
+      modelGrid && modelHourIndex >= 0
         ? modelGridValuesAt(modelGrid, modelHourIndex)
         : NO_MODEL_VALUES,
-    [modelLayerOn, modelGrid, modelHourIndex],
+    [modelGrid, modelHourIndex],
+  );
+  const modelValues = modelLayerOn ? modelHourValues : NO_MODEL_VALUES;
+  const mapStations = useMemo(
+    () => withModelConditions(stationsData?.stations ?? NO_STATIONS, modelHourValues),
+    [stationsData, modelHourValues],
   );
   const modelStatus: ModelLayerStatus = !modelLayerOn
     ? "off"
@@ -812,7 +825,7 @@ export function RainRadarSection({
         onFrameOverlayError={() =>
           setFrameLoadError(resolveRadarErrorMessage("upstream_error"))
         }
-        stations={stationsData?.stations ?? NO_STATIONS}
+        stations={mapStations}
         modelValues={modelValues}
         onModelZoomHiddenChange={setModelZoomHidden}
         selectedStationId={selectedStationId}
@@ -834,7 +847,7 @@ export function RainRadarSection({
         layoutEpoch={layoutEpoch}
         fitPadding={fitPadding}
         preferNlFill
-        stations={stationsData?.stations ?? NO_STATIONS}
+        stations={mapStations}
         modelValues={modelValues}
         onModelZoomHiddenChange={setModelZoomHidden}
         selectedStationId={selectedStationId}

@@ -271,6 +271,9 @@ export async function registerStationsMock(
  * Coarse model grid (same shape as /api/model-grid) whose hourly times always
  * include "now": 0.3° x 0.2° over the Netherlands, 3 hours from this hour.
  */
+/** Cycled over the mock grid so every pictogram shows up somewhere. */
+const MOCK_WEATHER_CODES = [0, 2, 3, 61, 81, 95, 45, 73];
+
 export function mockModelGridResponse() {
   const hourMs = 60 * 60 * 1000;
   const firstHour = Math.floor(Date.now() / hourMs) * hourMs;
@@ -286,6 +289,9 @@ export function mockModelGridResponse() {
         latitude,
         longitude,
         values: [base, base + 1, base + 2].map((v) => Math.round(v * 10) / 10),
+        // Varied weather: thunder in the south-west, rain, showers, clear.
+        weatherCodes: [0, 1, 2].map(() => MOCK_WEATHER_CODES[(row + col) % MOCK_WEATHER_CODES.length]!),
+        isDay: [1, 1, 1],
       });
     }
   }

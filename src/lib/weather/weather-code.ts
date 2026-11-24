@@ -5,6 +5,7 @@ export type WeatherIconKind =
   | "fog"
   | "drizzle"
   | "rain"
+  | "showers"
   | "snow"
   | "thunder";
 
@@ -53,7 +54,7 @@ function codeToIcon(code: number): WeatherIconKind {
   if (code >= 51 && code <= 57) return "drizzle";
   if (code >= 61 && code <= 67) return "rain";
   if (code >= 71 && code <= 77) return "snow";
-  if (code >= 80 && code <= 82) return "rain";
+  if (code >= 80 && code <= 82) return "showers";
   if (code >= 85 && code <= 86) return "snow";
   if (code >= 95) return "thunder";
   return "cloudy";
@@ -94,4 +95,39 @@ export function describeWeather(code: number): WeatherDescription {
     label,
     icon: codeToIcon(code),
   };
+}
+/** Picture drawn for a condition; clear and broken skies differ by day/night. */
+export type WeatherGlyphKind =
+  | "sun"
+  | "moon"
+  | "partly-cloudy-day"
+  | "partly-cloudy-night"
+  | "cloudy"
+  | "fog"
+  | "drizzle"
+  | "rain"
+  | "showers-day"
+  | "showers-night"
+  | "snow"
+  | "thunder";
+
+/** Glyph for an icon kind; `isDay` false shows the moon (default: day). */
+export function weatherGlyphFor(icon: WeatherIconKind, isDay = true): WeatherGlyphKind {
+  switch (icon) {
+    case "clear":
+      return isDay ? "sun" : "moon";
+    case "partly-cloudy":
+      return isDay ? "partly-cloudy-day" : "partly-cloudy-night";
+    case "showers":
+      return isDay ? "showers-day" : "showers-night";
+    default:
+      return icon;
+  }
+}
+
+/** Short Dutch condition text for screen readers, e.g. "helder (nacht)". */
+export function weatherConditionText(code: number, isDay = true): string {
+  const { label, icon } = describeWeather(code);
+  const text = label.charAt(0).toLowerCase() + label.slice(1);
+  return !isDay && (icon === "clear" || icon === "partly-cloudy") ? `${text} (nacht)` : text;
 }

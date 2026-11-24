@@ -79,6 +79,8 @@ export function modelGridValuesAt(
         latitude: point.latitude,
         longitude: point.longitude,
         temperatureC: value,
+        weatherCode: point.weatherCodes?.[hourIndex] ?? null,
+        isDay: point.isDay?.[hourIndex] == null ? null : point.isDay[hourIndex] === 1,
       });
     }
   }

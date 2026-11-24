@@ -7,6 +7,7 @@ import {
   formatIntegerNl,
   formatTempIntegerNl,
 } from "@/lib/weather/format";
+import { weatherConditionText } from "@/lib/weather/weather-code";
 
 export type MapBounds = {
   west: number;
@@ -43,7 +44,8 @@ export function stationsInView(
 
 /**
  * Dutch aria-label for a station marker, e.g.
- * `Station De Bilt: 11 °C, wind Bft 3 (matig)`.
+ * `Station De Bilt: 11 °C, volgens model onweer, wind Bft 3 (matig)`.
+ * The weather picture only appears next to a temperature, like the icon.
  */
 export function stationMarkerLabel(station: MapStation): string {
   const observation = station.observation;
@@ -51,6 +53,10 @@ export function stationMarkerLabel(station: MapStation): string {
 
   if (observation.temperatureC !== undefined) {
     parts.push(`${formatIntegerNl(observation.temperatureC)} °C`);
+    const condition = station.condition;
+    if (condition) {
+      parts.push(`volgens model ${weatherConditionText(condition.code, condition.isDay)}`);
+    }
   }
   if (observation.windSpeed10mKmh !== undefined) {
     parts.push(`wind ${formatBeaufortLongNl(observation.windSpeed10mKmh)}`);

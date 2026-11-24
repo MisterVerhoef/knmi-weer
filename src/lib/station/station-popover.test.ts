@@ -145,3 +145,15 @@ describe("clampStationPopoverPlacement avoids overlay chrome", () => {
     expect(placement.top).toBeGreaterThanOrEqual(200);
   });
 });
+
+describe("stationObservationSummary condition", () => {
+  it("names the model weather picture, or null without one", () => {
+    expect(stationObservationSummary(station).condition).toBeNull();
+    expect(
+      stationObservationSummary({
+        ...station,
+        condition: { code: 81, isDay: true, source: "model" },
+      }).condition,
+    ).toBe("Buien");
+  });
+});

@@ -58,6 +58,14 @@ import {
 import { modelGridLabel, modelGridStride, thinModelGrid } from "@/lib/model-grid/grid";
 import { labelHitsPlaceName, MAJOR_PLACE_NAMES } from "@/lib/model-grid/place-names";
 import type { ModelGridValue } from "@/lib/model-grid/types";
+import {
+  describeWeather,
+  weatherConditionText,
+  weatherGlyphFor,
+  type WeatherGlyphKind,
+} from "@/lib/weather/weather-code";
+import { createWeatherGlyphSvg } from "@/components/icons/weather-glyphs";
+import { WeatherConditionIcon } from "@/components/icons/WeatherIcons";
 
 /** MapLibre GL JS is lazy-loaded inside the map effect; this is its module type. */
 type MaplibreModule = typeof import("maplibre-gl");
@@ -142,7 +150,26 @@ type StationMarkerElements = {
   button: HTMLButtonElement;
   temp: HTMLSpanElement;
   arrow: HTMLSpanElement;
+  icon: HTMLSpanElement;
 };
+
+/** Weather pictogram size on map markers (px). */
+const MARKER_GLYPH_PX = 16;
+
+/** Glyph for a marker condition, or null without one. */
+function markerGlyph(condition: { code: number; isDay: boolean } | null | undefined) {
+  return condition ? weatherGlyphFor(describeWeather(condition.code).icon, condition.isDay) : null;
+}
+
+/** Swap the pictogram only when the glyph changes (markers re-sync often). */
+function setMarkerGlyph(host: HTMLElement, glyph: WeatherGlyphKind | null): void {
+  const next = glyph ?? "";
+  if (host.dataset.glyph !== next) {
+    host.dataset.glyph = next;
+    host.replaceChildren(...(glyph ? [createWeatherGlyphSvg(glyph, MARKER_GLYPH_PX)] : []));
+  }
+  host.hidden = glyph === null;
+}
 
 function createMarkerElement(placeName: string): {
   element: HTMLElement;
@@ -180,11 +207,16 @@ function createStationMarkerElement(): StationMarkerElements {
   path.setAttribute("fill", "currentColor");
   svg.append(path);
   arrow.append(svg);
+  const icon = document.createElement("span");
+  icon.className = "station-marker__icon";
+  icon.setAttribute("aria-hidden", "true");
+  icon.dataset.testid = "station-marker-icon";
+  icon.hidden = true;
   const temp = document.createElement("span");
   temp.className = "station-marker__temp";
   temp.setAttribute("aria-hidden", "true");
-  button.append(arrow, temp);
-  return { button, temp, arrow };
+  button.append(arrow, icon, temp);
+  return { button, temp, arrow, icon };
 }
 
 function applyStationMarkerState(
@@ -204,6 +236,10 @@ function applyStationMarkerState(
       : kind === "wind"
         ? stationMarkerWindText(station.observation)
         : "";
+  // Weather picture (model) next to the temperature; never on wind-only chips.
+  const glyph = kind === "temperature" ? markerGlyph(station.condition) : null;
+  setMarkerGlyph(elements.icon, glyph);
+  elements.button.dataset.condition = glyph ?? "";
   elements.arrow.hidden = rotation === null;
   elements.arrow.style.transform = rotation === null ? "" : `rotate(${rotation}deg)`;
   elements.button.setAttribute("aria-label", stationMarkerLabel(station));
@@ -275,7 +311,28 @@ function createModelLabelElement(): HTMLDivElement {
   element.className = "model-grid-label";
   element.dataset.testid = "model-grid-label";
   element.setAttribute("aria-hidden", "true");
+  const icon = document.createElement("span");
+  icon.className = "model-grid-label__icon";
+  icon.hidden = true;
+  const text = document.createElement("span");
+  text.className = "model-grid-label__text";
+  element.append(icon, text);
   return element;
+}
+
+/** Temperature text plus weather pictogram of one model label. */
+function applyModelLabel(element: HTMLDivElement, value: ModelGridValue): void {
+  const [icon, text] = element.children as unknown as [HTMLSpanElement, HTMLSpanElement];
+  text.textContent = modelGridLabel(value.temperatureC);
+  const glyph = markerGlyph(
+    value.weatherCode === null ? null : { code: value.weatherCode, isDay: value.isDay ?? true },
+  );
+  setMarkerGlyph(icon, glyph);
+  element.dataset.condition = glyph ?? "";
+  element.title =
+    value.weatherCode === null
+      ? ""
+      : `${modelGridLabel(value.temperatureC)}, ${weatherConditionText(value.weatherCode, value.isDay ?? true)} (model)`;
 }
 
 /** Grid values inside the view bounds expanded by `marginRatio`. */
@@ -767,7 +824,7 @@ export function RainRadarMap({
         modelMarkersRef.current.set(value.id, marker);
         modelLabelElsRef.current.set(value.id, element);
       }
-      element.textContent = modelGridLabel(value.temperatureC);
+      applyModelLabel(element, value);
     }
   }, []);
 
@@ -1346,6 +1403,19 @@ export function RainRadarMap({
                   <div className="station-popover__row">
                     <dt>Temperatuur</dt>
                     <dd>{popoverSummary.temperature}</dd>
+                  </div>
+                ) : null}
+                {popoverSummary.condition && popoverStation.condition ? (
+                  <div className="station-popover__row" data-testid="station-popover-condition">
+                    <dt>Weerbeeld (model)</dt>
+                    <dd className="station-popover__condition">
+                      <WeatherConditionIcon
+                        kind={describeWeather(popoverStation.condition.code).icon}
+                        isDay={popoverStation.condition.isDay}
+                        size={16}
+                      />
+                      {popoverSummary.condition}
+                    </dd>
                   </div>
                 ) : null}
                 {popoverSummary.wind ? (
