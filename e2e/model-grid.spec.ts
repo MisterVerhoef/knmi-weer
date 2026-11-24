@@ -38,16 +38,24 @@ async function expectModelLabelsClear(page: Page) {
   const labels = await visibleBoxes(page, '[data-testid="model-grid-label"]', "model-grid-label--hidden");
   const stations = await visibleBoxes(page, '[data-testid="station-marker"]', "station-marker--hidden");
   expect(labels.length).toBeGreaterThan(0);
+  // Plain loops + one assertion: hundreds of labels at low zoom would mean
+  // tens of thousands of expect() calls.
+  const collisions: string[] = [];
   for (const label of labels) {
     for (const station of stations) {
-      expect(overlaps(label, station)).toBe(false);
+      if (overlaps(label, station)) {
+        collisions.push(`label ${JSON.stringify(label)} x station ${JSON.stringify(station)}`);
+      }
     }
   }
   for (let i = 0; i < labels.length; i++) {
     for (let j = i + 1; j < labels.length; j++) {
-      expect(overlaps(labels[i], labels[j])).toBe(false);
+      if (overlaps(labels[i], labels[j])) {
+        collisions.push(`label ${JSON.stringify(labels[i])} x label ${JSON.stringify(labels[j])}`);
+      }
     }
   }
+  expect(collisions.slice(0, 5)).toEqual([]);
 }
 
 test.describe("Verwachting (model) layer", () => {
@@ -62,14 +70,25 @@ test.describe("Verwachting (model) layer", () => {
     expect(counter.count).toBe(0);
   });
 
-  test("toggle on: one request, labelled as model, no fetch on zoom/pan, labels clear of stations", async ({
+  test("toggle on: one request, accent pill with model hour, no fetch on zoom/pan, labels clear of stations", async ({
     page,
   }) => {
     const counter = { count: 0 };
     await openAmsterdam(page, { counter });
     const toggle = page.getByTestId("model-layer-toggle");
+    const offBackground = await toggle.evaluate((el) => getComputedStyle(el).backgroundColor);
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    // The on state is visible without the caption: filled accent + check.
+    await expect
+      .poll(() => toggle.evaluate((el) => getComputedStyle(el).backgroundColor))
+      .not.toBe(offBackground);
+    await expect(toggle.locator(".model-layer-toggle__check")).toBeVisible();
+    // The model hour sits in the pill itself (desktop and mobile).
+    // innerText = only the rendered (desktop or mobile) variant.
+    await expect
+      .poll(() => page.getByTestId("model-layer-toggle-label").innerText())
+      .toMatch(/^(Verwachting \(model\)|Model) \d{2}:\d{2}$/);
     await expect(page.getByTestId("model-grid-label").first()).toBeAttached({ timeout: 10_000 });
     await expect(page.getByTestId("model-layer-caption")).toContainText("HARMONIE");
     await expect(page.getByTestId("model-layer-caption")).toContainText("geen meting");
@@ -84,13 +103,88 @@ test.describe("Verwachting (model) layer", () => {
     await page.waitForTimeout(800);
     await expectModelLabelsClear(page);
     await page.locator(".maplibregl-ctrl-zoom-in").click();
-    await page.locator(".maplibregl-ctrl-zoom-in").click();
     await page.waitForTimeout(800);
     expect(counter.count).toBe(1);
 
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(page.getByTestId("model-grid-label")).toHaveCount(0);
+    await expect(page.locator(".station-marker--dimmed")).toHaveCount(0);
+  });
+
+  test("model values win over land near Amsterdam; stations are dimmed", async ({ page }) => {
+    await openAmsterdam(page);
+    await page.getByTestId("model-layer-toggle").click();
+    await expect(page.getByTestId("model-grid-label").first()).toBeAttached({ timeout: 10_000 });
+    await page.waitForTimeout(500);
+    // Grid points over Noord-/Zuid-Holland, Utrecht and Flevoland (land).
+    const overLand = await page
+      .locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)')
+      .evaluateAll((elements) =>
+        elements
+          .map((element) => (element as HTMLElement).dataset.pointId ?? "")
+          .map((id) => id.split("_").map(Number))
+          .filter(([lat, lon]) => lat >= 51.9 && lat <= 52.7 && lon >= 4.5 && lon <= 6.0).length,
+      );
+    expect(overLand).toBeGreaterThanOrEqual(6);
+    const label = page.locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)').first();
+    await expect(label).toHaveCSS("font-size", "12px");
+    await expect(label).toHaveCSS("color", "rgb(85, 85, 85)");
+    await expect(page.locator(".station-marker--dimmed").first()).toBeAttached();
+    await expectModelLabelsClear(page);
+  });
+
+  test("keyboard: the toggle is within 4 Tabs of the search field, with a focus ring", async ({
+    page,
+  }) => {
+    await openAmsterdam(page);
+    await page.getByTestId("location-search-input").focus();
+    let reached = false;
+    for (let i = 0; i < 4 && !reached; i++) {
+      await page.keyboard.press("Tab");
+      reached = await page
+        .getByTestId("model-layer-toggle")
+        .evaluate((el) => el === document.activeElement);
+    }
+    expect(reached).toBe(true);
+    const toggle = page.getByTestId("model-layer-toggle");
+    const outline = await toggle.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return `${style.outlineStyle} ${style.outlineWidth} ${style.boxShadow}`;
+    });
+    expect(outline).not.toBe("none 0px none");
+    await page.keyboard.press("Enter");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("zoom is capped at 13; above zoom 10 the layer hides with a hint", async ({ page }) => {
+    await openAmsterdam(page);
+    await page.getByTestId("model-layer-toggle").click();
+    await expect(page.getByTestId("model-grid-label").first()).toBeAttached({ timeout: 10_000 });
+    const map = page.getByTestId("rain-radar-map");
+    const zoomIn = page.locator(".maplibregl-ctrl-zoom-in");
+    for (let i = 0; i < 9; i++) {
+      if (await zoomIn.isDisabled()) {
+        break;
+      }
+      await zoomIn.click({ timeout: 3_000 });
+      await page.waitForTimeout(450);
+    }
+    await expect.poll(async () => Number(await map.getAttribute("data-map-zoom"))).toBe(13);
+    await expect(zoomIn).toBeDisabled();
+    await expect(page.getByTestId("model-zoom-hint")).toHaveText("Zoom uit voor het modelraster");
+    await expect(page.getByTestId("model-zoom-hint")).toBeVisible();
+    await expect(page.getByTestId("model-grid-label")).toHaveCount(0);
+    await expect(page.locator(".station-marker--dimmed")).toHaveCount(0);
+
+    const zoomOut = page.locator(".maplibregl-ctrl-zoom-out");
+    for (let i = 0; i < 5; i++) {
+      await zoomOut.click();
+      await page.waitForTimeout(450);
+    }
+    await expect.poll(async () => Number(await map.getAttribute("data-map-zoom"))).toBeLessThanOrEqual(10);
+    await expect(page.getByTestId("model-zoom-hint")).toHaveCount(0);
+    await expect(page.getByTestId("model-grid-label").first()).toBeAttached();
   });
 
   test("choice is remembered after a reload", async ({ page }) => {

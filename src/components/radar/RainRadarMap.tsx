@@ -49,6 +49,7 @@ import {
   stationObservationSummary,
 } from "@/lib/station/station-popover";
 import type { MapStation } from "@/lib/station/types";
+import { MODEL_GRID_MAX_ZOOM } from "@/lib/model-grid/constants";
 import { modelGridLabel } from "@/lib/model-grid/grid";
 import type { ModelGridValue } from "@/lib/model-grid/types";
 
@@ -81,6 +82,8 @@ type RainRadarMapProps = {
    * off). Shown as non-interactive labels that always give way to stations.
    */
   modelValues?: ModelGridValue[];
+  /** Model layer hidden because the map is zoomed in past MODEL_GRID_MAX_ZOOM. */
+  onModelZoomHiddenChange?: (hidden: boolean) => void;
 };
 
 /** Same extent the previous map's `RADAR_BOUNDS` covered (KNMI radar composite). */
@@ -223,7 +226,7 @@ function stationLayoutPriority(
 const NO_MODEL_VALUES: ModelGridValue[] = [];
 
 /** Extra space around model labels so the grid stays airy. */
-const MODEL_LABEL_PADDING_PX = 6;
+const MODEL_LABEL_PADDING_PX = 3;
 
 /** A model grid label: plain text, hidden from assistive tech (see caption). */
 function createModelLabelElement(): HTMLDivElement {
@@ -451,6 +454,7 @@ export function RainRadarMap({
   onStationSelect,
   hideMapChrome,
   modelValues = NO_MODEL_VALUES,
+  onModelZoomHiddenChange,
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
@@ -478,6 +482,12 @@ export function RainRadarMap({
   const modelValuesRef = useRef<ModelGridValue[]>(modelValues);
   const modelMarkersRef = useRef<Map<string, MaplibreMarker>>(new Map());
   const modelLabelElsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const onModelZoomHiddenChangeRef = useRef(onModelZoomHiddenChange);
+  const modelZoomHiddenRef = useRef(false);
+
+  useEffect(() => {
+    onModelZoomHiddenChangeRef.current = onModelZoomHiddenChange;
+  }, [onModelZoomHiddenChange]);
   const onStationSelectRef = useRef(onStationSelect);
   const selectedStationIdRef = useRef(selectedStationId);
   const hideMapChromeRef = useRef(hideMapChrome);
@@ -602,33 +612,9 @@ export function RainRadarMap({
         pinned: station.id === selectedId,
       });
     }
-    const placements = layoutStationMarkers(items, obstacles);
-    for (const [id, placement] of placements) {
-      const marker = stationMarkersRef.current.get(id);
-      const elements = stationMarkerElsRef.current.get(id);
-      if (!marker || !elements) {
-        continue;
-      }
-      marker.setOffset([placement.offsetX, placement.offsetY]);
-      const hidden = !placement.visible;
-      elements.button.classList.toggle("station-marker--hidden", hidden);
-      elements.button.tabIndex = hidden ? -1 : 0;
-      if (hidden) {
-        elements.button.setAttribute("aria-hidden", "true");
-      } else {
-        elements.button.removeAttribute("aria-hidden");
-      }
-      elements.button.dataset.offset = `${placement.offsetX},${placement.offsetY}`;
-    }
-
-    // Model labels come last: they keep their grid spot and are hidden when
-    // they would touch the location marker, a visible station or each other.
-    const stationBoxes: Box[] = [];
-    for (const placement of placements.values()) {
-      if (placement.visible) {
-        stationBoxes.push(placement.box);
-      }
-    }
+    // While the "Verwachting (model)" layer is on, the model labels win: they
+    // are placed first (only the location marker and the selected station are
+    // in their way) and the dimmed stations give way to them.
     const modelItems = [];
     for (const [id, marker] of modelMarkersRef.current) {
       const element = modelLabelElsRef.current.get(id);
@@ -640,19 +626,59 @@ export function RainRadarMap({
         id,
         x: point.x,
         y: point.y,
-        width: element.offsetWidth || 26,
-        height: element.offsetHeight || 18,
+        width: element.offsetWidth || 28,
+        height: element.offsetHeight || 20,
         priority: focus ? -Math.hypot(point.x - focus.x, point.y - focus.y) : 0,
       });
     }
-    const modelPlacements = layoutStationMarkers(modelItems, [...obstacles, ...stationBoxes], {
-      padding: MODEL_LABEL_PADDING_PX,
-      preferredSpotOnly: true,
-    });
-    for (const [id, placement] of modelPlacements) {
-      modelLabelElsRef.current
-        .get(id)
-        ?.classList.toggle("model-grid-label--hidden", !placement.visible);
+    const modelActive = modelItems.length > 0;
+    const modelBoxes: Box[] = [];
+    if (modelActive) {
+      const selectedItem = items.find((item) => item.pinned);
+      const modelObstacles = [...obstacles];
+      if (selectedItem) {
+        modelObstacles.push({
+          left: selectedItem.x - selectedItem.width / 2,
+          top: selectedItem.y - selectedItem.height,
+          right: selectedItem.x + selectedItem.width / 2,
+          bottom: selectedItem.y,
+        });
+      }
+      const modelPlacements = layoutStationMarkers(modelItems, modelObstacles, {
+        padding: MODEL_LABEL_PADDING_PX,
+        preferredSpotOnly: true,
+      });
+      for (const [id, placement] of modelPlacements) {
+        modelLabelElsRef.current
+          .get(id)
+          ?.classList.toggle("model-grid-label--hidden", !placement.visible);
+        if (placement.visible) {
+          modelBoxes.push(placement.box);
+        }
+      }
+    }
+
+    const placements = layoutStationMarkers(items, [...obstacles, ...modelBoxes]);
+    for (const [id, placement] of placements) {
+      const marker = stationMarkersRef.current.get(id);
+      const elements = stationMarkerElsRef.current.get(id);
+      if (!marker || !elements) {
+        continue;
+      }
+      marker.setOffset([placement.offsetX, placement.offsetY]);
+      const hidden = !placement.visible;
+      elements.button.classList.toggle("station-marker--hidden", hidden);
+      elements.button.classList.toggle(
+        "station-marker--dimmed",
+        modelActive && id !== selectedId,
+      );
+      elements.button.tabIndex = hidden ? -1 : 0;
+      if (hidden) {
+        elements.button.setAttribute("aria-hidden", "true");
+      } else {
+        elements.button.removeAttribute("aria-hidden");
+      }
+      elements.button.dataset.offset = `${placement.offsetX},${placement.offsetY}`;
     }
   }, []);
 
@@ -663,11 +689,16 @@ export function RainRadarMap({
     if (!map || !maplibregl) {
       return;
     }
-    const inView = modelValuesInView(
-      modelValuesRef.current,
-      stationBoundsOf(map),
-      STATION_VIEW_MARGIN,
-    );
+    const zoomHidden =
+      modelValuesRef.current.length > 0 &&
+      maplibreZoomToApp(map.getZoom()) > MODEL_GRID_MAX_ZOOM + 0.01;
+    if (zoomHidden !== modelZoomHiddenRef.current) {
+      modelZoomHiddenRef.current = zoomHidden;
+      onModelZoomHiddenChangeRef.current?.(zoomHidden);
+    }
+    const inView = zoomHidden
+      ? []
+      : modelValuesInView(modelValuesRef.current, stationBoundsOf(map), STATION_VIEW_MARGIN);
     const desired = new Map(inView.map((value) => [value.id, value]));
     for (const [id, marker] of modelMarkersRef.current) {
       if (!desired.has(id)) {

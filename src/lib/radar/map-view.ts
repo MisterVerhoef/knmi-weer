@@ -2,7 +2,12 @@ import { RADAR_NL_BBOX } from "./constants";
 
 /** Lowest zoom where PDOK BRT standaard/EPSG:3857 serves tiles reliably. */
 export const RADAR_MAP_MIN_ZOOM = 6;
-export const RADAR_MAP_MAX_ZOOM = 19;
+/**
+ * Deepest zoom (app scale). The radar (1 km), the stations and the model grid
+ * carry no extra information beyond city level; deeper only gave an empty,
+ * blurry map.
+ */
+export const RADAR_MAP_MAX_ZOOM = 13;
 export const RADAR_MAP_FIT_MAX_ZOOM = 10;
 
 /** Map-first layout: initial view should frame mainland NL, not sit at minZoom. */

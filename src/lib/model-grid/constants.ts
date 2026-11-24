@@ -30,3 +30,9 @@ export const MODEL_GRID_VARIABLE = "temperature_2m" as const;
 
 /** Visible layer label (also used as the screen-reader name). */
 export const MODEL_GRID_LABEL = "Verwachting (model)" as const;
+
+/** Above this app zoom the ~20 km grid says nothing more: the layer hides. */
+export const MODEL_GRID_MAX_ZOOM = 10;
+
+/** Shown instead of the labels above {@link MODEL_GRID_MAX_ZOOM}. */
+export const MODEL_GRID_ZOOM_HINT = "Zoom uit voor het modelraster" as const;

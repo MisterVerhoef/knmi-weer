@@ -974,7 +974,22 @@ body {
  * never mistaken for KNMI measurements. Not interactive.
  */
 .maplibregl-map .maplibregl-marker.model-grid-label {
-  z-index: 0;
+  padding: 0 4px;
+  border: 1px dashed #6b6b6b;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.82);
+  color: #555;
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 600;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 2px #fff;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
 }
 
 .model-grid-label {
@@ -997,40 +1012,103 @@ body {
   visibility: hidden;
 }
 
+/* While the model layer is on, KNMI stations step back (still clickable). */
+.station-marker--dimmed:not(:hover):not(:focus-visible) {
+  opacity: 0.5;
+}
+
+.model-layer-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.model-layer-toggle__check {
+  display: none;
+  font-weight: 700;
+}
+
+/* On: filled accent pill with a check, clear without the caption. */
+.model-layer-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.model-layer-toggle[aria-pressed="true"] .model-layer-toggle__check {
+  display: inline;
+}
+
+.model-layer-toggle[aria-pressed="true"] .model-layer-swatch {
+  display: none;
+}
+
 .model-layer-swatch {
   display: inline-block;
   padding: 0 3px;
-  border: 1px dashed color-mix(in srgb, var(--muted) 75%, transparent);
+  border: 1px dashed #6b6b6b;
   border-radius: 3px;
-  color: var(--muted);
+  color: #555;
+  background: #fff;
   font-size: 10px;
   font-style: italic;
   line-height: 14px;
 }
 
-/* Legend + model-layer toggle: one row on mobile (keeps the map strip tall),
-   stacked on desktop. */
-.map-first-legend-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+/* Mobile radar bar: the pill sits top-right on the play-controls row, so the
+   bar keeps its height (and it is first in the tab order). */
+@media (max-width: 1023px) {
+  .rain-radar-chrome-overlay .model-layer--map-first {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.55rem;
+    z-index: 1;
+  }
+}
+
+/* "Zoom uit voor het modelraster": floats over the map, never in the bar.
+   Desktop: top-right (the search card is top-left); mobile: just above the
+   radar bar. */
+.model-zoom-hint {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+  white-space: nowrap;
 }
 
 @media (max-width: 1023px) {
-  .map-first-legend-row {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
+  .model-zoom-hint {
+    top: auto;
+    right: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--weather-chrome-bottom, 7rem) + 7.75rem);
   }
+}
 
-  .map-first-legend-row > [data-testid="rain-radar-legend"] {
-    flex: 1 1 8rem;
-    min-width: 0;
-  }
 
-  .map-first-legend-row:has([data-testid="rain-radar-legend"] button[aria-expanded="true"])
-    > [data-testid="rain-radar-legend"] {
-    flex-basis: 100%;
+
+@media (max-width: 1023px) {
+  /* Keep the play-controls row clear of the model pill (top-right). */
+  .rain-radar-chrome-overlay--map-first:has(.model-layer--map-first)
+    [data-testid="rain-radar-controls"]
+    > div:first-child {
+    padding-right: 9rem;
   }
 }

@@ -209,7 +209,7 @@ test.describe("map-first layout @desktop", () => {
     expect(Math.abs(zoomAfter - zoomBefore)).toBeLessThanOrEqual(1);
   });
 
-  test("tabvolgorde: zoeken vóór kaartbesturing", async ({ page }) => {
+  test("tabvolgorde: zoeken → radarbalk → kaartbesturing en markers", async ({ page }) => {
     await openAmsterdamOnMap(page);
     const order = await page.evaluate(() => {
       const nodes = Array.from(
@@ -221,7 +221,7 @@ test.describe("map-first layout @desktop", () => {
         const element = el as HTMLElement;
         return {
           testId: element.getAttribute("data-testid") ?? "",
-          className: element.className ?? "",
+          className: typeof element.className === "string" ? element.className : "",
         };
       });
     });
@@ -234,8 +234,15 @@ test.describe("map-first layout @desktop", () => {
     const playIdx = order.findIndex((item) => item.testId === "rain-radar-play");
     expect(searchIdx).toBeGreaterThanOrEqual(0);
     expect(zoomIdx).toBeGreaterThanOrEqual(0);
-    expect(searchIdx).toBeLessThan(zoomIdx);
-    expect(playIdx).toBeGreaterThan(zoomIdx);
+    const toggleIdx = order.findIndex((item) => item.testId === "model-layer-toggle");
+    const markerIdx = order.findIndex((item) => item.className.includes("station-marker"));
+    expect(searchIdx).toBeLessThan(toggleIdx);
+    // Radar bar (model toggle, play) comes before the map controls and markers.
+    expect(toggleIdx).toBeLessThan(playIdx);
+    expect(playIdx).toBeLessThan(zoomIdx);
+    if (markerIdx >= 0) {
+      expect(playIdx).toBeLessThan(markerIdx);
+    }
   });
 });
 
