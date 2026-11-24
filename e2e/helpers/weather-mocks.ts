@@ -149,6 +149,99 @@ export async function registerRadarForecastMocks(page: Page) {
   ]);
 }
 
+/** Recent 10-minute slot so the "gemeten" age stays small. */
+function recentObservationIso(): string {
+  const slotMs = 10 * 60 * 1000;
+  return new Date(Math.floor(Date.now() / slotMs) * slotMs - slotMs)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z");
+}
+
+/** A handful of KNMI stations around the Netherlands for /api/stations. */
+export function mockStationsResponse() {
+  const time = recentObservationIso();
+  const station = (
+    id: string,
+    name: string,
+    latitude: number,
+    longitude: number,
+    observation: Record<string, number>,
+  ) => ({ id, name, latitude, longitude, observation: { time, ...observation } });
+  return {
+    stations: [
+      station("0-20000-0-06240", "Amsterdam/Schiphol", 52.318, 4.79, {
+        temperatureC: 9.4,
+        humidityPercent: 81,
+        windSpeed10mKmh: 22.3,
+        windDirectionDeg: 230,
+        precipitationLastHourMm: 0.2,
+      }),
+      station("0-20000-0-06260", "De Bilt", 52.101, 5.177, {
+        temperatureC: 10.2,
+        humidityPercent: 77,
+        windSpeed10mKmh: 14.4,
+        windDirectionDeg: 210,
+        precipitationLastHourMm: 0,
+      }),
+      station("0-20000-0-06249", "Berkhout", 52.643, 4.979, {
+        temperatureC: 8.7,
+        windSpeed10mKmh: 5.5,
+        windDirectionDeg: 339,
+      }),
+      station("0-20000-0-06344", "Rotterdam", 51.962, 4.447, {
+        temperatureC: 10.8,
+        windSpeed10mKmh: 18,
+        windDirectionDeg: 200,
+      }),
+      station("0-20000-0-06280", "Groningen/Eelde", 53.124, 6.585, {
+        temperatureC: 7.1,
+        windSpeed10mKmh: 12.6,
+        windDirectionDeg: 250,
+      }),
+      station("0-20000-0-06380", "Maastricht", 50.906, 5.762, {
+        temperatureC: 11.5,
+        windSpeed10mKmh: 9,
+        windDirectionDeg: 180,
+      }),
+    ],
+    source: {
+      provider: "knmi-edr",
+      collection: "10-minute-in-situ-meteorological-observations",
+      retrievedAt: new Date().toISOString(),
+      observationTime: time,
+    },
+  };
+}
+
+/**
+ * Mocks /api/stations. Pass a counter object to count requests, or a status
+ * (e.g. 503) to simulate the key not being configured.
+ */
+export async function registerStationsMock(
+  page: Page,
+  options: { counter?: { count: number }; status?: number } = {},
+) {
+  await page.route("**/api/stations", async (route) => {
+    if (options.counter) {
+      options.counter.count += 1;
+    }
+    const status = options.status ?? 200;
+    await route.fulfill({
+      status,
+      contentType: "application/json",
+      body:
+        status === 200
+          ? JSON.stringify(mockStationsResponse())
+          : JSON.stringify({
+              error: {
+                code: "station_unavailable",
+                message: "KNMI station measurements are not configured.",
+              },
+            }),
+    });
+  });
+}
+
 export const radarTimes = mockRecentRadarTimes();
 
 export const precipPng = readFileSync(
@@ -197,6 +290,7 @@ export async function registerBaselineMocks(page: Page) {
       });
     }),
     registerRadarForecastMocks(page),
+    registerStationsMock(page),
     page.route("**/service.pdok.nl/**", async (route) => {
       await route.fulfill({
         status: 200,
