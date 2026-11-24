@@ -188,6 +188,18 @@ function mockStations() {
     ["0-20000-0-06310", "Vlissingen", 51.442, 3.596, 10.9, 28, 220],
     ["0-20000-0-06270", "Leeuwarden", 53.224, 5.752, 7.6, 21, 260],
     ["0-20000-0-06235", "De Kooy", 52.928, 4.781, 8.3, 26, 250],
+    // Wind-only stations (no temperature), mostly at sea and on the IJsselmeer.
+    ["0-20000-0-06248", "Wijdenes", 52.633, 5.173, null, 15, 135],
+    ["0-528-0-06233", "Assendelft", 52.482, 4.726, null, 9, 10],
+    ["0-20000-0-06258", "Houtribdijk", 52.649, 5.401, null, 24, 240],
+    ["0-20000-0-06320", "Lichteiland Goeree", 51.926, 3.67, null, 35, 230],
+    ["0-20000-0-06312", "Oosterschelde", 51.768, 3.622, null, 31, 225],
+    ["0-20000-0-06209", "IJmond", 52.465, 4.518, 9.0, 27, 245],
+    ["0-20000-0-06225", "IJmuiden", 52.462, 4.555, 9.3, 28, 250],
+    ["0-20000-0-06330", "Hoek van Holland", 51.991, 4.122, 10.5, 25, 230],
+    ["0-20000-0-06348", "Cabauw", 51.97, 4.926, 10.0, 12, 215],
+    ["0-20000-0-06340", "Woensdrecht", 51.449, 4.342, 10.6, 14, 210],
+    ["0-20000-0-06350", "Gilze-Rijen", 51.565, 4.936, 10.3, 13, 205],
   ];
   return {
     stations: rows.map(([id, name, latitude, longitude, t, ff, dd]) => ({
@@ -195,7 +207,12 @@ function mockStations() {
       name,
       latitude,
       longitude,
-      observation: { time, temperatureC: t, windSpeed10mKmh: ff, windDirectionDeg: dd },
+      observation: {
+        time,
+        ...(t === null ? {} : { temperatureC: t }),
+        windSpeed10mKmh: ff,
+        windDirectionDeg: dd,
+      },
     })),
     source: {
       provider: "knmi-edr",
