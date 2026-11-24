@@ -109,6 +109,7 @@ function writeModelLayerPreference(on: boolean): void {
 
 /** Check for newer radar times at most this often. */
 const TIMES_REFRESH_INTERVAL_MS = 60_000;
+const FRAME_RECOVERY_THROTTLE_MS = 30_000;
 
 /** Old blob: URLs are revoked only after this delay (MapLibre may still load them). */
 const BLOB_REVOKE_DELAY_MS = 30_000;
@@ -169,6 +170,12 @@ export function RainRadarSection({
   const indexRef = useRef(0);
   const playingRef = useRef(false);
   const loadedOnceRef = useRef(false);
+  /** Selected timeline time, so a times refresh keeps the selection by time. */
+  const selectedTimeRef = useRef<string | null>(null);
+  const timesFetchedAtMsRef = useRef(0);
+  /** Last silent recovery after a rejected frame time (throttles retries). */
+  const frameRecoveryAtMsRef = useRef(0);
+  const fetchTimesRef = useRef<() => Promise<void>>(async () => {});
   const frameCacheRef = useRef(new Map<string, Blob>());
   /** One stable blob: URL per frame URL, so re-showing a frame never churns URLs. */
   const frameObjectUrlsRef = useRef(new Map<string, string>());
@@ -264,6 +271,10 @@ export function RainRadarSection({
   }, [index]);
 
   useEffect(() => {
+    selectedTimeRef.current = currentTime;
+  }, [currentTime]);
+
+  useEffect(() => {
     playingRef.current = playing;
   }, [playing]);
 
@@ -327,6 +338,7 @@ export function RainRadarSection({
       }
 
       const data = body as RadarTimesPayload;
+      timesFetchedAtMsRef.current = Date.now();
       if (data.times.length === 0) {
         setLoadState({ status: "ready", data });
         setPrecipState("empty");
@@ -336,10 +348,11 @@ export function RainRadarSection({
 
       setLoadState({ status: "ready", data });
       if (loadedOnceRef.current) {
-        // Refresh: keep the user's selection stable instead of jumping to "nu".
-        setIndex((previous) =>
-          Math.min(previous, Math.max(0, data.times.length - 1)),
-        );
+        // Refresh: keep the user's selected time if it is still in the list;
+        // otherwise (it aged out of the window) jump to the newest frame.
+        const selected = selectedTimeRef.current;
+        const kept = selected ? data.times.indexOf(selected) : -1;
+        setIndex(kept >= 0 ? kept : Math.max(0, data.times.length - 1));
       } else {
         loadedOnceRef.current = true;
         setIndex(Math.max(0, data.times.length - 1));
@@ -357,9 +370,34 @@ export function RainRadarSection({
   }, [fetchForecastTimes]);
 
   useEffect(() => {
+    fetchTimesRef.current = fetchTimes;
+  }, [fetchTimes]);
+
+  useEffect(() => {
     void fetchTimes();
     void fetchForecastTimes();
   }, [fetchTimes, fetchForecastTimes, latitude, longitude]);
+
+  // Mobile browsers freeze timers in background tabs, so the interval below
+  // never fires after a long pause: refresh as soon as the page is back.
+  useEffect(() => {
+    const refreshIfOld = () => {
+      if (document.visibilityState !== "visible") {
+        return;
+      }
+      if (Date.now() - timesFetchedAtMsRef.current > TIMES_REFRESH_INTERVAL_MS) {
+        void fetchTimes();
+      }
+    };
+    document.addEventListener("visibilitychange", refreshIfOld);
+    window.addEventListener("pageshow", refreshIfOld);
+    window.addEventListener("focus", refreshIfOld);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshIfOld);
+      window.removeEventListener("pageshow", refreshIfOld);
+      window.removeEventListener("focus", refreshIfOld);
+    };
+  }, [fetchTimes]);
 
   useEffect(() => {
     if (!mapFirst) {
@@ -410,6 +448,18 @@ export function RainRadarSection({
               error?: { code?: RadarErrorCode };
             };
             const code = body.error?.code ?? "upstream_error";
+            // A rejected time means our times list is outdated (e.g. from a
+            // stale cache): fetch a fresh list and recover silently. Only
+            // show the error if that already happened in the last 30 s.
+            if (
+              !cancelled &&
+              code === "invalid_params" &&
+              Date.now() - frameRecoveryAtMsRef.current > FRAME_RECOVERY_THROTTLE_MS
+            ) {
+              frameRecoveryAtMsRef.current = Date.now();
+              void fetchTimesRef.current();
+              return;
+            }
             if (!cancelled) {
               setFrameLoadError(resolveRadarErrorMessage(code));
               setFrameLoadErrorCode(code);
