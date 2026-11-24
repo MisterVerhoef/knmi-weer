@@ -56,6 +56,7 @@ import {
   MODEL_GRID_STEP_LON,
 } from "@/lib/model-grid/constants";
 import { modelGridLabel, modelGridStride, thinModelGrid } from "@/lib/model-grid/grid";
+import { labelHitsPlaceName, MAJOR_PLACE_NAMES } from "@/lib/model-grid/place-names";
 import type { ModelGridValue } from "@/lib/model-grid/types";
 
 /** MapLibre GL JS is lazy-loaded inside the map effect; this is its module type. */
@@ -235,18 +236,38 @@ const MODEL_LABEL_PADDING_PX = 3;
 
 /** A model grid label: plain text, hidden from assistive tech (see caption). */
 /**
- * Narrow viewports (phone) get a coarser grid while labels would sit closer
- * than MODEL_GRID_MIN_LABEL_SPACING_PX; zooming in brings every point back.
+ * Grid stride so labels sit at least MODEL_GRID_MIN_LABEL_SPACING_PX apart
+ * (narrow viewports only); zooming in brings every point back.
  */
 function modelGridStrideFor(map: MaplibreMap): 1 | 2 | 4 {
-  if (typeof window === "undefined" || !window.matchMedia("(max-width: 1023px)").matches) {
-    return 1;
-  }
   const center = map.getCenter();
   const origin = map.project([center.lng, center.lat]);
   const east = map.project([center.lng + MODEL_GRID_STEP_LON, center.lat]);
   const north = map.project([center.lng, center.lat + MODEL_GRID_STEP_LAT]);
   return modelGridStride(east.x - origin.x, origin.y - north.y, MODEL_GRID_MIN_LABEL_SPACING_PX);
+}
+
+function isNarrowViewport(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
+}
+
+/**
+ * Model values to show: those in view; on a narrow viewport thinned to a
+ * coarser grid and without labels that would cover a major place name.
+ */
+function modelValuesForView(map: MaplibreMap, values: ModelGridValue[]): ModelGridValue[] {
+  const inView = modelValuesInView(values, stationBoundsOf(map), STATION_VIEW_MARGIN);
+  if (!isNarrowViewport()) {
+    return inView;
+  }
+  const thinned = thinModelGrid(inView, modelGridStrideFor(map));
+  const places = MAJOR_PLACE_NAMES.map((place) => ({
+    name: place.name,
+    at: map.project([place.longitude, place.latitude]),
+  }));
+  return thinned.filter(
+    (value) => !labelHitsPlaceName(map.project([value.longitude, value.latitude]), places),
+  );
 }
 
 function createModelLabelElement(): HTMLDivElement {
@@ -726,12 +747,7 @@ export function RainRadarMap({
       modelZoomHiddenRef.current = zoomHidden;
       onModelZoomHiddenChangeRef.current?.(zoomHidden);
     }
-    const inView = zoomHidden
-      ? []
-      : thinModelGrid(
-          modelValuesInView(modelValuesRef.current, stationBoundsOf(map), STATION_VIEW_MARGIN),
-          modelGridStrideFor(map),
-        );
+    const inView = zoomHidden ? [] : modelValuesForView(map, modelValuesRef.current);
     const desired = new Map(inView.map((value) => [value.id, value]));
     for (const [id, marker] of modelMarkersRef.current) {
       if (!desired.has(id)) {

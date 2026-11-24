@@ -89,7 +89,7 @@ export function RainRadarControls({
 
   return (
     <div
-      className={`radar-timeline-scope flex flex-col ${mapFirst ? "gap-1.5 max-lg:gap-1" : "gap-3"}`}
+      className={`radar-timeline-scope flex flex-col ${mapFirst ? "gap-1.5 max-lg:gap-0.5" : "gap-3"}`}
       data-testid="rain-radar-controls"
       data-variant={mapFirst ? "map-first" : "default"}
       data-phase={currentEntry?.phase}
@@ -145,7 +145,7 @@ export function RainRadarControls({
           {mapFirst ? (
             <>
               <span className="max-lg:hidden">{clockLabel}</span>
-              <span className="lg:hidden" aria-hidden>
+              <span className="lg:hidden" aria-hidden data-testid="rain-radar-clock-compact">
                 {clockLabelCompact}
               </span>
               <span className="sr-only lg:hidden">{clockLabel}</span>
@@ -169,7 +169,7 @@ export function RainRadarControls({
         ) : null}
       </div>
 
-      <label className={`flex flex-col gap-1 ${mapFirst ? "py-0.5 max-lg:py-0" : "py-2"}`}>
+      <label className={`flex flex-col gap-1 ${mapFirst ? "py-0.5 max-lg:gap-0 max-lg:py-0" : "py-2"}`}>
         <span className="sr-only">Tijdlijn regenradar</span>
         <div className="radar-timeline-slider">
           <div className="radar-timeline-track" aria-hidden="true" />
