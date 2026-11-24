@@ -572,15 +572,28 @@ body {
 /* B1: "3D" toggle under the zoom buttons (same size and stack). */
 .maplibregl-ctrl-group .map-3d-control__button {
   font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
   letter-spacing: 0.02em;
-  color: var(--foreground);
+  color: #333;
 }
 
-.maplibregl-ctrl-group .map-3d-control__button--on,
-.rain-radar-map--fullscreen .maplibregl-ctrl-group .map-3d-control__button--on {
-  background: var(--accent);
+.maplibregl-ctrl-group button.map-3d-control__button--on,
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button.map-3d-control__button--on {
+  background-color: var(--accent);
+  color: var(--card);
+}
+
+/* MapLibre ships `.maplibregl-ctrl button:not(:disabled):hover/:active`
+   (specificity 0,3,1, loaded after this file) which would repaint the
+   pressed button light grey while the text stays white. These variants
+   (0,4,1 and up) always win, so the on-state stays blue in every pointer
+   state, with or without the fullscreen wrapper. */
+.maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):hover,
+.maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):active,
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):hover,
+.rain-radar-map--fullscreen .maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):active {
+  background-color: var(--accent);
   color: var(--card);
 }
 
