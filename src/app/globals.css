@@ -266,7 +266,8 @@ body {
 
   .rain-radar-chrome-overlay--map-first {
     border-radius: 0.65rem;
-    max-height: 7rem;
+    /* Controls, legend strip and the model-layer toggle row (A5). */
+    max-height: 10rem;
     overflow: hidden;
   }
 
