@@ -129,6 +129,10 @@ test.describe("location search and current weather", () => {
     await page
       .getByTestId(width >= 1024 ? "weather-panel-toggle" : "weather-bottom-sheet")
       .waitFor({ state: "visible" });
+    // Startup work (map, radar, layout measurement) can still be settling
+    // right after first paint; typing into it at 60 ms/key occasionally
+    // dropped a keystroke on slower CI runners. Type once the page is idle.
+    await page.waitForLoadState("networkidle");
     const input = page.getByTestId("location-search-input");
     await input.click();
     await input.pressSequentially("Utrecht", { delay: 60 });
