@@ -19,7 +19,12 @@ const payload = [
   {
     latitude: 51.996,
     longitude: 4.503,
-    hourly: { time: [1795518000, 1795521600], temperature_2m: [1.66, 2.6] },
+    hourly: {
+      time: [1795518000, 1795521600],
+      temperature_2m: [1.66, 2.6],
+      weather_code: [95, 2],
+      is_day: [1, 0],
+    },
   },
   {
     latitude: 52.204,
@@ -41,7 +46,7 @@ describe("buildModelGridUrl", () => {
     expect(url.searchParams.get("latitude")?.split(",")).toHaveLength(grid.length);
     expect(url.searchParams.get("longitude")?.split(",")).toHaveLength(grid.length);
     expect(url.searchParams.get("models")).toBe(WEATHER_MODEL);
-    expect(url.searchParams.get("hourly")).toBe("temperature_2m");
+    expect(url.searchParams.get("hourly")).toBe("temperature_2m,weather_code,is_day");
     expect(url.searchParams.get("timeformat")).toBe("unixtime");
     expect(url.toString().length).toBeLessThan(4000);
   });
@@ -63,8 +68,13 @@ describe("mapModelGridPayload", () => {
       latitude: 52,
       longitude: 4.5,
       values: [1.7, 2.6],
+      weatherCodes: [95, 2],
+      isDay: [1, 0],
     });
     expect(grid.points[1].values).toEqual([null, 3.1]);
+    // Missing weather fields (older payloads) map to null, not to a guess.
+    expect(grid.points[1].weatherCodes).toEqual([null, null]);
+    expect(grid.points[1].isDay).toEqual([null, null]);
     expect(grid.source).toEqual({
       provider: "open-meteo",
       model: WEATHER_MODEL,

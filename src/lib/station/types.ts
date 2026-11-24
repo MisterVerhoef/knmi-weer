@@ -95,12 +95,27 @@ export type CoverageCollectionPayload = CoverageJson;
 
 export type MapStationObservation = StationObservation;
 
+/**
+ * Weather picture shown on a map marker. KNMI station data has no weather
+ * code, so it comes from the nearest model grid point (HARMONIE via
+ * Open-Meteo) for the current hour: `source: "model"`.
+ */
+export type MarkerCondition = {
+  code: number;
+  isDay: boolean;
+  source: "model";
+  /** Model valid time (ISO, UTC) of the hour this condition is for. */
+  validTime?: string | null;
+};
+
 export type MapStation = {
   id: string;
   name: string;
   latitude: number;
   longitude: number;
   observation: MapStationObservation;
+  /** Client-side enrichment; never part of the /api/stations payload. */
+  condition?: MarkerCondition;
 };
 
 export type StationsResponse = {

@@ -145,3 +145,31 @@ describe("clampStationPopoverPlacement avoids overlay chrome", () => {
     expect(placement.top).toBeGreaterThanOrEqual(200);
   });
 });
+
+describe("stationObservationSummary condition", () => {
+  it("names the model weather picture, or null without one", () => {
+    expect(stationObservationSummary(station).condition).toBeNull();
+    expect(stationObservationSummary(station).conditionTime).toBeNull();
+    expect(
+      stationObservationSummary({
+        ...station,
+        condition: { code: 81, isDay: true, source: "model" },
+      }).condition,
+    ).toBe("Buien");
+  });
+
+  it("formats the model valid time of the condition in Europe/Amsterdam", () => {
+    const summary = stationObservationSummary({
+      ...station,
+      condition: {
+        code: 3,
+        isDay: false,
+        source: "model",
+        validTime: "2026-11-19T14:00:00Z",
+      },
+    });
+    expect(summary.condition).toBe("Bewolkt");
+    // 14:00 UTC = 15:00 in Europe/Amsterdam (winter time, CET = UTC+1).
+    expect(summary.conditionTime).toBe("15:00");
+  });
+});

@@ -81,6 +81,25 @@ describe("mapOpenMeteoPayload", () => {
     });
   });
 
+  it("passes Open-Meteo is_day through (moon at night) and omits it when absent", () => {
+    const mapped = mapOpenMeteoPayload(
+      {
+        ...samplePayload,
+        current: { ...samplePayload.current, is_day: 0 },
+        hourly: { ...samplePayload.hourly, is_day: [0, null] },
+      },
+      52.37,
+      4.89,
+      "2026-11-19T17:00:00.000Z",
+    );
+    expect(mapped.current.isDay).toBe(false);
+    expect(mapped.hourly[0]?.isDay).toBe(false);
+    expect(mapped.hourly[1]).not.toHaveProperty("isDay");
+    expect(mapOpenMeteoPayload(samplePayload, 52.37, 4.89, "x").current).not.toHaveProperty(
+      "isDay",
+    );
+  });
+
   it("throws when required upstream fields are missing", () => {
     expect(() =>
       mapOpenMeteoPayload({}, 52.37, 4.89, "2026-11-19T17:00:00.000Z"),

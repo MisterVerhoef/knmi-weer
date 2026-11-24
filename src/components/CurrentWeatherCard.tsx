@@ -53,7 +53,7 @@ export function CurrentWeatherCard({
         <WeatherCardBadge>Verwachting (model)</WeatherCardBadge>
       </div>
       <p className="mt-1 text-xs text-[var(--muted)]">
-        Bijgewerkt {updated}
+        Modeltijd {updated}
       </p>
 
       <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -67,6 +67,7 @@ export function CurrentWeatherCard({
         >
           <WeatherConditionIcon
             kind={weather.icon}
+            isDay={current.isDay ?? true}
             className="text-[var(--accent)]"
           />
           <span className="text-lg font-medium">{weather.label}</span>

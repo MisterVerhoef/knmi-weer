@@ -92,6 +92,15 @@ describe("stationMarkerLabel", () => {
     );
   });
 
+  it("names the model weather picture next to the temperature", () => {
+    expect(
+      stationMarkerLabel({ ...deBilt, condition: { code: 95, isDay: true, source: "model" } }),
+    ).toBe("Station De Bilt: 11 °C, volgens model onweer, wind Bft 3 (matig)");
+    expect(
+      stationMarkerLabel({ ...deBilt, condition: { code: 0, isDay: false, source: "model" } }),
+    ).toBe("Station De Bilt: 11 °C, volgens model helder (nacht), wind Bft 3 (matig)");
+  });
+
   it("leaves out missing values", () => {
     const tempOnly: MapStation = {
       ...deBilt,

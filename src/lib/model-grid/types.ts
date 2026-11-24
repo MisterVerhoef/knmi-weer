@@ -5,6 +5,10 @@ export type ModelGridPoint = {
   longitude: number;
   /** temperature_2m (°C) per entry in `times`; null when the model has no value. */
   values: (number | null)[];
+  /** WMO weather_code per entry in `times` (absent in older cache entries). */
+  weatherCodes?: (number | null)[];
+  /** Open-Meteo is_day per entry in `times`: 1 day, 0 night. */
+  isDay?: (number | null)[];
 };
 
 export type ModelGridResponse = {
@@ -32,4 +36,8 @@ export type ModelGridValue = {
   latitude: number;
   longitude: number;
   temperatureC: number;
+  /** WMO weather code for that hour, null when the model has none. */
+  weatherCode: number | null;
+  /** Daylight at that point and hour (null: unknown, checked via sun elevation). */
+  isDay: boolean | null;
 };

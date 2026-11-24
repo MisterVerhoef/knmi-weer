@@ -277,6 +277,7 @@ function HourTableRow({
           >
             <WeatherConditionIcon
               kind={weather.icon}
+              isDay={hour.isDay ?? true}
               className="text-[var(--accent)]"
             />
           </span>
@@ -284,6 +285,7 @@ function HourTableRow({
           <span className="inline-flex items-center gap-2">
             <WeatherConditionIcon
               kind={weather.icon}
+              isDay={hour.isDay ?? true}
               className="text-[var(--accent)]"
             />
             <span>{weather.label}</span>
@@ -344,7 +346,11 @@ function HourCard({
     >
       <p className="text-xs font-medium tabular-nums">{formatHourlyClock(hour.time)}</p>
       <div className="mt-1 flex justify-center">
-        <WeatherConditionIcon kind={weather.icon} className="text-[var(--accent)]" />
+        <WeatherConditionIcon
+          kind={weather.icon}
+          isDay={hour.isDay ?? true}
+          className="text-[var(--accent)]"
+        />
       </div>
       <p className="mt-1 text-center text-lg font-bold tabular-nums">
         {formatIntegerNl(hour.temperature2m)}°

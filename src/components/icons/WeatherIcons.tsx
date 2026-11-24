@@ -1,4 +1,6 @@
-import type { WeatherIconKind } from "@/lib/weather/weather-code";
+import { weatherGlyphFor, type WeatherIconKind } from "@/lib/weather/weather-code";
+
+import { WEATHER_GLYPHS } from "./weather-glyphs";
 
 type IconProps = {
   className?: string;
@@ -146,34 +148,50 @@ export function IconAlert({ className }: IconProps) {
   );
 }
 
+/**
+ * Colour weather pictogram (sun, moon, clouds, rain, showers, thunder, snow,
+ * fog). Pass `isDay={false}` for the moon on clear nights.
+ */
 export function WeatherConditionIcon({
   kind,
+  isDay = true,
   className,
+  size = 32,
 }: {
   kind: WeatherIconKind;
+  isDay?: boolean;
   className?: string;
+  size?: number;
 }) {
-  if (kind === "clear") {
-    return (
-      <svg
-        className={className}
-        width="32"
-        height="32"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        aria-hidden
-      >
-        <circle cx="12" cy="12" r="4" fill="currentColor" opacity="0.2" />
-        <path d="M12 2v2M12 20v2M2 12h2M20 12h2" />
-      </svg>
-    );
+  const glyph = weatherGlyphFor(kind, isDay);
+  return (
+    <svg
+      className={className}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden
+      focusable="false"
+      data-glyph={glyph}
+    >
+      {WEATHER_GLYPHS[glyph].map((shape, index) => {
+        const props = toReactProps(shape.attrs);
+        return shape.tag === "circle" ? (
+          <circle key={index} {...props} />
+        ) : (
+          <path key={index} {...props} />
+        );
+      })}
+    </svg>
+  );
+}
+
+function toReactProps(attrs: Record<string, string>): Record<string, string> {
+  const props: Record<string, string> = {};
+  for (const [name, value] of Object.entries(attrs)) {
+    props[name.replace(/-([a-z])/g, (_, letter: string) => letter.toUpperCase())] = value;
   }
-  if (kind === "rain" || kind === "drizzle") {
-    return <IconPrecipitation className={className} />;
-  }
-  return <IconCloud className={className} />;
+  return props;
 }
 
 export function IconWindArrow({

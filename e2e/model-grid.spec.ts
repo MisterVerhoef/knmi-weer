@@ -59,7 +59,9 @@ async function expectModelLabelsClear(page: Page) {
 }
 
 test.describe("Verwachting (model) layer", () => {
-  test("off by default: no labels and no model request", async ({ page }) => {
+  test("off by default: no labels; one model request feeds the station icons", async ({
+    page,
+  }) => {
     const counter = { count: 0 };
     await openAmsterdam(page, { counter });
     const toggle = page.getByTestId("model-layer-toggle");
@@ -67,7 +69,8 @@ test.describe("Verwachting (model) layer", () => {
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(toggle).toContainText("Verwachting (model)");
     await expect(page.getByTestId("model-grid-label")).toHaveCount(0);
-    expect(counter.count).toBe(0);
+    // Loaded in the background for the weather pictograms on station markers.
+    await expect.poll(() => counter.count).toBe(1);
   });
 
   test("toggle on: one request, accent pill with model hour, no fetch on zoom/pan, labels clear of stations", async ({
@@ -134,7 +137,12 @@ test.describe("Verwachting (model) layer", () => {
     expect(overLand).toBeGreaterThanOrEqual(test.info().project.name === "mobile-chrome" ? 4 : 6);
     const label = page.locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)').first();
     await expect(label).toHaveCSS("font-size", "12px");
-    await expect(label).toHaveCSS("color", "rgb(85, 85, 85)");
+    // Muted, borderless text with a white halo — not a station chip.
+    await expect(label).toHaveCSS("color", "rgb(92, 107, 122)");
+    await expect(label).toHaveCSS("border-top-style", "none");
+    await expect(label).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    const icon = label.locator(".model-grid-label__icon svg");
+    await expect(icon).toHaveCSS("width", "12px");
     await expect(page.locator(".station-marker--dimmed").first()).toBeAttached();
     await expectModelLabelsClear(page);
   });

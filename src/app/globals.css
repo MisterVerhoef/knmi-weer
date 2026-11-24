@@ -852,6 +852,25 @@ body {
   display: none;
 }
 
+/* Weather pictogram (nearest model point) left of the temperature. */
+.station-marker__icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  /* Keep the chip as tall as a text-only chip. */
+  margin: -1px 3px -1px -2px;
+}
+
+.station-marker__icon svg {
+  display: block;
+}
+
+.station-marker__icon[hidden],
+.station-marker--dot .station-marker__icon {
+  display: none;
+}
+
 .station-marker--wind {
   font-weight: 500;
   color: var(--muted);
@@ -1024,43 +1043,71 @@ body {
 }
 /*
  * "Verwachting (model)" grid labels (A5): deliberately unlike the station
- * bubbles (square chip, thin solid edge, italic, grey) so model values are
- * never mistaken for KNMI measurements. Not interactive. (A dashed edge read
- * as a loading state, hence solid.)
+ * chips — no background or border, just muted italic text with a light white
+ * halo for legibility over the basemap, plus a small faded pictogram — so
+ * model values are never mistaken for KNMI measurements. Not interactive.
  */
 .maplibregl-map .maplibregl-marker.model-grid-label {
-  padding: 0 4px;
-  border: 1px solid rgb(0 0 0 / 0.18);
-  border-radius: 3px;
-  background: rgb(255 255 255 / 0.82);
-  color: #555;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
   font-size: 12px;
   font-style: italic;
-  font-weight: 600;
-  line-height: 17px;
+  font-weight: 500;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
   text-shadow:
-    0 0 2px #fff,
-    0 0 2px #fff;
+    0 0 3px #fff,
+    0 0 3px #fff,
+    0 1px 2px rgb(255 255 255 / 80%);
   white-space: nowrap;
   pointer-events: none;
   user-select: none;
 }
 
 .model-grid-label {
-  padding: 0 4px;
-  border: 1px solid rgb(0 0 0 / 0.18);
-  border-radius: 3px;
-  background: color-mix(in srgb, var(--card) 82%, transparent);
-  color: #555;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
   font-size: 12px;
   font-style: italic;
   font-weight: 500;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0 3px #fff,
+    0 0 3px #fff,
+    0 1px 2px rgb(255 255 255 / 80%);
   white-space: nowrap;
   pointer-events: none;
   user-select: none;
+}
+
+.station-popover__condition {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.model-grid-label__icon {
+  display: inline-flex;
+  vertical-align: -3px;
+  margin-right: 2px;
+  margin-left: -1px;
+  /* Slightly faded: the pictogram is background info next to the temperature. */
+  opacity: 0.75;
+}
+
+.model-grid-label__icon[hidden] {
+  display: none;
+}
+
+.model-grid-label__icon svg {
+  display: block;
+  width: 12px;
+  height: 12px;
 }
 
 .model-grid-label--hidden {

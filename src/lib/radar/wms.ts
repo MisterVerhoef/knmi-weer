@@ -114,9 +114,15 @@ function buildWmsUrl(
   return url;
 }
 
+type CapabilitiesFetchOptions = {
+  /** Bypass Next's fetch cache (used when the cached copy proved stale). */
+  fresh?: boolean;
+};
+
 async function fetchWmsCapabilitiesXml(
   auth: WmsAuth,
   dataset: string = RADAR_DATASET,
+  options: CapabilitiesFetchOptions = {},
 ): Promise<{ xml: string; auth: WmsAuth }> {
   const url = buildWmsUrl(
     auth.baseUrl,
@@ -132,7 +138,9 @@ async function fetchWmsCapabilitiesXml(
     response = await fetch(url.toString(), {
       headers: auth.headers,
       signal: AbortSignal.timeout(RADAR_WMS_FETCH_TIMEOUT_MS),
-      next: { revalidate: RADAR_TIMES_CACHE_SECONDS },
+      ...(options.fresh
+        ? { cache: "no-store" as const }
+        : { next: { revalidate: RADAR_TIMES_CACHE_SECONDS } }),
     });
   } catch {
     throw new RadarUpstreamError("upstream_error", 503);
@@ -145,6 +153,7 @@ async function fetchWmsCapabilitiesXml(
 
 async function fetchWmsCapabilitiesWithFallback(
   dataset: string = RADAR_DATASET,
+  options: CapabilitiesFetchOptions = {},
 ): Promise<{
   xml: string;
   auth: WmsAuth;
@@ -154,7 +163,7 @@ async function fetchWmsCapabilitiesWithFallback(
 
   for (const candidate of candidates) {
     try {
-      return await fetchWmsCapabilitiesXml(candidate, dataset);
+      return await fetchWmsCapabilitiesXml(candidate, dataset, options);
     } catch (error) {
       if (error instanceof RadarUpstreamError) {
         lastError = error;
@@ -178,8 +187,10 @@ function extractTimeDimension(capabilitiesXml: string): string | null {
   return match?.[1]?.trim() ?? null;
 }
 
-async function fetchRadarTimesUncached(): Promise<RadarTimesPayload> {
-  const { xml, auth } = await fetchWmsCapabilitiesWithFallback();
+async function fetchRadarTimesUncached(
+  options: CapabilitiesFetchOptions = {},
+): Promise<RadarTimesPayload> {
+  const { xml, auth } = await fetchWmsCapabilitiesWithFallback(RADAR_DATASET, options);
   const dimension = extractTimeDimension(xml);
 
   if (!dimension) {
@@ -213,13 +224,38 @@ async function fetchRadarTimesUncached(): Promise<RadarTimesPayload> {
 }
 
 const getCachedRadarTimes = unstable_cache(
-  fetchRadarTimesUncached,
+  () => fetchRadarTimesUncached(),
   ["radar-wms-times"],
   { revalidate: RADAR_TIMES_CACHE_SECONDS },
 );
 
+/**
+ * A cached times list older than this is not served. Next's data cache is
+ * stale-while-revalidate: after a long idle period the first request got the
+ * list from the last visit (hours old) while a refresh ran in the background.
+ * Its oldest frames then fell outside the frame route's window, giving
+ * "Ongeldige regenradar-aanvraag" and a radar hours behind.
+ */
+export function isCachedPayloadStale(
+  retrievedAt: string | undefined,
+  maxAgeSeconds: number,
+  nowMs: number = Date.now(),
+): boolean {
+  const retrievedMs = retrievedAt ? new Date(retrievedAt).getTime() : Number.NaN;
+  if (Number.isNaN(retrievedMs)) {
+    return true;
+  }
+  return nowMs - retrievedMs > maxAgeSeconds * 2 * 1000;
+}
+
 export async function getRadarTimes(): Promise<RadarTimesPayload> {
-  return getCachedRadarTimes();
+  const cached = await getCachedRadarTimes();
+  if (!isCachedPayloadStale(cached?.source?.retrievedAt, RADAR_TIMES_CACHE_SECONDS)) {
+    return cached;
+  }
+  // Stale (or unreadable) cache entry: fetch the live list now. The data
+  // cache refreshes itself in the background on this same request.
+  return fetchRadarTimesUncached({ fresh: true });
 }
 
 export type ForecastTimesPayload = {
@@ -239,9 +275,12 @@ export type ForecastTimesPayload = {
   };
 };
 
-async function fetchForecastTimesUncached(): Promise<ForecastTimesPayload> {
+async function fetchForecastTimesUncached(
+  options: CapabilitiesFetchOptions = {},
+): Promise<ForecastTimesPayload> {
   const { xml, auth } = await fetchWmsCapabilitiesWithFallback(
     FORECAST_DATASET,
+    options,
   );
   const dimensions = parseForecastDimensions(xml);
 
@@ -283,13 +322,17 @@ async function fetchForecastTimesUncached(): Promise<ForecastTimesPayload> {
 }
 
 const getCachedForecastTimes = unstable_cache(
-  fetchForecastTimesUncached,
+  () => fetchForecastTimesUncached(),
   ["radar-wms-forecast-times"],
   { revalidate: FORECAST_TIMES_CACHE_SECONDS },
 );
 
 export async function getForecastTimes(): Promise<ForecastTimesPayload> {
-  return getCachedForecastTimes();
+  const cached = await getCachedForecastTimes();
+  if (!isCachedPayloadStale(cached?.source?.retrievedAt, FORECAST_TIMES_CACHE_SECONDS)) {
+    return cached;
+  }
+  return fetchForecastTimesUncached({ fresh: true });
 }
 
 export type RadarGetMapParams = {
