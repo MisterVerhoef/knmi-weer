@@ -447,7 +447,41 @@ export async function registerBaselineMocks(page: Page) {
         body: precipPng,
       });
     }),
+    registerTerrainTilesetMock(page),
   ]);
+}
+
+/** Empty 3D Tiles tileset: existing tests never hit live PDOK 3D tiles. */
+export const EMPTY_TERRAIN_TILESET = {
+  asset: { version: "1.1" },
+  geometricError: 1,
+  root: {
+    boundingVolume: { box: [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1] },
+    geometricError: 0,
+    refine: "REPLACE",
+  },
+};
+
+export async function registerTerrainTilesetMock(
+  page: Page,
+  options: { counter?: { count: number }; tileset?: unknown } = {},
+) {
+  await page.route("**/kadaster/3d-basisvoorziening/**", async (route) => {
+    if (options.counter) {
+      options.counter.count += 1;
+    }
+    const url = route.request().url();
+    // Only the tileset JSON is needed; leftover child/glb requests stay empty.
+    if (!url.includes("3dtiles")) {
+      await route.fulfill({ status: 404, body: "" });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(options.tileset ?? EMPTY_TERRAIN_TILESET),
+    });
+  });
 }
 
 export async function openAmsterdamOnMap(page: Page) {
