@@ -33,8 +33,11 @@ async function zoomUntil(
     if (await button.isDisabled()) {
       break;
     }
+    const before = await appZoom(page);
     await button.click();
-    await page.waitForTimeout(250);
+    await expect
+      .poll(async () => appZoom(page), { timeout: 3_000 })
+      .not.toBe(before);
   }
   expect(
     predicate(await appZoom(page)),
@@ -43,6 +46,10 @@ async function zoomUntil(
 }
 
 test.describe("B3: 3D-gebouwen", () => {
+  // Mobile CI spends ~27s on the 2D zoom-to-cap alone; the 3D path needs more
+  // room than Playwright's 30s default.
+  test.describe.configure({ timeout: 90_000 });
+
   test("2D stays capped at 13 and never loads building tiles", async ({ page }) => {
     const counter = { count: 0 };
     await openAmsterdamOnMap(page);
