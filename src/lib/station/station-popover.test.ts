@@ -130,3 +130,18 @@ describe("clampStationPopoverPlacement", () => {
     expect(Number.isInteger(placement.top)).toBe(true);
   });
 });
+
+describe("clampStationPopoverPlacement avoids overlay chrome", () => {
+  it("goes below the marker when the search card covers the spot above", () => {
+    const placement = clampStationPopoverPlacement({
+      pointX: 300,
+      pointY: 200,
+      popoverWidth: 140,
+      popoverHeight: 80,
+      containerWidth: 800,
+      containerHeight: 600,
+      avoid: [{ left: 0, top: 0, right: 360, bottom: 150 }],
+    });
+    expect(placement.top).toBeGreaterThanOrEqual(200);
+  });
+});

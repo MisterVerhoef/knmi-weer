@@ -88,6 +88,11 @@ export type ClampStationPopoverPlacementOptions = {
   gap?: number;
   /** Minimum distance to the container edges. */
   margin?: number;
+  /**
+   * Overlay chrome above the map (e.g. the search card), in container pixels.
+   * Spots overlapping it are skipped (above first, then below).
+   */
+  avoid?: { left: number; top: number; right: number; bottom: number }[];
 };
 
 function clamp(value: number, min: number, max: number): number {
@@ -118,12 +123,24 @@ export function clampStationPopoverPlacement(
   );
   const above =
     options.pointY - markerHeight - gap - options.popoverHeight;
+  const below = clamp(options.pointY + gap, margin, maxTop);
+  const avoid = options.avoid ?? [];
+  const hitsChrome = (candidateTop: number) =>
+    avoid.some(
+      (box) =>
+        left < box.right &&
+        box.left < left + options.popoverWidth &&
+        candidateTop < box.bottom &&
+        box.top < candidateTop + options.popoverHeight,
+    );
+
   let top: number;
-  if (above >= margin && above <= maxTop) {
+  if (above >= margin && above <= maxTop && !hitsChrome(above)) {
     top = above;
   } else {
-    // Not enough room above the marker: place it below, clamped inside.
-    top = clamp(options.pointY + gap, margin, maxTop);
+    // Not enough room above the marker (or the search card is in the way):
+    // place it below, clamped inside.
+    top = below;
   }
 
   return { left: Math.round(left), top: Math.round(top) };

@@ -494,6 +494,12 @@ export function RainRadarMap({
       containerWidth: container.clientWidth,
       containerHeight: container.clientHeight,
       bottomReserve: bottomReserveOf(container),
+      avoid: [
+        relativeBox(
+          document.querySelector('[data-testid="map-search-overlay"]'),
+          container,
+        ),
+      ].filter((box): box is Box => box !== null),
       markerHeight: STATION_MARKER_HEIGHT_PX,
     });
     setPopoverPos(placement);
