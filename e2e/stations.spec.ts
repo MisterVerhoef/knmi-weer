@@ -289,4 +289,46 @@ test.describe("KNMI stations on the map", () => {
     await zoomOut.click();
     await expectNoOverlaps(page);
   });
+
+  test("'Terug naar dichtstbijzijnde' closes the popover of the picked station", async ({
+    page,
+  }) => {
+    await openAmsterdam(page);
+    await activate(page, "0-20000-0-06248");
+    const popover = page.getByTestId("station-popover");
+    await expect(popover).toContainText("Wijdenes");
+
+    await ensureWeatherDetailsVisible(page);
+    await page.getByTestId("station-reset").click();
+    await expect(page.getByTestId("measured-weather-card")).toContainText(
+      "Amsterdam/Schiphol",
+    );
+    await expect(popover).toHaveCount(0);
+  });
+
+  test("zooming closes the popover", async ({ page }) => {
+    await openAmsterdam(page);
+    const schiphol = marker(page, "0-20000-0-06240");
+    await expect(schiphol).toBeAttached({ timeout: 15_000 });
+    await schiphol.focus();
+    await page.keyboard.press("Enter");
+    const popover = page.getByTestId("station-popover");
+    await expect(popover).toBeVisible();
+
+    await page.locator(".maplibregl-ctrl-zoom-in").click();
+    await expect(popover).toHaveCount(0);
+  });
+
+  test("wind-only pill shows a readable 12 px arrow", async ({ page }) => {
+    await openAmsterdam(page);
+    const arrow = marker(page, "0-20000-0-06248").locator(".station-marker__arrow svg");
+    await expect(arrow).toBeAttached({ timeout: 15_000 });
+    const size = await arrow.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      // Rotation can enlarge the bounding box; the SVG itself is 12x12.
+      return { width: element.clientWidth || rect.width, height: element.clientHeight || rect.height };
+    });
+    expect(size.width).toBeGreaterThanOrEqual(10);
+    expect(size.height).toBeGreaterThanOrEqual(10);
+  });
 });

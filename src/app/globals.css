@@ -778,11 +778,19 @@ body {
 
 /* Wind-only stations: arrow (pointing where the wind blows to) + km/u. */
 .station-marker__arrow {
-  display: inline-block;
-  margin-right: 2px;
-  font-size: 11px;
-  line-height: 1;
+  display: inline-flex;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: 3px;
   color: var(--accent);
+  transform-origin: 50% 50%;
+}
+
+.station-marker__arrow svg {
+  display: block;
+  width: 12px;
+  height: 12px;
 }
 
 .station-marker__arrow[hidden],
