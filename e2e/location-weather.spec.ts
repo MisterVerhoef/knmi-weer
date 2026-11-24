@@ -122,6 +122,13 @@ test.describe("location search and current weather", () => {
 
   test("keeps focus while typing through slow suggestions", async ({ page }) => {
     await page.goto("/");
+    // Wait until the client layout has settled: the search field is rendered in
+    // a different branch for desktop and mobile, so typing before hydration can
+    // lose the first keystrokes when the input remounts.
+    const width = page.viewportSize()?.width ?? 1280;
+    await page
+      .getByTestId(width >= 1024 ? "weather-panel-toggle" : "weather-bottom-sheet")
+      .waitFor({ state: "visible" });
     const input = page.getByTestId("location-search-input");
     await input.click();
     await input.pressSequentially("Utrecht", { delay: 60 });

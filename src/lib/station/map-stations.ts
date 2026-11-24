@@ -1,0 +1,182 @@
+import { STATION_COLLECTION } from "./constants";
+import { haversineDistanceKm } from "./haversine";
+import type { MapStation, StationObservation, StationObservationResponse } from "./types";
+import { formatIntegerNl, formatTempIntegerNl, formatWindKmhNl } from "@/lib/weather/format";
+
+export type MapBounds = {
+  west: number;
+  south: number;
+  east: number;
+  north: number;
+};
+
+/**
+ * Stations inside the viewport bounds, expanded by `marginRatio` of the span
+ * on every side. Only handles west < east (no antimeridian wrapping).
+ */
+export function stationsInView(
+  stations: MapStation[],
+  bounds: MapBounds,
+  marginRatio = 0.15,
+): MapStation[] {
+  const marginLon = (bounds.east - bounds.west) * marginRatio;
+  const marginLat = (bounds.north - bounds.south) * marginRatio;
+
+  const west = bounds.west - marginLon;
+  const east = bounds.east + marginLon;
+  const south = bounds.south - marginLat;
+  const north = bounds.north + marginLat;
+
+  return stations.filter(
+    (station) =>
+      station.longitude >= west &&
+      station.longitude <= east &&
+      station.latitude >= south &&
+      station.latitude <= north,
+  );
+}
+
+/**
+ * Dutch aria-label for a station marker, e.g.
+ * `Station De Bilt: 11 °C, wind 18 km/u`.
+ */
+export function stationMarkerLabel(station: MapStation): string {
+  const observation = station.observation;
+  const parts: string[] = [];
+
+  if (observation.temperatureC !== undefined) {
+    parts.push(`${formatIntegerNl(observation.temperatureC)} °C`);
+  }
+  if (observation.windSpeed10mKmh !== undefined) {
+    parts.push(`wind ${formatWindKmhNl(observation.windSpeed10mKmh)}`);
+  }
+
+  if (parts.length === 0) {
+    return `Station ${station.name}: geen meting`;
+  }
+  if (observation.temperatureC === undefined) {
+    parts.push("meet alleen wind");
+  }
+  return `Station ${station.name}: ${parts.join(", ")}`;
+}
+
+/**
+ * Builds the same response shape as /api/station so the existing
+ * MeasuredWeatherCard can render any chosen station.
+ */
+export function stationToResponse(
+  station: MapStation,
+  from: { latitude: number; longitude: number } | null,
+  retrievedAt: string,
+): StationObservationResponse {
+  const distanceKm =
+    from === null
+      ? 0
+      : Math.round(
+          haversineDistanceKm(
+            from.latitude,
+            from.longitude,
+            station.latitude,
+            station.longitude,
+          ) * 10,
+        ) / 10;
+
+  return {
+    station: {
+      id: station.id,
+      name: station.name,
+      latitude: station.latitude,
+      longitude: station.longitude,
+      distanceKm,
+    },
+    observation: station.observation,
+    source: {
+      provider: "knmi-edr",
+      collection: STATION_COLLECTION,
+      retrievedAt,
+    },
+  };
+}
+
+/** Marker temperature text, e.g. "11°", or "–" when unknown. */
+export function stationDisplayTemperature(station: MapStation): string {
+  const temperature = station.observation.temperatureC;
+  if (temperature === undefined || !Number.isFinite(temperature)) {
+    return "–";
+  }
+  return formatTempIntegerNl(temperature);
+}
+
+/**
+ * App-scale zoom from which station markers show the temperature chip.
+ * Below it the marker is a small dot without text (still focusable).
+ * App scale = the scale the dataset reports: map.getZoom() + 1.
+ */
+export const STATION_MARKER_CHIP_MIN_ZOOM = 7;
+
+/** Should the marker at this app-scale zoom show the temperature chip? */
+export function stationMarkerShowsTemperature(appZoom: number): boolean {
+  return appZoom >= STATION_MARKER_CHIP_MIN_ZOOM;
+}
+
+/** Observations older than this are treated as a stale server cache entry. */
+export const STATIONS_STALE_AFTER_MS = 60 * 60 * 1000;
+
+/** True when the newest observation is missing, unparsable or older than an hour. */
+export function stationsObservationIsStale(
+  observationTime: string | null,
+  nowMs: number,
+): boolean {
+  if (!observationTime) {
+    return true;
+  }
+  const ms = Date.parse(observationTime);
+  if (!Number.isFinite(ms)) {
+    return true;
+  }
+  return nowMs - ms > STATIONS_STALE_AFTER_MS;
+}
+
+/** What a station marker shows: temperature, wind (arrow + km/u), or a dot. */
+export type StationMarkerKind = "temperature" | "wind" | "none";
+
+function isNumber(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value);
+}
+
+export function stationMarkerKind(observation: StationObservation): StationMarkerKind {
+  if (isNumber(observation.temperatureC)) {
+    return "temperature";
+  }
+  if (isNumber(observation.windSpeed10mKmh)) {
+    return "wind";
+  }
+  return "none";
+}
+
+/** True for stations without temperature that do report wind. */
+export function stationMeasuresOnlyWind(observation: StationObservation): boolean {
+  return stationMarkerKind(observation) === "wind";
+}
+
+/** Copy shown in the popover and the Gemeten card for wind-only stations. */
+export const WIND_ONLY_NOTE = "Dit station meet alleen wind";
+
+/** Marker wind text, e.g. "15 km/u". */
+export function stationMarkerWindText(observation: StationObservation): string {
+  return isNumber(observation.windSpeed10mKmh)
+    ? formatWindKmhNl(observation.windSpeed10mKmh)
+    : "";
+}
+
+/**
+ * Rotation (degrees, clockwise from north) for an arrow pointing where the
+ * wind blows to; KNMI reports the direction the wind comes from. Null when
+ * the direction is unknown.
+ */
+export function windArrowRotation(observation: StationObservation): number | null {
+  if (!isNumber(observation.windDirectionDeg)) {
+    return null;
+  }
+  return Math.round((observation.windDirectionDeg + 180) % 360);
+}

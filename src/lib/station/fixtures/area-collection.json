@@ -1,0 +1,152 @@
+{
+  "type": "CoverageCollection",
+  "parameters": {
+    "ta": { "type": "Parameter", "description": "Air temperature", "unit": "Celsius" },
+    "ff": { "type": "Parameter", "description": "Wind speed", "unit": "m/s" },
+    "dd": { "type": "Parameter", "description": "Wind direction", "unit": "degrees" },
+    "gff": { "type": "Parameter", "description": "Wind gust", "unit": "m/s" },
+    "rh": { "type": "Parameter", "description": "Relative humidity", "unit": "%" },
+    "pp": { "type": "Parameter", "description": "Pressure", "unit": "hPa" },
+    "R1H": { "type": "Parameter", "description": "Rain last hour", "unit": "mm" },
+    "rg": { "type": "Parameter", "description": "Rain intensity", "unit": "mm/h" }
+  },
+  "coverages": [
+    {
+      "type": "Coverage",
+      "eumetnet:locationId": "0-20000-0-06260",
+      "domain": {
+        "type": "Domain",
+        "domainType": "Point",
+        "axes": {
+          "t": {
+            "values": [
+              "2026-11-19T17:50:00Z",
+              "2026-11-19T18:00:00Z",
+              "2026-11-19T18:10:00Z"
+            ]
+          },
+          "y": { "values": [52.101] },
+          "x": { "values": [5.177] }
+        }
+      },
+      "ranges": {
+        "ta": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [8.9, 9.1, 9.4] },
+        "ff": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [3.2, 3.5, 3.8] },
+        "dd": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [210, 205, 200] },
+        "gff": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [5.1, 5.4, 5.9] },
+        "rh": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [88, 87, 86] },
+        "pp": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [1013.2, 1013.1, 1013.0] },
+        "R1H": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [0.2, 0.1, 0.0] },
+        "rg": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [0.0, 0.0, 0.0] }
+      }
+    },
+    {
+      "type": "Coverage",
+      "eumetnet:locationId": "0-20000-0-06240",
+      "domain": {
+        "type": "Domain",
+        "domainType": "Point",
+        "axes": {
+          "t": {
+            "values": [
+              "2026-11-19T17:50:00Z",
+              "2026-11-19T18:00:00Z",
+              "2026-11-19T18:10:00Z"
+            ]
+          },
+          "y": { "values": [52.308] },
+          "x": { "values": [4.79] }
+        }
+      },
+      "ranges": {
+        "ta": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [10.1, 10.0, 9.8] },
+        "ff": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [4.0, 4.1, 4.2] },
+        "dd": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [240, 235, 230] },
+        "gff": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [6.0, 6.2, 6.4] },
+        "rh": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [90, 89, 88] },
+        "pp": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [1012.0, 1011.9, 1011.8] },
+        "R1H": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [0.4, 0.2, 0.0] },
+        "rg": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [0.1, null, null] }
+      }
+    },
+    {
+      "type": "Coverage",
+      "eumetnet:locationId": "0-20000-0-06380",
+      "domain": {
+        "type": "Domain",
+        "domainType": "Point",
+        "axes": {
+          "t": {
+            "values": [
+              "2026-11-19T17:50:00Z",
+              "2026-11-19T18:00:00Z",
+              "2026-11-19T18:10:00Z"
+            ]
+          },
+          "y": { "values": [50.906] },
+          "x": { "values": [5.762] }
+        }
+      },
+      "ranges": {
+        "ta": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [12.0, 11.8, 11.5] },
+        "ff": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [2.0, 2.2, 2.4] },
+        "dd": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [180, 185, 190] },
+        "gff": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [null, null, null] },
+        "rh": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [80, 81, 82] },
+        "pp": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [1010.0, 1010.1, 1010.2] },
+        "R1H": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [0.0, 0.0, 0.0] },
+        "rg": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [0.0, 0.0, 0.0] }
+      }
+    },
+    {
+      "type": "Coverage",
+      "eumetnet:locationId": "0-20000-0-06290",
+      "domain": {
+        "type": "Domain",
+        "domainType": "Point",
+        "axes": {
+          "t": {
+            "values": [
+              "2026-11-19T17:50:00Z",
+              "2026-11-19T18:00:00Z",
+              "2026-11-19T18:10:00Z"
+            ]
+          },
+          "y": { "values": [51.992] },
+          "x": { "values": [4.122] }
+        }
+      },
+      "ranges": {
+        "ta": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [null, null, null] },
+        "ff": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [null, null, null] },
+        "dd": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [null, null, null] },
+        "gff": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [null, null, null] },
+        "rh": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [null, null, null] },
+        "pp": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [null, null, null] },
+        "R1H": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [null, null, null] },
+        "rg": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [null, null, null] }
+      }
+    },
+    {
+      "type": "Coverage",
+      "domain": {
+        "type": "Domain",
+        "domainType": "Point",
+        "axes": {
+          "t": {
+            "values": [
+              "2026-11-19T17:50:00Z",
+              "2026-11-19T18:00:00Z",
+              "2026-11-19T18:10:00Z"
+            ]
+          },
+          "y": { "values": [53.4] },
+          "x": { "values": [6.6] }
+        }
+      },
+      "ranges": {
+        "ta": { "type": "NdArray", "axisNames": ["t", "y", "x"], "shape": [3, 1, 1], "values": [7.0, 7.1, 7.2] }
+      }
+    }
+  ]
+}

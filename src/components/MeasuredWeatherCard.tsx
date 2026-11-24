@@ -12,6 +12,7 @@ import {
   windDirectionToCompass,
   windSpeedToBeaufort,
 } from "@/lib/weather/format";
+import { stationMeasuresOnlyWind, WIND_ONLY_NOTE } from "@/lib/station/map-stations";
 import type { StationObservationResponse } from "@/lib/station/types";
 
 import {
@@ -65,6 +66,13 @@ export function MeasuredWeatherCard({ data, now }: MeasuredWeatherCardProps) {
         <p className="mt-4 text-4xl font-bold tracking-tight tabular-nums">
           {temp}
           <span className="text-2xl font-semibold text-[var(--muted)]">°C</span>
+        </p>
+      ) : stationMeasuresOnlyWind(observation) ? (
+        <p
+          className="mt-4 text-sm text-[var(--muted)]"
+          data-testid="measured-wind-only-note"
+        >
+          {WIND_ONLY_NOTE}, dus er is geen temperatuur.
         </p>
       ) : null}
 

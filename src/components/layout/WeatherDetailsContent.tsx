@@ -1,4 +1,5 @@
-import type { StationObservationResponse } from "@/lib/station/types";
+import type { MapStation, StationObservationResponse } from "@/lib/station/types";
+import { formatDistanceKmNl } from "@/lib/weather/format";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
 
 import { AppAlert } from "../AppAlert";
@@ -24,6 +25,11 @@ type WeatherDetailsContentProps = {
   stale: boolean;
   stationData: StationObservationResponse | null;
   stationNotice: string | null;
+  /** Station picked on the map (shown instead of the nearest one). */
+  selectedStation?: MapStation | null;
+  /** Id of the nearest station, to detect a non-nearest selection. */
+  nearestStationId?: string | null;
+  onClearSelectedStation?: () => void;
   showInitialLoadOverlay: boolean;
   onRetryWeather?: () => void;
   onDomainSearchFocus?: () => void;
@@ -38,6 +44,9 @@ export function WeatherDetailsContent({
   stale,
   stationData,
   stationNotice,
+  selectedStation,
+  nearestStationId,
+  onClearSelectedStation,
   showInitialLoadOverlay,
   onRetryWeather,
   onDomainSearchFocus,
@@ -45,6 +54,11 @@ export function WeatherDetailsContent({
 }: WeatherDetailsContentProps) {
   const showSkeleton = location && loading && !forecast;
   const showContent = location && forecast;
+  const showSelectedStationNote = Boolean(
+    selectedStation &&
+      location &&
+      selectedStation.id !== nearestStationId,
+  );
 
   return (
     <div
@@ -86,6 +100,30 @@ export function WeatherDetailsContent({
           aria-busy={showInitialLoadOverlay || undefined}
         >
           <CurrentWeatherCard placeName={location.name} forecast={forecast} />
+          {showSelectedStationNote && selectedStation && location ? (
+            <div
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[var(--border)] bg-[var(--background)]/80 px-3 py-2 text-sm"
+              data-testid="station-selected-note"
+            >
+              <p className="text-[var(--muted)]">
+                Gekozen op kaart:{" "}
+                <span className="font-semibold text-[var(--foreground)]">
+                  {selectedStation.name}
+                </span>{" "}
+                ·{" "}
+                {formatDistanceKmNl(stationData?.station.distanceKm ?? 0)} van{" "}
+                {location.name}
+              </p>
+              <button
+                type="button"
+                className="focus-ring rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-1 text-xs font-medium"
+                data-testid="station-reset"
+                onClick={onClearSelectedStation}
+              >
+                Terug naar dichtstbijzijnde
+              </button>
+            </div>
+          ) : null}
           {stationData ? (
             <MeasuredWeatherCard data={stationData} />
           ) : stationNotice ? (

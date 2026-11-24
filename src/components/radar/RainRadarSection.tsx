@@ -16,6 +16,8 @@ import {
   type RadarTimelineEntry,
 } from "@/lib/radar/timeline";
 import type { RadarTimesPayload } from "@/lib/radar/wms";
+import { stationsObservationIsStale } from "@/lib/station/map-stations";
+import type { MapStation, StationsResponse } from "@/lib/station/types";
 
 import { AppAlert } from "../AppAlert";
 import { StationDataNotice } from "../StationDataNotice";
@@ -31,6 +33,12 @@ type RainRadarSectionProps = {
   layoutEpoch?: number;
   fitPadding?: MapFitPadding;
   hideMapChrome?: boolean;
+  /** Called when a station marker on the map is clicked/activated. */
+  onStationSelect?: (station: MapStation | null) => void;
+  /** Currently selected station id (highlighted on the map). */
+  selectedStationId?: string | null;
+  /** Called with source.retrievedAt after each successful /api/stations fetch. */
+  onStationsLoaded?: (retrievedAt: string) => void;
 };
 
 type RadarLoadState =
@@ -50,6 +58,15 @@ type ForecastLoadState =
 /** Client-side frame cache so replaying the loop does not refetch (anon quota). */
 const FRAME_CACHE_MAX_ENTRIES = 60;
 
+/** Stations are refreshed at most every 10 minutes, only while visible. */
+const STATIONS_REFRESH_MS = 10 * 60 * 1000;
+
+/** Delay before re-asking when the server returned an old cache entry. */
+const STATIONS_STALE_RETRY_MS = 5000;
+
+/** Stable empty list so the map effect does not re-run on every render. */
+const NO_STATIONS: MapStation[] = [];
+
 function buildFrameUrl(entry: RadarTimelineEntry): string {
   const params = new URLSearchParams({ time: entry.time });
   if (entry.phase === "forecast" && entry.reference) {
@@ -67,6 +84,9 @@ export function RainRadarSection({
   layoutEpoch,
   fitPadding,
   hideMapChrome,
+  onStationSelect,
+  selectedStationId,
+  onStationsLoaded,
 }: RainRadarSectionProps) {
   const [loadState, setLoadState] = useState<RadarLoadState>({ status: "idle" });
   const [index, setIndex] = useState(0);
@@ -81,11 +101,88 @@ export function RainRadarSection({
     status: "idle",
   });
   const [noticesHost, setNoticesHost] = useState<HTMLElement | null>(null);
+  const [stationsData, setStationsData] = useState<StationsResponse | null>(null);
 
   const indexRef = useRef(0);
   const playingRef = useRef(false);
   const loadedOnceRef = useRef(false);
   const frameCacheRef = useRef(new Map<string, Blob>());
+  const onStationsLoadedRef = useRef(onStationsLoaded);
+  const stationsFetchedAtMsRef = useRef(0);
+  const staleRetryTimerRef = useRef(0);
+  const fetchStationsRef = useRef<(allowStaleRetry?: boolean) => Promise<void>>(
+    async () => {},
+  );
+
+  useEffect(() => {
+    onStationsLoadedRef.current = onStationsLoaded;
+  }, [onStationsLoaded]);
+
+  /**
+   * Fetch all KNMI stations once on mount and refresh every 10 minutes while
+   * the tab is visible. Non-blocking: the radar never waits for this, and any
+   * error or non-200 (e.g. 503 station_unavailable) is silent — no markers,
+   * no error UI, and the last good data is kept.
+   */
+  const fetchStations = useCallback(async (allowStaleRetry = true) => {
+    try {
+      const response = await fetch("/api/stations");
+      if (!response.ok) {
+        return;
+      }
+      const body: unknown = await response.json().catch(() => null);
+      if (
+        !body ||
+        typeof body !== "object" ||
+        !Array.isArray((body as StationsResponse).stations)
+      ) {
+        return;
+      }
+      const data = body as StationsResponse;
+      stationsFetchedAtMsRef.current = Date.now();
+      setStationsData(data);
+      onStationsLoadedRef.current?.(data.source.retrievedAt);
+      // After a long idle period the server cache serves its old entry once
+      // while it revalidates in the background: ask again shortly (once).
+      if (
+        allowStaleRetry &&
+        stationsObservationIsStale(data.source.observationTime, Date.now())
+      ) {
+        staleRetryTimerRef.current = window.setTimeout(() => {
+          void fetchStationsRef.current(false);
+        }, STATIONS_STALE_RETRY_MS);
+      }
+    } catch {
+      // Silent: keep the last good data.
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchStationsRef.current = fetchStations;
+  }, [fetchStations]);
+
+  useEffect(() => {
+    void fetchStations();
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void fetchStations();
+      }
+    }, STATIONS_REFRESH_MS);
+    const onVisibilityChange = () => {
+      if (
+        document.visibilityState === "visible" &&
+        Date.now() - stationsFetchedAtMsRef.current > STATIONS_REFRESH_MS
+      ) {
+        void fetchStations();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      window.clearTimeout(staleRetryTimerRef.current);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [fetchStations]);
 
   const times = useMemo(
     () => (loadState.status === "ready" ? loadState.data.times : []),
@@ -470,6 +567,10 @@ export function RainRadarSection({
         onFrameOverlayError={() =>
           setFrameLoadError(resolveRadarErrorMessage("upstream_error"))
         }
+        stations={stationsData?.stations ?? NO_STATIONS}
+        selectedStationId={selectedStationId}
+        onStationSelect={onStationSelect}
+        hideMapChrome={hideMapChrome}
         className={
           mapFirst
             ? "rain-radar-map--fullscreen h-full w-full overflow-hidden rounded-none border-0"
@@ -486,6 +587,10 @@ export function RainRadarSection({
         layoutEpoch={layoutEpoch}
         fitPadding={fitPadding}
         preferNlFill
+        stations={stationsData?.stations ?? NO_STATIONS}
+        selectedStationId={selectedStationId}
+        onStationSelect={onStationSelect}
+        hideMapChrome={hideMapChrome}
         className="rain-radar-map--fullscreen h-full w-full overflow-hidden rounded-none border-0"
       />
     ) : null;

@@ -25,7 +25,8 @@ import {
   resolveWeatherErrorMessage,
   weatherErrorAllowsRetry,
 } from "@/lib/weather/errors-client";
-import type { StationObservationResponse } from "@/lib/station/types";
+import type { MapStation, StationObservationResponse } from "@/lib/station/types";
+import { stationToResponse } from "@/lib/station/map-stations";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
 import { GeolocationAlert } from "./GeolocationAlert";
@@ -63,6 +64,10 @@ export function WeatherApp() {
   const [stationData, setStationData] =
     useState<StationObservationResponse | null>(null);
   const [stationNotice, setStationNotice] = useState<string | null>(null);
+  const [selectedStation, setSelectedStation] = useState<MapStation | null>(null);
+  const [stationsRetrievedAt, setStationsRetrievedAt] = useState<string | null>(
+    null,
+  );
   const [initialized, setInitialized] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [sheetSnap, setSheetSnap] = useState<BottomSheetSnap>("peek");
@@ -278,6 +283,8 @@ export function WeatherApp() {
     longitude: number;
   }) => {
     setGeoError(null);
+    // A new location resets the manually chosen station.
+    setSelectedStation(null);
     const sameCoords =
       location &&
       location.latitude === next.latitude &&
@@ -311,14 +318,30 @@ export function WeatherApp() {
   const mapLongitude = location?.longitude ?? NL_MAP_LON;
   const mapPlaceName = location?.name ?? "";
 
+  // When a station was picked on the map, the "Gemeten" card shows that
+  // station instead of the nearest one.
+  const displayedStationData = useMemo(() => {
+    if (!selectedStation) {
+      return stationData;
+    }
+    return stationToResponse(
+      selectedStation,
+      location,
+      stationsRetrievedAt ?? new Date().toISOString(),
+    );
+  }, [selectedStation, stationData, location, stationsRetrievedAt]);
+
   const weatherDetailsProps = {
     location,
     forecast,
     loading,
     error,
     stale,
-    stationData,
+    stationData: displayedStationData,
     stationNotice,
+    selectedStation,
+    nearestStationId: stationData?.station.id ?? null,
+    onClearSelectedStation: () => setSelectedStation(null),
     showInitialLoadOverlay,
     onRetryWeather:
       location && error && weatherErrorAllowsRetry(error.code)
@@ -424,6 +447,9 @@ export function WeatherApp() {
           layoutEpoch={layoutEpoch}
           fitPadding={mapFitPadding}
           hideMapChrome={!isDesktopLayout && sheetSnap === "expanded"}
+          onStationSelect={setSelectedStation}
+          selectedStationId={selectedStation?.id ?? null}
+          onStationsLoaded={setStationsRetrievedAt}
         />
       </div>
 

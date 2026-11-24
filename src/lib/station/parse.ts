@@ -1,10 +1,15 @@
-import { OBSERVATION_LOOKBACK_MS } from "./constants";
+import {
+  OBSERVATION_LOOKBACK_MS,
+  STATIONS_AREA_LOOKBACK_MS,
+} from "./constants";
 import { StationUpstreamError } from "./errors";
 import type {
+  CoverageCollectionPayload,
   CoverageJson,
   CoverageNdArray,
   KnmiLocationsPayload,
   KnmiStation,
+  MapStation,
   StationObservation,
 } from "./types";
 
@@ -95,8 +100,7 @@ function readParameterValue(
   return value;
 }
 
-export function parseStationCoverage(payload: CoverageJson): StationObservation {
-  const coverage = unwrapCoverage(payload);
+function parseSingleCoverage(coverage: CoverageJson): StationObservation {
   const { timeIndex, time } = readLatestIndex(coverage);
   const ranges = coverage.ranges;
 
@@ -155,8 +159,107 @@ export function parseStationCoverage(payload: CoverageJson): StationObservation 
   return observation;
 }
 
-export function buildObservationDatetimeRange(now = new Date()): string {
+export function parseStationCoverage(payload: CoverageJson): StationObservation {
+  return parseSingleCoverage(unwrapCoverage(payload));
+}
+
+function coverageCoordinates(
+  coverage: CoverageJson,
+): { latitude: number; longitude: number } | null {
+  const x = coverage.domain?.axes?.x?.values?.[0];
+  const y = coverage.domain?.axes?.y?.values?.[0];
+  if (
+    typeof x !== "number" ||
+    !Number.isFinite(x) ||
+    typeof y !== "number" ||
+    !Number.isFinite(y)
+  ) {
+    return null;
+  }
+  return { latitude: y, longitude: x };
+}
+
+/**
+ * Parses the EDR `/area` response (a `CoverageCollection` with one coverage per
+ * station, or a single `Coverage`) into map stations. Station names and
+ * coordinates are joined from the KNMI station list; coverages without a
+ * WIGOS id or without any usable values are skipped.
+ */
+export function parseStationsArea(
+  payload: CoverageCollectionPayload,
+  stationList: KnmiStation[],
+): MapStation[] {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new StationUpstreamError(
+      "upstream_error",
+      502,
+      "Invalid stations area payload",
+    );
+  }
+
+  const coverages = Array.isArray(payload.coverages)
+    ? payload.coverages
+    : [payload];
+  const stationsById = new Map(stationList.map((station) => [station.id, station]));
+
+  const stations: MapStation[] = [];
+  for (const coverage of coverages) {
+    if (!coverage || typeof coverage !== "object") {
+      continue;
+    }
+
+    const id = coverage["eumetnet:locationId"];
+    if (!id) {
+      continue;
+    }
+
+    let observation: StationObservation;
+    try {
+      observation = parseSingleCoverage(coverage);
+    } catch {
+      // No time axis or no usable values: skip this station.
+      continue;
+    }
+
+    const known = stationsById.get(id);
+    const fallback = coverageCoordinates(coverage);
+    const latitude = known?.latitude ?? fallback?.latitude;
+    const longitude = known?.longitude ?? fallback?.longitude;
+    if (latitude === undefined || longitude === undefined) {
+      continue;
+    }
+
+    stations.push({
+      id,
+      name: known?.name ?? id,
+      latitude,
+      longitude,
+      observation,
+    });
+  }
+
+  if (stations.length === 0) {
+    throw new StationUpstreamError(
+      "upstream_error",
+      502,
+      "No station observations parsed",
+    );
+  }
+
+  stations.sort((a, b) => a.name.localeCompare(b.name, "nl"));
+  return stations;
+}
+
+function buildDatetimeRange(now: Date, lookbackMs: number): string {
   const end = now;
-  const start = new Date(end.getTime() - OBSERVATION_LOOKBACK_MS);
+  const start = new Date(end.getTime() - lookbackMs);
   return `${start.toISOString()}/${end.toISOString()}`;
+}
+
+export function buildObservationDatetimeRange(now = new Date()): string {
+  return buildDatetimeRange(now, OBSERVATION_LOOKBACK_MS);
+}
+
+export function buildAreaDatetimeRange(now = new Date()): string {
+  return buildDatetimeRange(now, STATIONS_AREA_LOOKBACK_MS);
 }
