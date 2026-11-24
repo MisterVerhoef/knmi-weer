@@ -25,7 +25,7 @@ describe("stationObservationSummary", () => {
   it("formats time (Europe/Amsterdam), temperature, wind and precipitation", () => {
     const summary = stationObservationSummary(station);
     // 17:10Z = 18:10 in Europe/Amsterdam (winter time, CET = UTC+1).
-    expect(summary.measuredAt).toBe("gemeten 18:10");
+    expect(summary.measuredAt).toBe("18:10");
     expect(summary.temperature).toBe("11 °C");
     expect(summary.wind).toBe("18 km/u · ZW");
     expect(summary.precipitationLastHour).toBe("0,2 mm");

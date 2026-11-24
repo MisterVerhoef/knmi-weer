@@ -13,7 +13,7 @@ const baseURL =
   "https://knmi-weer-git-cursor-map-first-layout-a1-23cc-eagle-inc.vercel.app";
 const vercelShare = process.env.VERCEL_SHARE_QUERY ?? "";
 
-const outDir = "/opt/cursor/artifacts";
+const outDir = process.env.SCREENSHOT_OUT_DIR ?? "/opt/cursor/artifacts";
 
 function buildHourly48() {
   const hours = [];
@@ -158,6 +158,52 @@ async function mockAppApisExceptRadar(page) {
       body: "{}",
     });
   });
+  await page.route("**/api/stations", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(mockStations()),
+    });
+  });
+}
+
+/** KNMI stations around NL so the screenshots show the station markers. */
+function mockStations() {
+  const slotMs = 10 * 60 * 1000;
+  const time = new Date(Math.floor(Date.now() / slotMs) * slotMs - slotMs)
+    .toISOString()
+    .replace(/\.\d{3}Z$/, "Z");
+  const rows = [
+    ["0-20000-0-06240", "Amsterdam/Schiphol", 52.318, 4.79, 9.4, 22, 230],
+    ["0-20000-0-06260", "De Bilt", 52.101, 5.177, 10.2, 14, 210],
+    ["0-20000-0-06249", "Berkhout", 52.643, 4.979, 8.7, 6, 339],
+    ["0-20000-0-06257", "Wijk aan Zee", 52.506, 4.603, 9.1, 30, 250],
+    ["0-20000-0-06344", "Rotterdam", 51.962, 4.447, 10.8, 18, 200],
+    ["0-20000-0-06215", "Voorschoten", 52.141, 4.437, 10.1, 16, 220],
+    ["0-20000-0-06269", "Lelystad", 52.458, 5.52, 8.9, 19, 240],
+    ["0-20000-0-06280", "Groningen/Eelde", 53.124, 6.585, 7.1, 13, 250],
+    ["0-20000-0-06290", "Twenthe", 52.274, 6.891, 8.2, 11, 230],
+    ["0-20000-0-06375", "Volkel", 51.659, 5.707, 10.4, 12, 210],
+    ["0-20000-0-06380", "Maastricht", 50.906, 5.762, 11.5, 9, 180],
+    ["0-20000-0-06310", "Vlissingen", 51.442, 3.596, 10.9, 28, 220],
+    ["0-20000-0-06270", "Leeuwarden", 53.224, 5.752, 7.6, 21, 260],
+    ["0-20000-0-06235", "De Kooy", 52.928, 4.781, 8.3, 26, 250],
+  ];
+  return {
+    stations: rows.map(([id, name, latitude, longitude, t, ff, dd]) => ({
+      id,
+      name,
+      latitude,
+      longitude,
+      observation: { time, temperatureC: t, windSpeed10mKmh: ff, windDirectionDeg: dd },
+    })),
+    source: {
+      provider: "knmi-edr",
+      collection: "10-minute-in-situ-meteorological-observations",
+      retrievedAt: new Date().toISOString(),
+      observationTime: time,
+    },
+  };
 }
 
 async function assertRadarOverlayLoaded(page) {
@@ -379,6 +425,36 @@ async function captureDesktopZoomOut(path) {
   return { path, zoom };
 }
 
+/** Opens a station popover (Schiphol) so the screenshot shows the A4 UI. */
+async function captureStationPopover(viewport, path) {
+  const context = await browser.newContext({
+    viewport,
+    isMobile: viewport.width < 1024,
+    hasTouch: viewport.width < 1024,
+  });
+  const page = await context.newPage();
+  await mockAppApisExceptRadar(page);
+  const origin = baseURL.replace(/\/$/, "");
+  const query = new URLSearchParams({ lat: "52.37", lon: "4.9", naam: "Amsterdam" });
+  if (vercelShare) {
+    new URLSearchParams(vercelShare.replace(/^\?/, "")).forEach((value, key) =>
+      query.set(key, value),
+    );
+  }
+  await page.goto(`${origin}/?${query.toString()}`, { waitUntil: "load", timeout: 90_000 });
+  await waitForLiveOrFixtureOverlay(page);
+  const marker = page.locator(
+    '[data-testid="station-marker"][data-station-id="0-20000-0-06240"]',
+  );
+  await marker.waitFor({ state: "attached", timeout: 15_000 });
+  await marker.dispatchEvent("click");
+  await page.getByTestId("station-popover").waitFor({ state: "visible" });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path, fullPage: false });
+  await context.close();
+  return { path };
+}
+
 const desktop = await capture(
   { width: 1280, height: 800 },
   `${outDir}/map-layout-desktop-1280x800.png`,
@@ -402,6 +478,15 @@ const mobilePeek390 = await capture(
   true,
 );
 
+const popoverDesktop = await captureStationPopover(
+  { width: 1280, height: 800 },
+  `${outDir}/stations-popover-desktop-1280x800.png`,
+);
+const popoverMobile = await captureStationPopover(
+  { width: 390, height: 844 },
+  `${outDir}/stations-popover-mobile-390x844.png`,
+);
+
 await browser.close();
 console.log(
   JSON.stringify({
@@ -412,6 +497,8 @@ console.log(
     mobilePeek375: mobilePeek375.path,
     mobileExpanded375: mobileExpanded375.path,
     mobilePeek390: mobilePeek390.path,
+    popoverDesktop: popoverDesktop.path,
+    popoverMobile: popoverMobile.path,
     overlaySource: {
       desktop: desktop.overlaySource,
       mobilePeek375: mobilePeek375.overlaySource,

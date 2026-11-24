@@ -1,6 +1,6 @@
 import {
+  formatAmsterdamClock,
   formatIntegerNl,
-  formatMeasuredClock,
   formatMmNl,
   formatWindKmhNl,
   windDirectionToCompass,
@@ -12,7 +12,7 @@ import type { MapStation } from "./types";
  * Display strings for the station popover (all Dutch, Europe/Amsterdam).
  */
 export type StationObservationSummary = {
-  /** Clock time of the observation, e.g. "gemeten 14:20". */
+  /** Clock time of the observation in Europe/Amsterdam, e.g. "14:20" (shown after "Gemeten"). */
   measuredAt: string;
   /** e.g. "11 °C", or null when unknown. */
   temperature: string | null;
@@ -48,7 +48,7 @@ export function stationObservationSummary(
       : null;
 
   return {
-    measuredAt: formatMeasuredClock(observation.time),
+    measuredAt: formatAmsterdamClock(observation.time),
     temperature,
     wind,
     precipitationLastHour,
