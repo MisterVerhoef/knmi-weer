@@ -32,7 +32,7 @@ export function ModelLayerToggle({
   const text = compact ? "text-[11px]" : "text-xs";
   return (
     <div
-      className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${text}`}
+      className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${text} ${compact ? "max-lg:shrink-0" : ""}`}
       data-testid="model-layer"
     >
       <button
@@ -50,7 +50,7 @@ export function ModelLayerToggle({
       </button>
       <span
         id="model-layer-caption"
-        className="min-w-0 text-[var(--muted)]"
+        className={`min-w-0 text-[var(--muted)] ${compact ? "max-lg:hidden" : ""}`}
         data-testid="model-layer-caption"
       >
         {!on

@@ -767,8 +767,10 @@ export function RainRadarSection({
               data-testid="rain-radar-chrome"
             >
               {controls}
-              <RainRadarLegend mapFirst />
-              {modelToggle}
+              <div className="map-first-legend-row">
+                <RainRadarLegend mapFirst />
+                {modelToggle}
+              </div>
             </div>
           ) : null}
         </div>

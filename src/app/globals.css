@@ -266,8 +266,7 @@ body {
 
   .rain-radar-chrome-overlay--map-first {
     border-radius: 0.65rem;
-    /* Controls, legend strip and the model-layer toggle row (A5). */
-    max-height: 10rem;
+    max-height: 7rem;
     overflow: hidden;
   }
 
@@ -1007,4 +1006,31 @@ body {
   font-size: 10px;
   font-style: italic;
   line-height: 14px;
+}
+
+/* Legend + model-layer toggle: one row on mobile (keeps the map strip tall),
+   stacked on desktop. */
+.map-first-legend-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+@media (max-width: 1023px) {
+  .map-first-legend-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .map-first-legend-row > [data-testid="rain-radar-legend"] {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+
+  .map-first-legend-row:has([data-testid="rain-radar-legend"] button[aria-expanded="true"])
+    > [data-testid="rain-radar-legend"] {
+    flex-basis: 100%;
+  }
 }
