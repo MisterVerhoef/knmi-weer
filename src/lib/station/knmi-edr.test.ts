@@ -164,3 +164,23 @@ describe("getAllStationObservationsForTests", () => {
     });
   });
 });
+
+describe("stale observation guard", () => {
+  it("treats missing, unreadable and hour-old observations as too old", async () => {
+    const { observationIsTooOld } = await import("./knmi-edr");
+    const now = Date.parse("2026-11-24T21:40:00Z");
+    expect(observationIsTooOld("2026-11-24T21:30:00Z", now)).toBe(false);
+    expect(observationIsTooOld("2026-11-24T16:00:00Z", now)).toBe(true);
+    expect(observationIsTooOld(null, now)).toBe(true);
+    expect(observationIsTooOld("x", now)).toBe(true);
+  });
+
+  it("allows one live refetch per key per two minutes", async () => {
+    const { claimLiveRefetch } = await import("./knmi-edr");
+    const t = 1_000_000_000;
+    expect(claimLiveRefetch("test-key", t)).toBe(true);
+    expect(claimLiveRefetch("test-key", t + 60_000)).toBe(false);
+    expect(claimLiveRefetch("other-key", t + 60_000)).toBe(true);
+    expect(claimLiveRefetch("test-key", t + 121_000)).toBe(true);
+  });
+});

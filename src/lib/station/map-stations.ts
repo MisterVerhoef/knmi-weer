@@ -191,3 +191,49 @@ export function windArrowRotation(observation: StationObservation): number | nul
   }
   return Math.round((observation.windDirectionDeg + 180) % 360);
 }
+
+/** Nearest station that measures temperature (the "Gemeten" card needs it). */
+export function nearestMeasuringStation(
+  stations: MapStation[],
+  latitude: number,
+  longitude: number,
+): MapStation | null {
+  let best: MapStation | null = null;
+  let bestKm = Infinity;
+  for (const station of stations) {
+    if (!isNumber(station.observation.temperatureC)) {
+      continue;
+    }
+    const km = haversineDistanceKm(latitude, longitude, station.latitude, station.longitude);
+    if (km < bestKm) {
+      best = station;
+      bestKm = km;
+    }
+  }
+  return best;
+}
+
+/**
+ * The "Gemeten" card's nearest measurement: the per-location /api/station
+ * answer or the nearest station from the map's /api/stations list, whichever
+ * is newer. Either may be missing (error) or come from an old cache entry,
+ * so the panel never says "niet beschikbaar" while the map shows a fresh
+ * measurement nearby. Equal times prefer the map list (one source).
+ */
+export function freshestMeasurement(
+  fromRoute: StationObservationResponse | null,
+  fromStations: StationObservationResponse | null,
+): StationObservationResponse | null {
+  if (!fromRoute || !fromStations) {
+    return fromStations ?? fromRoute;
+  }
+  const routeMs = Date.parse(fromRoute.observation.time);
+  const stationsMs = Date.parse(fromStations.observation.time);
+  if (!Number.isFinite(stationsMs)) {
+    return fromRoute;
+  }
+  if (!Number.isFinite(routeMs)) {
+    return fromStations;
+  }
+  return routeMs > stationsMs ? fromRoute : fromStations;
+}

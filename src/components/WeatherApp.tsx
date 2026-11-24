@@ -27,8 +27,16 @@ import {
   resolveWeatherErrorMessage,
   weatherErrorAllowsRetry,
 } from "@/lib/weather/errors-client";
-import type { MapStation, StationObservationResponse } from "@/lib/station/types";
-import { stationToResponse } from "@/lib/station/map-stations";
+import type {
+  MapStation,
+  StationObservationResponse,
+  StationsResponse,
+} from "@/lib/station/types";
+import {
+  freshestMeasurement,
+  nearestMeasuringStation,
+  stationToResponse,
+} from "@/lib/station/map-stations";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
 import { IconChevronUp, IconSearch } from "./icons/ChromeIcons";
@@ -68,9 +76,9 @@ export function WeatherApp() {
     useState<StationObservationResponse | null>(null);
   const [stationNotice, setStationNotice] = useState<string | null>(null);
   const [selectedStation, setSelectedStation] = useState<MapStation | null>(null);
-  const [stationsRetrievedAt, setStationsRetrievedAt] = useState<string | null>(
-    null,
-  );
+  // The map's /api/stations list (same source as the station markers).
+  const [stationsList, setStationsList] = useState<StationsResponse | null>(null);
+  const stationsRetrievedAt = stationsList?.source.retrievedAt ?? null;
   const [initialized, setInitialized] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [sheetSnap, setSheetSnap] = useState<BottomSheetSnap>("peek");
@@ -355,16 +363,30 @@ export function WeatherApp() {
 
   // When a station was picked on the map, the "Gemeten" card shows that
   // station instead of the nearest one.
+  // Nearest measurement: the per-location route or the map's station list,
+  // whichever is newer, so the panel agrees with the markers.
+  const nearestStationData = useMemo(() => {
+    const nearest =
+      location && stationsList
+        ? nearestMeasuringStation(stationsList.stations, location.latitude, location.longitude)
+        : null;
+    const fromStations =
+      nearest && stationsList
+        ? stationToResponse(nearest, location, stationsList.source.retrievedAt)
+        : null;
+    return freshestMeasurement(stationData, fromStations);
+  }, [location, stationsList, stationData]);
+
   const displayedStationData = useMemo(() => {
     if (!selectedStation) {
-      return stationData;
+      return nearestStationData;
     }
     return stationToResponse(
       selectedStation,
       location,
       stationsRetrievedAt ?? new Date().toISOString(),
     );
-  }, [selectedStation, stationData, location, stationsRetrievedAt]);
+  }, [selectedStation, nearestStationData, location, stationsRetrievedAt]);
 
   const weatherDetailsProps = {
     location,
@@ -373,9 +395,9 @@ export function WeatherApp() {
     error,
     stale,
     stationData: displayedStationData,
-    stationNotice,
+    stationNotice: nearestStationData ? null : stationNotice,
     selectedStation,
-    nearestStationId: stationData?.station.id ?? null,
+    nearestStationId: nearestStationData?.station.id ?? null,
     onClearSelectedStation: () => setSelectedStation(null),
     showInitialLoadOverlay,
     onRetryWeather:
@@ -530,7 +552,7 @@ export function WeatherApp() {
           hideMapChrome={!isDesktopLayout && sheetSnap === "expanded"}
           onStationSelect={setSelectedStation}
           selectedStationId={selectedStation?.id ?? null}
-          onStationsLoaded={setStationsRetrievedAt}
+          onStationsLoaded={setStationsList}
         />
       </div>
 

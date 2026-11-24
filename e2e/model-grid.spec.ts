@@ -137,8 +137,8 @@ test.describe("Verwachting (model) layer", () => {
     expect(overLand).toBeGreaterThanOrEqual(test.info().project.name === "mobile-chrome" ? 4 : 6);
     const label = page.locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)').first();
     await expect(label).toHaveCSS("font-size", "12px");
-    // Muted, borderless text with a white halo — not a station chip.
-    await expect(label).toHaveCSS("color", "rgb(92, 107, 122)");
+    // Dark-slate, borderless text with a white halo — not a station chip.
+    await expect(label).toHaveCSS("color", "rgb(61, 70, 84)");
     await expect(label).toHaveCSS("border-top-style", "none");
     await expect(label).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
     const icon = label.locator(".model-grid-label__icon svg");

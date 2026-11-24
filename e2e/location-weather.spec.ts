@@ -110,7 +110,9 @@ test.describe("location search and current weather", () => {
     await expect(page.getByTestId("current-weather-card")).toContainText(
       "Bft 3",
     );
-    await expect(page.getByText("ZW")).toBeVisible();
+    await expect(
+      page.getByTestId("current-weather-card").getByText("ZW"),
+    ).toBeVisible();
     await expect(page.getByTestId("weather-description")).toContainText(
       "Bewolkt",
     );

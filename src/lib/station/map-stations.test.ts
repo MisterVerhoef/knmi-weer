@@ -8,6 +8,8 @@ import {
   windArrowRotation,
   stationDisplayTemperature,
   stationMarkerLabel,
+  freshestMeasurement,
+  nearestMeasuringStation,
   stationMarkerShowsTemperature,
   stationToResponse,
   stationsInView,
@@ -215,5 +217,50 @@ describe("wind-only stations", () => {
     expect(stationMarkerWindText(windOnly)).toBe("Bft 3");
     expect(windArrowRotation(windOnly)).toBe(315);
     expect(windArrowRotation({ time: "t", windSpeed10mKmh: 3 })).toBeNull();
+  });
+});
+
+describe("nearestMeasuringStation / freshestMeasurement", () => {
+  const schiphol: MapStation = {
+    id: "0-20000-0-06240",
+    name: "Amsterdam/Schiphol",
+    latitude: 52.318,
+    longitude: 4.79,
+    observation: { time: "2026-11-24T21:10:00Z", temperatureC: 9 },
+  };
+  const windOnlyNearby: MapStation = {
+    id: "w",
+    name: "Windmeter",
+    latitude: 52.37,
+    longitude: 4.9,
+    observation: { time: "2026-11-24T21:10:00Z", windSpeed10mKmh: 20 },
+  };
+
+  it("skips stations without temperature", () => {
+    expect(nearestMeasuringStation([windOnlyNearby, schiphol, deBilt], 52.37, 4.9)?.id).toBe(
+      schiphol.id,
+    );
+    expect(nearestMeasuringStation([windOnlyNearby], 52.37, 4.9)).toBeNull();
+  });
+
+  it("uses the map list when the per-location route failed (the 'niet beschikbaar' bug)", () => {
+    const fromStations = stationToResponse(schiphol, { latitude: 52.37, longitude: 4.9 }, "x");
+    expect(freshestMeasurement(null, fromStations)).toBe(fromStations);
+  });
+
+  it("prefers the newer observation when the route serves an old cache entry", () => {
+    const fromStations = stationToResponse(schiphol, { latitude: 52.37, longitude: 4.9 }, "x");
+    const oldRoute = {
+      ...fromStations,
+      observation: { ...fromStations.observation, time: "2026-11-24T16:00:00Z" },
+    };
+    expect(freshestMeasurement(oldRoute, fromStations)).toBe(fromStations);
+    const newerRoute = {
+      ...fromStations,
+      observation: { ...fromStations.observation, time: "2026-11-24T21:20:00Z" },
+    };
+    expect(freshestMeasurement(newerRoute, fromStations)).toBe(newerRoute);
+    expect(freshestMeasurement(newerRoute, null)).toBe(newerRoute);
+    expect(freshestMeasurement(null, null)).toBeNull();
   });
 });

@@ -55,7 +55,7 @@ type RainRadarSectionProps = {
   /** Currently selected station id (highlighted on the map). */
   selectedStationId?: string | null;
   /** Called with source.retrievedAt after each successful /api/stations fetch. */
-  onStationsLoaded?: (retrievedAt: string) => void;
+  onStationsLoaded?: (data: StationsResponse) => void;
 };
 
 type RadarLoadState =
@@ -214,7 +214,7 @@ export function RainRadarSection({
       const data = body as StationsResponse;
       stationsFetchedAtMsRef.current = Date.now();
       setStationsData(data);
-      onStationsLoadedRef.current?.(data.source.retrievedAt);
+      onStationsLoadedRef.current?.(data);
       // After a long idle period the server cache serves its old entry once
       // while it revalidates in the background: ask again shortly (once).
       if (

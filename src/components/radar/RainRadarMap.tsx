@@ -67,6 +67,10 @@ import {
 } from "@/lib/weather/weather-code";
 import { isDaylight } from "@/lib/weather/daylight";
 import { createWeatherGlyphSvg } from "@/components/icons/weather-glyphs";
+import { applyMap3dMode, MAP_3D_KEY } from "@/lib/radar/map-3d";
+import { usePersistentFlag } from "@/lib/use-persistent-flag";
+
+import { Map3dControl } from "./map-3d-control";
 import { WeatherConditionIcon } from "@/components/icons/WeatherIcons";
 
 /** MapLibre GL JS is lazy-loaded inside the map effect; this is its module type. */
@@ -413,6 +417,8 @@ function syncMapViewDataset(
   container.dataset.mapMinZoom = String(RADAR_MAP_MIN_ZOOM);
   container.dataset.mapCenterLat = center.lat.toFixed(3);
   container.dataset.mapCenterLng = center.lng.toFixed(3);
+  container.dataset.mapPitch = String(Math.round(map.getPitch()));
+  container.dataset.mapBearing = String(Math.round(map.getBearing()));
   if (marker) {
     container.dataset.mapMarkerLat = marker.lat.toFixed(3);
     container.dataset.mapMarkerLng = marker.lng.toFixed(3);
@@ -583,6 +589,11 @@ export function RainRadarMap({
   const mapRef = useRef<MaplibreMap | null>(null);
   const maplibreRef = useRef<MaplibreModule | null>(null);
   const [mapState, setMapState] = useState<MaplibreMap | null>(null);
+  // B1: opt-in 3D mode (tilt + rotate), remembered; 2D stays the default.
+  const [map3d, setMap3d] = usePersistentFlag(MAP_3D_KEY, false);
+  const map3dControlRef = useRef<Map3dControl | null>(null);
+  const toggleMap3dRef = useRef(() => setMap3d((value) => !value));
+  const map3dAppliedRef = useRef(false);
   const markerRef = useRef<MaplibreMarker | null>(null);
   const markerLabelRef = useRef<HTMLElement | null>(null);
   const initialViewAppliedRef = useRef(false);
@@ -693,6 +704,27 @@ export function RainRadarMap({
     });
     setPopoverPos(placement);
   }, [bottomReserveOf]);
+
+  useEffect(() => {
+    toggleMap3dRef.current = () => setMap3d((value) => !value);
+  }, [setMap3d]);
+
+  // Apply the 2D/3D mode. The first application restores the remembered mode
+  // without animation; later toggles ease (instant under reduced motion).
+  useEffect(() => {
+    const map = mapState;
+    if (!map) {
+      return;
+    }
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    applyMap3dMode(map, map3d, { reducedMotion, animate: map3dAppliedRef.current });
+    map3dAppliedRef.current = true;
+    map3dControlRef.current?.setOn(map3d);
+    const container = containerRef.current;
+    if (container) {
+      container.dataset.map3d = map3d ? "on" : "off";
+    }
+  }, [mapState, map3d]);
 
   /**
    * Collision layout: stations move out of the way of the location marker
@@ -1002,11 +1034,13 @@ export function RainRadarMap({
         maxBounds: NL_MAX_BOUNDS_LNG_LAT,
         zoomSnap: 1,
         scrollZoom: true,
-        // No rotation/pitch.
+        // 2D by default: no rotation/pitch. The "3D" control (B1) enables
+        // the pitch/rotate gestures (see applyMap3dMode).
         dragRotate: false,
-        pitchWithRotate: false,
+        pitchWithRotate: true,
         rollEnabled: false,
         touchPitch: false,
+        maxPitch: 0,
         keyboard: true,
         attributionControl: false,
       });
@@ -1020,6 +1054,9 @@ export function RainRadarMap({
         }),
         "top-right",
       );
+      const map3dControl = new Map3dControl(() => toggleMap3dRef.current());
+      map3dControlRef.current = map3dControl;
+      map.addControl(map3dControl, "top-right");
       map.addControl(
         new maplibregl.AttributionControl({
           compact: false,
