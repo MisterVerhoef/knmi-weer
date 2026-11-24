@@ -72,7 +72,9 @@ test.describe("regenradar", () => {
     await expect(page.getByTestId("rain-radar-legend")).toBeVisible();
     const width = page.viewportSize()?.width ?? 1280;
     if (width >= 1024) {
-      await expect(page.getByText("0,2")).toBeVisible();
+      await expect(
+        page.getByTestId("rain-radar-legend").getByText("0,2"),
+      ).toBeVisible();
     } else {
       await expect(page.getByTestId("rain-radar-legend-toggle")).toBeVisible();
     }

@@ -2,6 +2,8 @@
 
 import dynamic from "next/dynamic";
 
+import type { StationsResponse } from "@/lib/station/types";
+
 const RainRadarSection = dynamic(
   () =>
     import("./RainRadarSection").then((mod) => ({
@@ -33,7 +35,7 @@ type RainRadarLazyProps = {
   hideMapChrome?: boolean;
   onStationSelect?: (station: MapStation | null) => void;
   selectedStationId?: string | null;
-  onStationsLoaded?: (retrievedAt: string) => void;
+  onStationsLoaded?: (data: StationsResponse) => void;
 };
 
 export function RainRadarLazy({

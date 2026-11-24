@@ -136,9 +136,49 @@ const getCachedStationsArea = unstable_cache(
   { revalidate: STATIONS_AREA_CACHE_SECONDS },
 );
 
+/**
+ * Older than this, a cached observation is not served: Next's data cache is
+ * stale-while-revalidate, so after a quiet period the first visitor got the
+ * measurement of the previous visit (hours old) while the refresh ran in
+ * the background.
+ */
+export const STATION_OBSERVATION_MAX_AGE_MS = 60 * 60 * 1000;
+
+/** At most one live (cache-bypassing) fetch per key per this interval. */
+const LIVE_REFETCH_THROTTLE_MS = 2 * 60 * 1000;
+const lastLiveFetchMs = new Map<string, number>();
+
+/**
+ * May this instance bypass the cache for `key` now? Protects the EDR quota
+ * when a station simply has no recent data (every request would refetch).
+ */
+export function claimLiveRefetch(key: string, nowMs = Date.now()): boolean {
+  const last = lastLiveFetchMs.get(key) ?? 0;
+  if (nowMs - last < LIVE_REFETCH_THROTTLE_MS) {
+    return false;
+  }
+  lastLiveFetchMs.set(key, nowMs);
+  return true;
+}
+
+/** True when an observation time is missing, unreadable or over an hour old. */
+export function observationIsTooOld(time: string | null | undefined, nowMs = Date.now()): boolean {
+  const ms = time ? Date.parse(time) : Number.NaN;
+  return !Number.isFinite(ms) || nowMs - ms > STATION_OBSERVATION_MAX_AGE_MS;
+}
+
 /** Latest observation of every Dutch KNMI station (one cached EDR /area call). */
 export async function getAllStationObservations(): Promise<StationsResponse> {
-  return getCachedStationsArea();
+  const cached = await getCachedStationsArea();
+  if (!observationIsTooOld(cached.source.observationTime) || !claimLiveRefetch("area")) {
+    return cached;
+  }
+  // Stale cache entry: fetch live (the data cache refreshes in the background).
+  try {
+    return await fetchAllStationObservations();
+  } catch {
+    return cached;
+  }
 }
 
 /** Bypass Next.js data cache for unit tests. */
@@ -181,7 +221,14 @@ export async function getStationObservation(
     { revalidate: STATION_OBSERVATION_CACHE_SECONDS },
   );
 
-  const observation = await cachedObservation();
+  let observation = await cachedObservation();
+  if (observationIsTooOld(observation.time) && claimLiveRefetch(`station:${station.id}`)) {
+    try {
+      observation = await fetchLatestObservation(station.id);
+    } catch {
+      // Keep the cached (older) measurement rather than failing.
+    }
+  }
 
   return {
     station: {
