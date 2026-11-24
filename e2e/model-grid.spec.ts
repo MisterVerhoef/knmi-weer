@@ -158,19 +158,22 @@ test.describe("Verwachting (model) layer", () => {
   });
 
   test("zoom is capped at 13; above zoom 10 the layer hides with a hint", async ({ page }) => {
+    test.setTimeout(90_000);
     await openAmsterdam(page);
     await page.getByTestId("model-layer-toggle").click();
     await expect(page.getByTestId("model-grid-label").first()).toBeAttached({ timeout: 10_000 });
     const map = page.getByTestId("rain-radar-map");
     const zoomIn = page.locator(".maplibregl-ctrl-zoom-in");
-    for (let i = 0; i < 9; i++) {
-      if (await zoomIn.isDisabled()) {
-        break;
+    const appZoom = async () => Number(await map.getAttribute("data-map-zoom"));
+    // Click until MapLibre disables zoom-in (it does so once the animation at
+    // maxZoom ends); tolerant of slow CI animations.
+    await expect(async () => {
+      if (!(await zoomIn.isDisabled())) {
+        await zoomIn.click({ timeout: 1_000 }).catch(() => {});
       }
-      await zoomIn.click({ timeout: 3_000 });
-      await page.waitForTimeout(450);
-    }
-    await expect.poll(async () => Number(await map.getAttribute("data-map-zoom"))).toBe(13);
+      await expect(zoomIn).toBeDisabled({ timeout: 1_500 });
+    }).toPass({ timeout: 40_000 });
+    await expect.poll(appZoom).toBe(13);
     await expect(zoomIn).toBeDisabled();
     await expect(page.getByTestId("model-zoom-hint")).toHaveText("Zoom uit voor het modelraster");
     await expect(page.getByTestId("model-zoom-hint")).toBeVisible();
@@ -178,11 +181,12 @@ test.describe("Verwachting (model) layer", () => {
     await expect(page.locator(".station-marker--dimmed")).toHaveCount(0);
 
     const zoomOut = page.locator(".maplibregl-ctrl-zoom-out");
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6 && (await appZoom()) > 10; i++) {
+      const before = await appZoom();
       await zoomOut.click();
-      await page.waitForTimeout(450);
+      await expect.poll(appZoom, { timeout: 10_000 }).toBeLessThan(before);
     }
-    await expect.poll(async () => Number(await map.getAttribute("data-map-zoom"))).toBeLessThanOrEqual(10);
+    await expect.poll(appZoom).toBeLessThanOrEqual(10);
     await expect(page.getByTestId("model-zoom-hint")).toHaveCount(0);
     await expect(page.getByTestId("model-grid-label").first()).toBeAttached();
   });
