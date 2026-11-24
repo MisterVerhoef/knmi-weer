@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import type {
   ImageSource as MaplibreImageSource,
@@ -181,7 +187,8 @@ function applyStationMarkerState(
   // Wind-only stations show an arrow + km/u instead of a bare "–"; stations
   // without temperature or wind are a small dot.
   const showText = showTemperature && kind !== "none";
-  const rotation = kind === "wind" ? windArrowRotation(station.observation) : null;
+  const rotation =
+    kind === "wind" ? windArrowRotation(station.observation) : null;
   elements.temp.textContent =
     kind === "temperature"
       ? stationDisplayTemperature(station)
@@ -189,7 +196,8 @@ function applyStationMarkerState(
         ? stationMarkerWindText(station.observation)
         : "";
   elements.arrow.hidden = rotation === null;
-  elements.arrow.style.transform = rotation === null ? "" : `rotate(${rotation}deg)`;
+  elements.arrow.style.transform =
+    rotation === null ? "" : `rotate(${rotation}deg)`;
   elements.button.setAttribute("aria-label", stationMarkerLabel(station));
   elements.button.dataset.stationId = station.id;
   elements.button.dataset.kind = kind;
@@ -213,7 +221,10 @@ function stationLayoutPriority(
 }
 
 /** Element box relative to the container, or null when not rendered. */
-function relativeBox(element: Element | null | undefined, container: HTMLElement): Box | null {
+function relativeBox(
+  element: Element | null | undefined,
+  container: HTMLElement,
+): Box | null {
   if (!element) {
     return null;
   }
@@ -272,7 +283,11 @@ function currentMarkerPoint(
 }
 
 /** Is the point inside the view shrunk by a 12% margin on each side? */
-function isInsideViewPadded(map: MaplibreMap, lat: number, lng: number): boolean {
+function isInsideViewPadded(
+  map: MaplibreMap,
+  lat: number,
+  lng: number,
+): boolean {
   const bounds = map.getBounds();
   const latMargin = (bounds.getNorth() - bounds.getSouth()) * MARKER_VIEW_PAD;
   const lngMargin = (bounds.getEast() - bounds.getWest()) * MARKER_VIEW_PAD;
@@ -311,7 +326,12 @@ function clampViewToNl(
   map.resize();
   const pad = fitPadding ?? DEFAULT_FIT_PADDING;
   const fit = map.cameraForBounds(VIEW_FIT_BOUNDS_LNG_LAT, {
-    padding: { top: pad.top, right: pad.right, bottom: pad.bottom, left: pad.left },
+    padding: {
+      top: pad.top,
+      right: pad.right,
+      bottom: pad.bottom,
+      left: pad.left,
+    },
   });
   // Floor the fitting zoom (like a bounds-zoom fit does) after converting
   // the MapLibre camera zoom back to the app scale.
@@ -355,8 +375,7 @@ function ensureRadarSource(
 ): MaplibreImageSource | null {
   try {
     const existing = map.getSource(RADAR_SOURCE_ID) as
-      | MaplibreImageSource
-      | undefined;
+      MaplibreImageSource | undefined;
     if (existing) {
       return existing;
     }
@@ -433,7 +452,9 @@ export function RainRadarMap({
   const stationsRef = useRef<MapStation[]>([]);
   const stationsByIdRef = useRef<Map<string, MapStation>>(new Map());
   const stationMarkersRef = useRef<Map<string, MaplibreMarker>>(new Map());
-  const stationMarkerElsRef = useRef<Map<string, StationMarkerElements>>(new Map());
+  const stationMarkerElsRef = useRef<Map<string, StationMarkerElements>>(
+    new Map(),
+  );
   const onStationSelectRef = useRef(onStationSelect);
   const selectedStationIdRef = useRef(selectedStationId);
   const hideMapChromeRef = useRef(hideMapChrome);
@@ -442,9 +463,10 @@ export function RainRadarMap({
   const [popoverStation, setPopoverStation] = useState<MapStation | null>(null);
   const popoverStationRef = useRef<MapStation | null>(null);
   const popoverRef = useRef<HTMLDivElement | null>(null);
-  const [popoverPos, setPopoverPos] = useState<{ left: number; top: number } | null>(
-    null,
-  );
+  const [popoverPos, setPopoverPos] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
   const syncTimerRef = useRef(0);
   const lastSyncRef = useRef(0);
 
@@ -624,7 +646,12 @@ export function RainRadarMap({
       const created = createStationMarkerElement();
       // Keep map gestures (drag) and the map "click" (which closes the
       // popover) from firing when the marker button is pressed.
-      for (const type of ["mousedown", "mouseup", "touchstart", "touchend"] as const) {
+      for (const type of [
+        "mousedown",
+        "mouseup",
+        "touchstart",
+        "touchend",
+      ] as const) {
         created.button.addEventListener(type, (domEvent) => {
           domEvent.stopPropagation();
         });
@@ -778,7 +805,10 @@ export function RainRadarMap({
           return;
         }
         const { clientWidth, clientHeight } = container;
-        if (clientWidth < MIN_CONTAINER_SIZE || clientHeight < MIN_CONTAINER_SIZE) {
+        if (
+          clientWidth < MIN_CONTAINER_SIZE ||
+          clientHeight < MIN_CONTAINER_SIZE
+        ) {
           return;
         }
         clampViewToNl(
@@ -795,7 +825,11 @@ export function RainRadarMap({
         if (!map) {
           return;
         }
-        syncMapViewDataset(container, map, currentMarkerPoint(markerRef.current));
+        syncMapViewDataset(
+          container,
+          map,
+          currentMarkerPoint(markerRef.current),
+        );
       };
 
       map.on("moveend", reportView);
@@ -875,8 +909,13 @@ export function RainRadarMap({
         }
         map.resize();
         const widthDelta = Math.abs(clientWidth - lastLayoutWidthRef.current);
-        const heightDelta = Math.abs(clientHeight - lastLayoutHeightRef.current);
-        if (widthDelta > RESIZE_REFIT_DELTA || heightDelta > RESIZE_REFIT_DELTA) {
+        const heightDelta = Math.abs(
+          clientHeight - lastLayoutHeightRef.current,
+        );
+        if (
+          widthDelta > RESIZE_REFIT_DELTA ||
+          heightDelta > RESIZE_REFIT_DELTA
+        ) {
           lastLayoutWidthRef.current = clientWidth;
           lastLayoutHeightRef.current = clientHeight;
           clampViewToNl(
@@ -917,7 +956,12 @@ export function RainRadarMap({
       setPopoverHost(null);
       setMapState(null);
     };
-  }, [scheduleStationSync, handleMapClick, handleZoomStart, syncStationMarkers]);
+  }, [
+    scheduleStationSync,
+    handleMapClick,
+    handleZoomStart,
+    syncStationMarkers,
+  ]);
 
   useEffect(() => {
     const map = mapState;
@@ -948,7 +992,9 @@ export function RainRadarMap({
     }
     if (container) {
       const markerPoint = { lat: latitude, lng: longitude };
-      map.once("moveend", () => syncMapViewDataset(container, map, markerPoint));
+      map.once("moveend", () =>
+        syncMapViewDataset(container, map, markerPoint),
+      );
       syncMapViewDataset(container, map, markerPoint);
     }
     // The place label is an obstacle for the station layout: re-run it.
@@ -977,8 +1023,7 @@ export function RainRadarMap({
     // already in flight keep their reference to the blob, and the stale
     // request is aborted above before the new one starts.
     const existing = map.getSource(RADAR_SOURCE_ID) as
-      | MaplibreImageSource
-      | undefined;
+      MaplibreImageSource | undefined;
     if (existing) {
       existing.updateImage({ url: frameUrl, coordinates: RADAR_COORDS });
     } else if (!ensureRadarSource(map, frameUrl)) {

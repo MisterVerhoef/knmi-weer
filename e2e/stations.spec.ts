@@ -56,7 +56,9 @@ async function openAmsterdam(page: Page, setup: Setup = {}) {
 }
 
 function marker(page: Page, stationId: string) {
-  return page.locator(`[data-testid="station-marker"][data-station-id="${stationId}"]`);
+  return page.locator(
+    `[data-testid="station-marker"][data-station-id="${stationId}"]`,
+  );
 }
 
 /**
@@ -77,8 +79,9 @@ async function activate(page: Page, stationId: string) {
 
 /** Bounding boxes of the visible (not collision-hidden) station markers. */
 async function visibleMarkerBoxes(page: Page) {
-  return page.locator('[data-testid="station-marker"]:not(.station-marker--hidden)').evaluateAll(
-    (elements) =>
+  return page
+    .locator('[data-testid="station-marker"]:not(.station-marker--hidden)')
+    .evaluateAll((elements) =>
       elements.map((element) => {
         const rect = element.getBoundingClientRect();
         return {
@@ -89,34 +92,41 @@ async function visibleMarkerBoxes(page: Page) {
           bottom: rect.bottom,
         };
       }),
-  );
+    );
 }
 
 type Rect = { left: number; top: number; right: number; bottom: number };
 
 function overlaps(a: Rect, b: Rect) {
-  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  return (
+    a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  );
 }
 
 async function expectNoOverlaps(page: Page) {
   await expect
-    .poll(async () => {
-      const boxes = await visibleMarkerBoxes(page);
-      const pairs: string[] = [];
-      for (let i = 0; i < boxes.length; i++) {
-        for (let j = i + 1; j < boxes.length; j++) {
-          if (overlaps(boxes[i]!, boxes[j]!)) {
-            pairs.push(`${boxes[i]!.id}~${boxes[j]!.id}`);
+    .poll(
+      async () => {
+        const boxes = await visibleMarkerBoxes(page);
+        const pairs: string[] = [];
+        for (let i = 0; i < boxes.length; i++) {
+          for (let j = i + 1; j < boxes.length; j++) {
+            if (overlaps(boxes[i]!, boxes[j]!)) {
+              pairs.push(`${boxes[i]!.id}~${boxes[j]!.id}`);
+            }
           }
         }
-      }
-      return boxes.length > 0 ? pairs : ["no visible markers"];
-    }, { timeout: 10_000 })
+        return boxes.length > 0 ? pairs : ["no visible markers"];
+      },
+      { timeout: 10_000 },
+    )
     .toEqual([]);
 }
 
 test.describe("KNMI stations on the map", () => {
-  test("markers appear and selecting one links the Gemeten card", async ({ page }) => {
+  test("markers appear and selecting one links the Gemeten card", async ({
+    page,
+  }) => {
     await openAmsterdam(page);
 
     await expect(page.getByTestId("station-marker").first()).toBeAttached({
@@ -166,7 +176,9 @@ test.describe("KNMI stations on the map", () => {
     await expect(schiphol).toBeFocused();
   });
 
-  test("one /api/stations request, also after zooming and panning", async ({ page }) => {
+  test("one /api/stations request, also after zooming and panning", async ({
+    page,
+  }) => {
     const counter = { count: 0 };
     await openAmsterdam(page, { counter });
     await expect(page.getByTestId("station-marker").first()).toBeAttached({
@@ -210,7 +222,9 @@ test.describe("KNMI stations on the map", () => {
     );
   });
 
-  test("stations response carries no key or authorization header", async ({ page }) => {
+  test("stations response carries no key or authorization header", async ({
+    page,
+  }) => {
     await registerBaselineMocks(page);
     const responsePromise = page.waitForResponse("**/api/stations");
     await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
@@ -220,7 +234,9 @@ test.describe("KNMI stations on the map", () => {
     expect(response.request().headers()["authorization"]).toBeUndefined();
   });
 
-  test("place label never covers Schiphol; Schiphol is clickable", async ({ page }) => {
+  test("place label never covers Schiphol; Schiphol is clickable", async ({
+    page,
+  }) => {
     await openAmsterdam(page);
     const schiphol = marker(page, "0-20000-0-06240");
     await expect(schiphol).toBeVisible({ timeout: 15_000 });
@@ -233,13 +249,19 @@ test.describe("KNMI stations on the map", () => {
         if (!label || !dot || !box) {
           return "missing";
         }
-        const asRect = (b: { x: number; y: number; width: number; height: number }) => ({
+        const asRect = (b: {
+          x: number;
+          y: number;
+          width: number;
+          height: number;
+        }) => ({
           left: b.x,
           top: b.y,
           right: b.x + b.width,
           bottom: b.y + b.height,
         });
-        return overlaps(asRect(label), asRect(box)) || overlaps(asRect(dot), asRect(box))
+        return overlaps(asRect(label), asRect(box)) ||
+          overlaps(asRect(dot), asRect(box))
           ? "overlap"
           : "clear";
       })
@@ -247,11 +269,15 @@ test.describe("KNMI stations on the map", () => {
     if ((page.viewportSize()?.width ?? 1280) >= 1024) {
       // A real pointer click: Playwright checks Schiphol receives it.
       await schiphol.click();
-      await expect(page.getByTestId("station-popover")).toContainText("Amsterdam/Schiphol");
+      await expect(page.getByTestId("station-popover")).toContainText(
+        "Amsterdam/Schiphol",
+      );
     }
   });
 
-  test("wind-only station shows arrow + km/u and explains it", async ({ page }) => {
+  test("wind-only station shows arrow + km/u and explains it", async ({
+    page,
+  }) => {
     await openAmsterdam(page);
     const markers = page.locator('[data-testid="station-marker"]');
     await expect(markers.first()).toBeAttached({ timeout: 15_000 });
@@ -274,10 +300,14 @@ test.describe("KNMI stations on the map", () => {
     await expect(page.getByTestId("station-selected-note")).toContainText(
       "Gekozen op kaart: Wijdenes",
     );
-    await expect(page.getByTestId("station-reset")).toHaveText("Terug naar dichtstbijzijnde");
+    await expect(page.getByTestId("station-reset")).toHaveText(
+      "Terug naar dichtstbijzijnde",
+    );
   });
 
-  test("visible markers never overlap, also after zooming out", async ({ page }) => {
+  test("visible markers never overlap, also after zooming out", async ({
+    page,
+  }) => {
     await openAmsterdam(page);
     await expect(page.getByTestId("station-marker").first()).toBeAttached({
       timeout: 15_000,
@@ -321,12 +351,17 @@ test.describe("KNMI stations on the map", () => {
 
   test("wind-only pill shows a readable 12 px arrow", async ({ page }) => {
     await openAmsterdam(page);
-    const arrow = marker(page, "0-20000-0-06248").locator(".station-marker__arrow svg");
+    const arrow = marker(page, "0-20000-0-06248").locator(
+      ".station-marker__arrow svg",
+    );
     await expect(arrow).toBeAttached({ timeout: 15_000 });
     const size = await arrow.evaluate((element) => {
       const rect = element.getBoundingClientRect();
       // Rotation can enlarge the bounding box; the SVG itself is 12x12.
-      return { width: element.clientWidth || rect.width, height: element.clientHeight || rect.height };
+      return {
+        width: element.clientWidth || rect.width,
+        height: element.clientHeight || rect.height,
+      };
     });
     expect(size.width).toBeGreaterThanOrEqual(10);
     expect(size.height).toBeGreaterThanOrEqual(10);

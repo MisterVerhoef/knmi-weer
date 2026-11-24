@@ -271,11 +271,11 @@ body {
   }
 
   .rain-radar-chrome-overlay--map-first:has(
-      [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
-    ),
+    [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
+  ),
   .rain-radar-chrome-overlay--map-first:has(
-      [data-testid="rain-radar-legend"] button[aria-expanded="true"]
-    ) {
+    [data-testid="rain-radar-legend"] button[aria-expanded="true"]
+  ) {
     max-height: min(42vh, 14rem);
     overflow: auto;
   }
@@ -504,7 +504,9 @@ body {
 }
 
 @media (min-width: 1024px) {
-  .map-first-app--panel-open .rain-radar-map--fullscreen .maplibregl-ctrl-top-right {
+  .map-first-app--panel-open
+    .rain-radar-map--fullscreen
+    .maplibregl-ctrl-top-right {
     right: 0.75rem;
   }
 }
@@ -703,7 +705,6 @@ body {
 .radar-timeline-clock--forecast {
   color: var(--radar-timeline-forecast);
 }
-
 
 .radar-marker {
   display: flex;
