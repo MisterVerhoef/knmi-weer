@@ -103,3 +103,15 @@ export function stationDisplayTemperature(station: MapStation): string {
   }
   return formatTempIntegerNl(temperature);
 }
+
+/**
+ * App-scale zoom from which station markers show the temperature chip.
+ * Below it the marker is a small dot without text (still focusable).
+ * App scale = the scale the dataset reports: map.getZoom() + 1.
+ */
+export const STATION_MARKER_CHIP_MIN_ZOOM = 7;
+
+/** Should the marker at this app-scale zoom show the temperature chip? */
+export function stationMarkerShowsTemperature(appZoom: number): boolean {
+  return appZoom >= STATION_MARKER_CHIP_MIN_ZOOM;
+}

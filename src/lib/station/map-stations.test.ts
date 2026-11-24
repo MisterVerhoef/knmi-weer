@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   stationDisplayTemperature,
   stationMarkerLabel,
+  stationMarkerShowsTemperature,
   stationToResponse,
   stationsInView,
+  STATION_MARKER_CHIP_MIN_ZOOM,
 } from "./map-stations";
 import type { MapStation } from "./types";
 
@@ -159,5 +161,18 @@ describe("stationDisplayTemperature", () => {
 
   it("returns a dash when the temperature is missing", () => {
     expect(stationDisplayTemperature(emptyStation)).toBe("–");
+  });
+});
+
+describe("stationMarkerShowsTemperature", () => {
+  it("shows the chip at or above the app zoom threshold", () => {
+    expect(STATION_MARKER_CHIP_MIN_ZOOM).toBe(7);
+    expect(stationMarkerShowsTemperature(7)).toBe(true);
+    expect(stationMarkerShowsTemperature(10.4)).toBe(true);
+  });
+
+  it("shows only a dot below the threshold", () => {
+    expect(stationMarkerShowsTemperature(6.9)).toBe(false);
+    expect(stationMarkerShowsTemperature(6)).toBe(false);
   });
 });
