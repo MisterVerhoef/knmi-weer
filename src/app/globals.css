@@ -265,17 +265,19 @@ body {
   }
 
   /* Mobile radar bar, three rows: play controls + full clock; slider;
-     legend + model pill. Every control is a 44×44 tap target. DOM order (pill
-     first) is kept for the tab order; the grid only places it visually. */
+     legend + model pill; atmosphere pill + height selector. Every control is
+     a 44×44 tap target. DOM order (pill first) is kept for the tab order; the
+     grid only places it visually. */
   .rain-radar-chrome-overlay--map-first {
     border-radius: 0.65rem;
-    max-height: 9.5rem;
-    overflow: hidden;
+    max-height: min(62vh, 16rem);
+    overflow: auto;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "controls controls"
-      "legend toggle";
+      "legend toggle"
+      "atmosphere atmosphere";
     align-items: center;
     column-gap: 0.5rem;
     row-gap: 0.15rem;
@@ -313,11 +315,17 @@ body {
     grid-area: toggle;
   }
 
+  .rain-radar-chrome-overlay--map-first > .atmosphere-layer--map-first {
+    grid-area: atmosphere;
+    min-width: 0;
+  }
+
   /* No model pill (e.g. not rendered): the legend takes the whole row. */
   .rain-radar-chrome-overlay--map-first:not(:has(.model-layer--map-first)) {
     grid-template-areas:
       "controls controls"
-      "legend legend";
+      "legend legend"
+      "atmosphere atmosphere";
   }
 
   .rain-radar-chrome-overlay--map-first:has(
@@ -326,10 +334,11 @@ body {
   .rain-radar-chrome-overlay--map-first:has(
       [data-testid="rain-radar-legend"] button[aria-expanded="true"]
     ) {
-    max-height: min(42vh, 15rem);
+    max-height: min(46vh, 17rem);
     overflow: auto;
     grid-template-areas:
       "controls controls"
+      "atmosphere atmosphere"
       "toggle toggle"
       "legend legend";
   }
@@ -1433,7 +1442,12 @@ body {
   .atmosphere-layer--map-first .atmosphere-layer-toggle,
   .atmosphere-layer--map-first .atmosphere-level-select {
     min-height: 2.75rem;
+    min-width: 2.75rem;
     font-size: 0.75rem;
+  }
+
+  .atmosphere-layer--map-first .atmosphere-level-select {
+    max-width: min(11.5rem, 52vw);
   }
 }
 

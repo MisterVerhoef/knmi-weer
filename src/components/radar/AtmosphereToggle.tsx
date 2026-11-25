@@ -37,6 +37,7 @@ export function AtmosphereToggle({
 }: AtmosphereToggleProps) {
   const level = atmosphereLevelById(levelId);
   const hour = on && status === "ready" && validTime ? formatAmsterdamClock(validTime) : null;
+  const levelCaption = on && status === "ready" && level ? atmosphereLevelCaption(level) : null;
   const caption = !on
     ? "Wind en temperatuur op hoogte"
     : status === "loading"
@@ -96,7 +97,9 @@ export function AtmosphereToggle({
       </label>
       <span
         id="atmosphere-layer-caption"
-        className={`min-w-0 text-[var(--muted)] ${mapFirst ? "max-lg:hidden" : ""}`}
+        className={`min-w-0 text-[var(--muted)] ${
+          mapFirst ? "max-lg:hidden" : ""
+        } ${levelCaption ? "lg:hidden" : ""}`}
         data-testid="atmosphere-caption"
       >
         {caption}
