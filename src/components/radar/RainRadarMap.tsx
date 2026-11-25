@@ -69,8 +69,12 @@ import {
 import { isDaylight } from "@/lib/weather/daylight";
 import { createWeatherGlyphSvg } from "@/components/icons/weather-glyphs";
 import { applyMap3dMode, MAP_3D_KEY } from "@/lib/radar/map-3d";
+import { registerHillshadeProtocol } from "@/lib/radar/hillshade-protocol";
 import {
   buildingsShouldBeActive,
+  HILLSHADE_LAYER_ID,
+  HILLSHADE_MAX_ZOOM,
+  HILLSHADE_SOURCE_ID,
   isDistantPitchedLabel,
   mapAttributionFor,
   TERRAIN_MIN_ZOOM,
@@ -81,10 +85,9 @@ import { usePersistentFlag } from "@/lib/use-persistent-flag";
 import { Map3dControl } from "./map-3d-control";
 import { MapRecenterControl } from "./map-recenter-control";
 import {
-  mountTerrainOverlay,
+  mountBuildingsOverlay,
   unmountTerrainOverlay,
-  updateTerrainOverlay,
-  type OverlayLayerFlags,
+  type BuildingsTileset,
   type TerrainOverlayHandle,
 } from "./terrain-overlay";
 import { WeatherConditionIcon } from "@/components/icons/WeatherIcons";
@@ -560,15 +563,19 @@ function ensureRadarSource(
       url,
       coordinates: RADAR_COORDS,
     });
-    map.addLayer({
-      id: RADAR_LAYER_ID,
-      type: "raster",
-      source: RADAR_SOURCE_ID,
-      paint: {
-        "raster-opacity": RADAR_OVERLAY_OPACITY,
-        "raster-fade-duration": 0,
+    map.addLayer(
+      {
+        id: RADAR_LAYER_ID,
+        type: "raster",
+        source: RADAR_SOURCE_ID,
+        paint: {
+          "raster-opacity": RADAR_OVERLAY_OPACITY,
+          "raster-fade-duration": 0,
+        },
       },
-    });
+      // Relief shading stays above the radar so slopes remain readable.
+      map.getLayer(HILLSHADE_LAYER_ID) ? HILLSHADE_LAYER_ID : undefined,
+    );
     return map.getSource(RADAR_SOURCE_ID) as MaplibreImageSource;
   } catch {
     return null;
@@ -615,13 +622,14 @@ export function RainRadarMap({
   const map3dRef = useRef(map3d);
   map3dRef.current = map3d;
   const terrainOverlayRef = useRef<TerrainOverlayHandle | null>(null);
-  const terrainWantedRef = useRef(false);
+  const buildingsWantedRef = useRef(false);
+  const buildingsTilesetRef = useRef<BuildingsTileset | null>(null);
+  const readyTimerRef = useRef(0);
   const attribControlRef = useRef<InstanceType<MaplibreModule["AttributionControl"]> | null>(null);
-  const attribHtmlRef = useRef(mapAttributionFor(false));
+  const attribHtmlRef = useRef(mapAttributionFor({ terrain: false, buildings: false }));
   const map3dControlRef = useRef<Map3dControl | null>(null);
   const recenterControlRef = useRef<MapRecenterControl | null>(null);
   const recenterRef = useRef<() => void>(() => {});
-  const overlayFlagsRef = useRef<OverlayLayerFlags>({ terrain: false, buildings: false });
   const placeNameRef = useRef(placeName);
   placeNameRef.current = placeName;
   const locationRef = useRef({ latitude, longitude });
@@ -760,27 +768,120 @@ export function RainRadarMap({
     };
   }, []);
 
+  const refreshSceneReady = useCallback((map: MaplibreMap) => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+    const terrainOn = container.dataset.terrain === "on";
+    const buildingsOn = container.dataset.buildings === "on";
+    if (terrainOn) {
+      try {
+        if (
+          map.getSource(HILLSHADE_SOURCE_ID) &&
+          map.isSourceLoaded(HILLSHADE_SOURCE_ID)
+        ) {
+          container.dataset.terrainReady = "true";
+        }
+      } catch {
+        // Style is swapping; the next tick retries.
+      }
+    }
+    if (buildingsOn && buildingsTilesetRef.current?.isLoaded()) {
+      container.dataset.buildingsReady = "true";
+    }
+    const waiting =
+      (terrainOn && container.dataset.terrain !== "error" && container.dataset.terrainReady !== "true") ||
+      (buildingsOn &&
+        container.dataset.buildings !== "error" &&
+        container.dataset.buildingsReady !== "true");
+    if (waiting) {
+      container.dataset.map3dLoading = "true";
+      if (!container.querySelector("[data-testid='map-3d-loading']")) {
+        const label = document.createElement("p");
+        label.className = "map-3d-loading";
+        label.dataset.testid = "map-3d-loading";
+        label.setAttribute("role", "status");
+        label.textContent = "3D laden…";
+        container.appendChild(label);
+      }
+      if (!readyTimerRef.current) {
+        readyTimerRef.current = window.setInterval(() => {
+          const current = mapRef.current;
+          if (current) {
+            refreshSceneReady(current);
+          }
+        }, 200);
+      }
+      return;
+    }
+    delete container.dataset.map3dLoading;
+    container.querySelector("[data-testid='map-3d-loading']")?.remove();
+    if (readyTimerRef.current) {
+      window.clearInterval(readyTimerRef.current);
+      readyTimerRef.current = 0;
+    }
+  }, []);
+
+  const syncHillshade = useCallback((map: MaplibreMap, on: boolean) => {
+    const removeHillshade = () => {
+      if (map.getLayer(HILLSHADE_LAYER_ID)) {
+        map.removeLayer(HILLSHADE_LAYER_ID);
+      }
+      if (map.getSource(HILLSHADE_SOURCE_ID)) {
+        map.removeSource(HILLSHADE_SOURCE_ID);
+      }
+    };
+    try {
+      if (!on) {
+        removeHillshade();
+        return;
+      }
+      const maplibre = maplibreRef.current;
+      if (maplibre) {
+        registerHillshadeProtocol(maplibre);
+      }
+      if (!map.getSource(HILLSHADE_SOURCE_ID)) {
+        map.addSource(HILLSHADE_SOURCE_ID, {
+          type: "raster",
+          tiles: ["nlhillshade://{z}/{x}/{y}"],
+          tileSize: 256,
+          minzoom: 5,
+          maxzoom: HILLSHADE_MAX_ZOOM,
+        });
+      }
+      if (!map.getLayer(HILLSHADE_LAYER_ID)) {
+        map.addLayer({
+          id: HILLSHADE_LAYER_ID,
+          type: "raster",
+          source: HILLSHADE_SOURCE_ID,
+          paint: {
+            "raster-opacity": 1,
+            "raster-fade-duration": 0,
+            "raster-resampling": "linear",
+          },
+        });
+      }
+    } catch {
+      // Style not finished yet; the next move/zoom retries. Don't flag an error
+      // for that, or the relief layer would stay off after a timing miss.
+    }
+  }, []);
+
   const syncTerrainLayer = useCallback((map: MaplibreMap) => {
     const overlayCallbacks = {
-      onTerrainTileLoad: () => {
-        if (containerRef.current) {
-          containerRef.current.dataset.terrainReady = "true";
-        }
+      onBuildingsTileset: (tileset: BuildingsTileset) => {
+        buildingsTilesetRef.current = tileset;
+        refreshSceneReady(map);
       },
       onBuildingsTileLoad: () => {
-        if (containerRef.current) {
-          containerRef.current.dataset.buildingsReady = "true";
-        }
-      },
-      onTerrainError: () => {
-        if (containerRef.current && containerRef.current.dataset.terrain === "on") {
-          containerRef.current.dataset.terrain = "error";
-        }
+        refreshSceneReady(map);
       },
       onBuildingsError: () => {
         if (containerRef.current && containerRef.current.dataset.buildings === "on") {
           containerRef.current.dataset.buildings = "error";
         }
+        refreshSceneReady(map);
       },
     };
     const zoom = maplibreZoomToApp(map.getZoom());
@@ -789,18 +890,20 @@ export function RainRadarMap({
     const buildingsOn = buildingsShouldBeActive({ map3d: map3dOn, zoom });
     const container = containerRef.current;
     if (container) {
+      const terrainWasOn = container.dataset.terrain === "on";
+      const buildingsWereOn = container.dataset.buildings === "on";
       container.dataset.terrain = terrainOn ? "on" : "off";
       container.dataset.buildings = buildingsOn ? "on" : "off";
-      if (!terrainOn) {
+      if (!terrainOn || !terrainWasOn) {
         delete container.dataset.terrainReady;
       }
-      if (!buildingsOn) {
+      if (!buildingsOn || !buildingsWereOn) {
         delete container.dataset.buildingsReady;
       }
     }
     recenterControlRef.current?.setVisible(Boolean(placeNameRef.current) && zoom >= TERRAIN_MIN_ZOOM);
     const maplibre = maplibreRef.current;
-    const nextAttribution = mapAttributionFor(terrainOn || buildingsOn);
+    const nextAttribution = mapAttributionFor({ terrain: terrainOn, buildings: buildingsOn });
     if (
       maplibre &&
       attribControlRef.current &&
@@ -815,34 +918,32 @@ export function RainRadarMap({
       attribControlRef.current = next;
       attribHtmlRef.current = nextAttribution;
     }
-    const flags: OverlayLayerFlags = { terrain: terrainOn, buildings: buildingsOn };
-    const anyLayer = terrainOn || buildingsOn;
-    if (!anyLayer) {
-      terrainWantedRef.current = false;
-      overlayFlagsRef.current = flags;
+    syncHillshade(map, terrainOn);
+    if (!buildingsOn) {
+      buildingsWantedRef.current = false;
+      buildingsTilesetRef.current = null;
       if (terrainOverlayRef.current) {
         unmountTerrainOverlay(terrainOverlayRef.current);
         terrainOverlayRef.current = null;
       }
+      refreshSceneReady(map);
       return;
     }
-    terrainWantedRef.current = true;
-    const prev = overlayFlagsRef.current;
-    overlayFlagsRef.current = flags;
+    buildingsWantedRef.current = true;
     if (terrainOverlayRef.current) {
-      if (prev.terrain !== flags.terrain || prev.buildings !== flags.buildings) {
-        void updateTerrainOverlay(terrainOverlayRef.current, flags, overlayCallbacks);
-      }
+      refreshSceneReady(map);
       return;
     }
-    void mountTerrainOverlay(map, flags, overlayCallbacks).then((handle) => {
-      if (!terrainWantedRef.current || mapRef.current !== map) {
+    void mountBuildingsOverlay(map, overlayCallbacks).then((handle) => {
+      if (!buildingsWantedRef.current || mapRef.current !== map) {
         unmountTerrainOverlay(handle);
         return;
       }
       terrainOverlayRef.current = handle;
+      refreshSceneReady(map);
     });
-  }, []);
+    refreshSceneReady(map);
+  }, [refreshSceneReady, syncHillshade]);
 
   // Apply the 2D/3D mode. The first application restores the remembered mode
   // without animation; later toggles ease (instant under reduced motion).
@@ -1355,7 +1456,13 @@ export function RainRadarMap({
         map.off("zoomstart", handleZoomStart);
         unmountTerrainOverlay(terrainOverlayRef.current);
         terrainOverlayRef.current = null;
-        terrainWantedRef.current = false;
+        buildingsWantedRef.current = false;
+        buildingsTilesetRef.current = null;
+        if (readyTimerRef.current) {
+          window.clearInterval(readyTimerRef.current);
+          readyTimerRef.current = 0;
+        }
+        container.querySelector("[data-testid='map-3d-loading']")?.remove();
         attribControlRef.current = null;
         map.remove();
       }

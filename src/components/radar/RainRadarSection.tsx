@@ -689,8 +689,6 @@ export function RainRadarSection({
     loadState.status === "ready" &&
     (times.length === 0 || precipState === "empty");
 
-  const showAnonFootnote =
-    loadState.status === "ready" && !loadState.data.usingApiKey;
   const showForecastNote =
     loadState.status === "ready" && forecastState.status === "unavailable";
   // "Radar loopt achter" is based on the latest OBSERVATION time, regardless
@@ -724,9 +722,6 @@ export function RainRadarSection({
       frameLoadErrorCode !== null && frameLoadErrorCode !== "rate_limited",
     playDisabled: prefersReducedMotion,
     lagNotice: frameLagNotice,
-    anonFootnote: showAnonFootnote
-      ? "Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP)."
-      : null,
   } as const;
 
   const radarBarCollapsible = Boolean(mapFirst) && !isDesktopLayout;
@@ -801,12 +796,6 @@ export function RainRadarSection({
           message="Verwachting tijdelijk niet beschikbaar; alleen waarnemingen."
           testId="rain-radar-forecast-note"
         />
-      ) : null}
-
-      {loadState.status === "ready" && !loadState.data.usingApiKey && !mapFirst ? (
-        <p className="text-xs text-[var(--muted)]" data-testid="rain-radar-anon-hint">
-          Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP).
-        </p>
       ) : null}
     </>
   );

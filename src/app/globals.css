@@ -872,7 +872,31 @@ body {
 /* --- KNMI station temperature markers (inside the map container) --- */
 
 .maplibregl-map .maplibregl-marker.station-marker {
+  /* Above the deck building overlay (z-index 1), under the place pin. */
+  z-index: 2;
+}
+
+/* Building overlay sits on the map canvas, under every marker. */
+.maplibregl-canvas-container > .deck-map-overlay {
   z-index: 1;
+  pointer-events: none;
+}
+
+.map-3d-loading {
+  position: absolute;
+  z-index: 5;
+  left: 0.75rem;
+  top: 42%;
+  margin: 0;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 600;
+  pointer-events: none;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.12);
 }
 
 /* The location marker stays on top of the station markers, without pointer events. */

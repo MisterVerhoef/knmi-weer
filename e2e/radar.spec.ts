@@ -279,8 +279,9 @@ test.describe("regenradar", () => {
     const frameError = page.getByTestId("rain-radar-frame-error");
     await expect(frameError).toBeVisible({ timeout: 15_000 });
     await expect(frameError).toContainText(
-      "KNMI-radar tijdelijk druk, laatste beeld wordt getoond",
+      "Radar tijdelijk niet beschikbaar, probeer het zo opnieuw.",
     );
+    await expect(page.getByText("anonieme KNMI WMS-toegang")).toHaveCount(0);
     await expect(page.getByTestId("rain-radar-loading")).toHaveCount(0);
 
     const zoomOut = page.locator("button.maplibregl-ctrl-zoom-out");

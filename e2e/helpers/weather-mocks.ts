@@ -437,6 +437,13 @@ export async function registerBaselineMocks(page: Page) {
         body: precipPng,
       });
     }),
+    page.route("**/api/terrain/dem/**", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: precipPng,
+      });
+    }),
     registerRadarForecastMocks(page),
     registerStationsMock(page),
     registerModelGridMock(page),

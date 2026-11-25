@@ -26,14 +26,26 @@ describe("terrainShouldBeActive", () => {
 });
 
 describe("mapAttributionFor", () => {
-  it("keeps the base line when terrain is off, and adds Kadaster/AHN when on", () => {
-    expect(mapAttributionFor(false)).toBe(MAP_ATTRIBUTION);
-    expect(mapAttributionFor(false)).not.toContain("AHN");
-    expect(mapAttributionFor(true)).toContain("Kadaster / 3D Basisvoorziening");
-    expect(mapAttributionFor(true)).toContain("AHN");
-    expect(mapAttributionFor(true)).toContain("ahn.nl");
-    expect(mapAttributionFor(true)).toContain("CC BY 4.0");
-    expect(mapAttributionFor(true).startsWith(MAP_ATTRIBUTION)).toBe(true);
+  it("keeps the base line when relief and buildings are off", () => {
+    const line = mapAttributionFor({ terrain: false, buildings: false });
+    expect(line).toBe(MAP_ATTRIBUTION);
+    expect(line).not.toContain("AHN");
+    expect(line).not.toContain("Mapzen");
+  });
+
+  it("credits the hillshade while relief is on, and Kadaster only with buildings", () => {
+    const relief = mapAttributionFor({ terrain: true, buildings: false });
+    expect(relief.startsWith(MAP_ATTRIBUTION)).toBe(true);
+    expect(relief).toContain("Mapzen");
+    expect(relief).toContain("CC BY");
+    expect(relief).not.toContain("AHN");
+
+    const buildings = mapAttributionFor({ terrain: true, buildings: true });
+    expect(buildings).toContain("Mapzen");
+    expect(buildings).toContain("Kadaster / 3D Basisvoorziening");
+    expect(buildings).toContain("AHN");
+    expect(buildings).toContain("ahn.nl");
+    expect(buildings).toContain("CC BY 4.0");
   });
 });
 

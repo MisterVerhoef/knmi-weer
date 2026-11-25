@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
 import {
   formatTimelineAriaValuetext,
@@ -23,7 +23,6 @@ type RainRadarControlsProps = {
   disabled?: boolean;
   playDisabled?: boolean;
   lagNotice?: string | null;
-  anonFootnote?: string | null;
   /** Tighter layout in the map-first mobile chrome */
   mapFirst?: boolean;
   /** Extra control at the end of the first row (mobile collapse toggle). */
@@ -61,13 +60,10 @@ export function RainRadarControls({
   disabled,
   playDisabled,
   lagNotice,
-  anonFootnote,
   mapFirst,
   trailing,
 }: RainRadarControlsProps) {
   const [now, setNow] = useState(() => new Date());
-  const [showAnonInfo, setShowAnonInfo] = useState(false);
-  const anonInfoId = useId();
   const currentEntry = timeline[index] ?? null;
   const clockLabel = currentEntry ? formatTimelineLabel(currentEntry, now) : "—";
   const clockLabelCompact = currentEntry ? formatTimelineLabelCompact(currentEntry, now) : "—";
@@ -157,19 +153,6 @@ export function RainRadarControls({
             clockLabel
           )}
         </time>
-        {mapFirst && anonFootnote ? (
-          <button
-            type="button"
-            className={`${buttonClass} lg:hidden text-xs`}
-            aria-expanded={showAnonInfo}
-            aria-controls={anonInfoId}
-            aria-label="Toelichting radargegevens"
-            data-testid="rain-radar-anon-info"
-            onClick={() => setShowAnonInfo((value) => !value)}
-          >
-            ℹ
-          </button>
-        ) : null}
         {trailing}
       </div>
 
@@ -250,26 +233,6 @@ export function RainRadarControls({
         >
           {lagNotice}
         </p>
-      ) : null}
-
-      {anonFootnote ? (
-        <>
-          <p
-            className={`text-xs text-[var(--muted)] ${mapFirst ? "hidden lg:block" : ""}`}
-            data-testid="rain-radar-anon-hint"
-          >
-            {anonFootnote}
-          </p>
-          {mapFirst && showAnonInfo ? (
-            <p
-              id={anonInfoId}
-              className="text-[10px] text-[var(--muted)] lg:hidden"
-              data-testid="rain-radar-anon-hint-mobile"
-            >
-              {anonFootnote}
-            </p>
-          ) : null}
-        </>
       ) : null}
     </div>
   );
