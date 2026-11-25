@@ -42,6 +42,8 @@ export type AtmosphereSample = {
   latitude: number;
   longitude: number;
   heightM: number;
+  /** "100 m" or "850 hPa" — shown as the height row of the arrow tooltip. */
+  levelLabel: string;
   temperatureC: number;
   windSpeedKmh: number;
   windDirectionDeg: number;

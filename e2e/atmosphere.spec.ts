@@ -167,4 +167,92 @@ test.describe("B4: atmosfeer op hoogte", () => {
     const hints = page.getByTestId("model-zoom-hint");
     await expect(hints).toHaveCount(1);
   });
+
+  test("temperature legend shows while the layer is on and disappears when off", async ({
+    page,
+  }) => {
+    await openAmsterdamOnMap(page);
+    const toggle = page.getByTestId("atmosphere-toggle");
+    if ((await toggle.getAttribute("aria-pressed")) !== "true") {
+      await toggle.click();
+    }
+    await expect(map(page)).toHaveAttribute("data-atmosphere", "on", { timeout: 15_000 });
+
+    // On 390 the full legend lives behind the "Legenda" disclosure (the
+    // toggle swaps for a "Sluiten" button while open).
+    const legendToggle = page.getByTestId("rain-radar-legend-toggle");
+    if (await legendToggle.isVisible()) {
+      await legendToggle.click();
+      await expect(page.getByRole("button", { name: "Sluiten" })).toBeVisible();
+    }
+    // On 390 both legend copies exist in the DOM (the desktop one is
+    // CSS-hidden), so scope to the visible element.
+    const tempLegend = page.locator('[data-testid="atmosphere-legend"]:visible');
+    await expect(tempLegend).toBeVisible();
+    await expect(tempLegend).toContainText("°C");
+    await expect(tempLegend).toContainText("22");
+    // The precipitation legend stays.
+    await expect(page.getByTestId("rain-radar-legend")).toContainText("mm/u");
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
+    await expect(page.getByTestId("atmosphere-legend")).toHaveCount(0);
+  });
+
+  test("hovering or tapping an arrow shows height, direction, Bft and temperature", async ({
+    page,
+  }) => {
+    await openAmsterdamOnMap(page);
+    const toggle = page.getByTestId("atmosphere-toggle");
+    if ((await toggle.getAttribute("aria-pressed")) !== "true") {
+      await toggle.click();
+    }
+    await expect(map(page)).toHaveAttribute("data-atmosphere-ready", "true", {
+      timeout: 15_000,
+    });
+
+    const box = await map(page).boundingBox();
+    expect(box).not.toBeNull();
+    const cx = box!.x + box!.width / 2;
+    const cy = box!.y + box!.height / 2;
+    const tip = page.getByTestId("atmosphere-tooltip");
+
+    // Scan the centre area until a (mock) arrow is hit — the grid has a point
+    // near the map centre, and the hit radius is at least 16 px.
+    let hitX = cx;
+    let hitY = cy;
+    let found = false;
+    scan: for (let dx = -64; dx <= 64; dx += 16) {
+      for (let dy = -64; dy <= 64; dy += 16) {
+        await page.mouse.move(cx + dx, cy + dy);
+        if ((await tip.count()) > 0) {
+          hitX = cx + dx;
+          hitY = cy + dy;
+          found = true;
+          break scan;
+        }
+      }
+    }
+    expect(found, "no atmosphere arrow hit near the map centre").toBe(true);
+
+    // Hover (desktop) already shows it; the rows carry height, direction
+    // ("from"), Bft and temperature.
+    await expect(tip).toBeVisible();
+    await expect(page.getByTestId("atmosphere-tooltip-height")).toContainText(/m|hPa/);
+    await expect(page.getByTestId("atmosphere-tooltip-direction")).toContainText(
+      /^van [A-Z]{1,2}$/,
+    );
+    await expect(page.getByTestId("atmosphere-tooltip-wind")).toContainText(/Bft \d+/);
+    await expect(page.getByTestId("atmosphere-tooltip-temperature")).toContainText(/°C/);
+
+    // Tap/click on the arrow keeps the tooltip open (works on 390 too).
+    await page.mouse.click(hitX, hitY);
+    await expect(tip).toBeVisible();
+    await expect(page.getByTestId("atmosphere-tooltip-wind")).toContainText(/Bft \d+/);
+
+    // Escape closes it again.
+    await page.keyboard.press("Escape");
+    await expect(tip).toHaveCount(0);
+  });
 });

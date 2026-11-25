@@ -107,7 +107,9 @@ function placeAtmosphereOverlay(map: MaplibreMap): boolean {
   holder.classList.add("deck-map-overlay", "deck-atmosphere-overlay");
   holder.style.left = "0";
   holder.style.top = "0";
-  holder.style.zIndex = "2";
+  // z-index 1: visually under the station chips (z-index 2) and the place
+  // pin (z-index 3), so a field arrow never slices through a chip.
+  holder.style.zIndex = "1";
   holder.style.pointerEvents = "none";
   host.appendChild(holder);
   return true;

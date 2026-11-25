@@ -16,9 +16,12 @@ import {
   mapAtmospherePayload,
 } from "./open-meteo";
 import {
+  ATMOSPHERE_TEMP_STOPS,
   atmosphereArrowColor,
+  atmosphereArrowSize,
   atmosphereHourIndex,
   atmosphereSamplesAt,
+  buildAtmosphereTempGradient,
   windArrowAngleDeg,
 } from "./samples";
 
@@ -135,5 +138,56 @@ describe("samples", () => {
     // the same way as the station chips and the card icons.
     expect(windArrowAngleDeg(225)).toBe(45);
     expect(atmosphereArrowColor(-12)[2]).toBeGreaterThan(atmosphereArrowColor(20)[2]);
+  });
+
+  it("carries the level label for the tooltip (height and pressure)", () => {
+    const mapped = mapAtmospherePayload(nlPayload, europePayload, points, "2026-11-25T01:00:00.000Z");
+    const hour = atmosphereHourIndex(mapped.times, Date.parse(mapped.times[0]));
+    expect(atmosphereSamplesAt(mapped, "nl-100m", hour)[0].levelLabel).toBe("100 m");
+    expect(atmosphereSamplesAt(mapped, "eu-850hPa", hour)[0].levelLabel).toBe("850 hPa");
+  });
+});
+
+describe("arrow size by Beaufort", () => {
+  it("grows clearly from calm to Bft 6+ without covering the map", () => {
+    const calm = atmosphereArrowSize(0); // Bft 0
+    const bft3 = atmosphereArrowSize(20); // Bft 3
+    const bft6 = atmosphereArrowSize(48); // Bft 6
+    const bft12 = atmosphereArrowSize(130); // Bft 12
+    expect(calm).toBeLessThan(bft3);
+    expect(bft3).toBeLessThan(bft6);
+    expect(bft6).toBeLessThan(bft12);
+    // Calm vs Bft 6 must be plainly visible (>= 10 px difference).
+    expect(bft6 - calm).toBeGreaterThanOrEqual(10);
+    // Stays inside the layer clamp (sizeMinPixels 16, sizeMaxPixels 44).
+    expect(calm).toBeGreaterThanOrEqual(16);
+    expect(bft12).toBeLessThanOrEqual(44);
+  });
+});
+
+describe("temperature legend scale", () => {
+  it("uses exactly the arrow colour stops", () => {
+    const gradient = buildAtmosphereTempGradient();
+    expect(gradient).toContain("linear-gradient(to right");
+    for (const stop of ATMOSPHERE_TEMP_STOPS) {
+      expect(gradient).toContain(`rgb(${stop.c[0]} ${stop.c[1]} ${stop.c[2]})`);
+    }
+    // Cold end first, warm end last.
+    expect(gradient.indexOf("rgb(37 99 180)")).toBeLessThan(
+      gradient.indexOf("rgb(220 38 38)"),
+    );
+  });
+
+  it("interpolates between the stops like atmosphereArrowColor", () => {
+    // 5 °C sits halfway between the 0 °C and 10 °C stops.
+    const color = atmosphereArrowColor(5);
+    const mid = [
+      Math.round((56 + 234) / 2),
+      Math.round((132 + 179) / 2),
+      Math.round((196 + 8) / 2),
+    ];
+    expect(color[0]).toBe(mid[0]);
+    expect(color[1]).toBe(mid[1]);
+    expect(color[2]).toBe(mid[2]);
   });
 });

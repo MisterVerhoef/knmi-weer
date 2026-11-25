@@ -1003,7 +1003,7 @@ export function RainRadarSection({
                 {modelToggle}
                 {atmosphereToggle}
                 {controls}
-                <RainRadarLegend mapFirst />
+                <RainRadarLegend mapFirst atmosphereOn={atmosphereOn} />
               </div>
             )
           ) : null}
@@ -1040,7 +1040,7 @@ export function RainRadarSection({
         <>
           {mapNode}
           {controls}
-          <RainRadarLegend />
+          <RainRadarLegend atmosphereOn={atmosphereOn} />
           {modelToggle}
           {atmosphereToggle}
         </>

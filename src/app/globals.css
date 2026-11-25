@@ -881,7 +881,8 @@ body {
 /* --- KNMI station temperature markers (inside the map container) --- */
 
 .maplibregl-map .maplibregl-marker.station-marker {
-  /* Above the deck building overlay (z-index 1), under the place pin. */
+  /* Above the deck overlays (buildings + atmosphere arrows, z-index 1), under
+     the place pin — arrows never slice through a chip. */
   z-index: 2;
 }
 
@@ -1142,6 +1143,65 @@ body {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+/* --- Atmosphere arrow tooltip (rendered inside the map container) --- */
+
+.atmosphere-tooltip-host {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.atmosphere-tooltip {
+  position: absolute;
+  width: max-content;
+  max-width: 13rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  /* Never intercepts map gestures, station chips or radar chrome. */
+  pointer-events: none;
+  font-size: 12px;
+}
+
+.atmosphere-tooltip__title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.atmosphere-tooltip__rows {
+  margin-top: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.atmosphere-tooltip__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.atmosphere-tooltip__row dt {
+  color: var(--muted);
+}
+
+.atmosphere-tooltip__row dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atmosphere-tooltip {
+    transition: none;
+  }
 }
 
 .sr-only {

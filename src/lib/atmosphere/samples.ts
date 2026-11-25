@@ -25,6 +25,8 @@ export function atmosphereSamplesAt(
 ): AtmosphereSample[] {
   const level = data.levels.find((item) => item.id === levelId);
   const heightM = level?.heightM ?? atmosphereLevelById(levelId)?.heightM ?? 0;
+  const levelLabel =
+    level?.shortLabel ?? atmosphereLevelById(levelId)?.shortLabel ?? `${heightM} m`;
   if (hourIndex < 0 || hourIndex >= data.times.length) {
     return [];
   }
@@ -46,6 +48,7 @@ export function atmosphereSamplesAt(
       latitude: point.latitude,
       longitude: point.longitude,
       heightM,
+      levelLabel,
       temperatureC,
       windSpeedKmh,
       windDirectionDeg,
@@ -54,19 +57,29 @@ export function atmosphereSamplesAt(
   return samples;
 }
 
+/**
+ * Arrow length in px: clearly longer with stronger wind, so calm vs Bft 6+
+ * is readable at a glance (Bft 0 ≈ 16 px, Bft 6 ≈ 29 px, Bft 12 = 44 px,
+ * clamped by the layer's sizeMinPixels/sizeMaxPixels).
+ */
 export function atmosphereArrowSize(windSpeedKmh: number): number {
   const bft = windSpeedToBeaufort(windSpeedKmh);
-  return 18 + bft * 2;
+  return Math.max(16, Math.round(14 + bft * 2.5));
 }
+
+/** Temperature colour stops shared by the arrows and the legend scale. */
+export type AtmosphereTempStop = { t: number; c: [number, number, number] };
+
+export const ATMOSPHERE_TEMP_STOPS: AtmosphereTempStop[] = [
+  { t: -10, c: [37, 99, 180] },
+  { t: 0, c: [56, 132, 196] },
+  { t: 10, c: [234, 179, 8] },
+  { t: 22, c: [220, 38, 38] },
+];
 
 /** Blue (cold) → amber → red (warm). */
 export function atmosphereArrowColor(temperatureC: number): [number, number, number, number] {
-  const stops: { t: number; c: [number, number, number] }[] = [
-    { t: -10, c: [37, 99, 180] },
-    { t: 0, c: [56, 132, 196] },
-    { t: 10, c: [234, 179, 8] },
-    { t: 22, c: [220, 38, 38] },
-  ];
+  const stops = ATMOSPHERE_TEMP_STOPS;
   if (temperatureC <= stops[0].t) {
     return [...stops[0].c, 230];
   }
@@ -87,6 +100,17 @@ export function atmosphereArrowColor(temperatureC: number): [number, number, num
     }
   }
   return [...stops[stops.length - 1].c, 230];
+}
+
+/** Legend gradient (°C) with exactly the arrow colour stops. */
+export function buildAtmosphereTempGradient(): string {
+  const min = ATMOSPHERE_TEMP_STOPS[0].t;
+  const max = ATMOSPHERE_TEMP_STOPS[ATMOSPHERE_TEMP_STOPS.length - 1].t;
+  const parts = ATMOSPHERE_TEMP_STOPS.map((stop) => {
+    const pct = ((stop.t - min) / (max - min)) * 100;
+    return `rgb(${stop.c[0]} ${stop.c[1]} ${stop.c[2]}) ${pct.toFixed(1)}%`;
+  });
+  return `linear-gradient(to right, ${parts.join(", ")})`;
 }
 
 export function isPressureLevel(level: AtmosphereLevel): boolean {
