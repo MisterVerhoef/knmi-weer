@@ -8,6 +8,12 @@ export const RADAR_MAP_MIN_ZOOM = 6;
  * blurry map.
  */
 export const RADAR_MAP_MAX_ZOOM = 13;
+/**
+ * Deepest zoom in 3D only, so PDOK building tiles (from ~14) can be read.
+ * 2D stays capped at {@link RADAR_MAP_MAX_ZOOM}: the radar and the model
+ * grid add nothing beyond city level.
+ */
+export const RADAR_MAP_MAX_ZOOM_3D = 16;
 export const RADAR_MAP_FIT_MAX_ZOOM = 10;
 
 /** Map-first layout: initial view should frame mainland NL, not sit at minZoom. */

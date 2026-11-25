@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   openAmsterdamOnMap,
+  precipPng,
   registerTerrainTilesetMock,
 } from "./helpers/weather-mocks";
 
@@ -54,28 +55,37 @@ test.describe("B2: AHN-terrein", () => {
   test("3D at overview keeps terrain off; zooming in loads it; off again when flattened", async ({
     page,
   }) => {
-    const counter = { count: 0 };
+    const dem = { count: 0 };
     await openAmsterdamOnMap(page);
-    await registerTerrainTilesetMock(page, { counter });
+    await registerTerrainTilesetMock(page);
+    await page.route("**/api/terrain/dem/**", async (route) => {
+      dem.count += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: precipPng,
+      });
+    });
 
     await zoomUntil(page, (zoom) => zoom < TERRAIN_MIN_ZOOM, "out");
     await toggle3d(page).click();
     await expect(toggle3d(page)).toHaveAttribute("aria-pressed", "true");
     await expect(map(page)).toHaveAttribute("data-terrain", "off");
     await page.waitForTimeout(600);
-    expect(counter.count).toBe(0);
+    expect(dem.count).toBe(0);
 
     await zoomUntil(page, (zoom) => zoom >= TERRAIN_MIN_ZOOM, "in");
     await expect(map(page)).toHaveAttribute("data-terrain", "on", { timeout: 10_000 });
-    await expect.poll(() => counter.count, { timeout: 10_000 }).toBeGreaterThan(0);
-    await expect(page.locator(".maplibregl-ctrl-attrib")).toContainText("Kadaster");
-    await expect(page.locator(".maplibregl-ctrl-attrib")).toContainText("AHN");
+    await expect.poll(() => dem.count, { timeout: 10_000 }).toBeGreaterThan(0);
+    await expect(page.locator(".maplibregl-ctrl-attrib")).toContainText("Mapzen");
+    await expect(page.locator(".maplibregl-ctrl-attrib")).not.toContainText("AHN");
     await expect(map(page)).toHaveAttribute("data-radar-frame", "loaded");
     await expect(page.getByTestId("rain-radar-frame-error")).toHaveCount(0);
 
     await toggle3d(page).click();
     await expect(toggle3d(page)).toHaveAttribute("aria-pressed", "false");
     await expect(map(page)).toHaveAttribute("data-terrain", "off");
+    await expect(page.locator(".maplibregl-ctrl-attrib")).not.toContainText("Mapzen");
     await expect(page.locator(".maplibregl-ctrl-attrib")).not.toContainText("AHN");
   });
 });

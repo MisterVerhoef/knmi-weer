@@ -23,7 +23,6 @@ import { usePersistentFlag } from "@/lib/use-persistent-flag";
 import { stationsObservationIsStale } from "@/lib/station/map-stations";
 import type { MapStation, StationsResponse } from "@/lib/station/types";
 
-import { MODEL_GRID_ZOOM_HINT } from "@/lib/model-grid/constants";
 import {
   modelGridHourIndex,
   modelGridSummary,
@@ -690,8 +689,6 @@ export function RainRadarSection({
     loadState.status === "ready" &&
     (times.length === 0 || precipState === "empty");
 
-  const showAnonFootnote =
-    loadState.status === "ready" && !loadState.data.usingApiKey;
   const showForecastNote =
     loadState.status === "ready" && forecastState.status === "unavailable";
   // "Radar loopt achter" is based on the latest OBSERVATION time, regardless
@@ -725,9 +722,6 @@ export function RainRadarSection({
       frameLoadErrorCode !== null && frameLoadErrorCode !== "rate_limited",
     playDisabled: prefersReducedMotion,
     lagNotice: frameLagNotice,
-    anonFootnote: showAnonFootnote
-      ? "Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP)."
-      : null,
   } as const;
 
   const radarBarCollapsible = Boolean(mapFirst) && !isDesktopLayout;
@@ -802,12 +796,6 @@ export function RainRadarSection({
           message="Verwachting tijdelijk niet beschikbaar; alleen waarnemingen."
           testId="rain-radar-forecast-note"
         />
-      ) : null}
-
-      {loadState.status === "ready" && !loadState.data.usingApiKey && !mapFirst ? (
-        <p className="text-xs text-[var(--muted)]" data-testid="rain-radar-anon-hint">
-          Radargegevens via anonieme KNMI WMS-toegang (beperkt quotum per IP).
-        </p>
       ) : null}
     </>
   );
@@ -903,11 +891,6 @@ export function RainRadarSection({
                 <RainRadarLegend mapFirst />
               </div>
             )
-          ) : null}
-          {modelLayerOn && modelZoomHidden && !hideMapChrome ? (
-            <p className="model-zoom-hint" data-testid="model-zoom-hint">
-              {MODEL_GRID_ZOOM_HINT}
-            </p>
           ) : null}
         </div>
         <div className="map-first-map-surface">{mapNode}</div>

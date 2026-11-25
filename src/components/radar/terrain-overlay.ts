@@ -1,15 +1,17 @@
 import type { IControl, Map as MaplibreMap } from "maplibre-gl";
 
 import {
-  PDOK_TERRAIN_TILESET_URL,
-  TERRAIN_MAX_MEMORY_MB,
-  TERRAIN_OPACITY,
+  BUILDINGS_MAX_MEMORY_MB,
+  BUILDINGS_MAX_REQUESTS,
+  BUILDINGS_MAX_SCREEN_SPACE_ERROR,
+  PDOK_BUILDINGS_TILESET_URL,
 } from "@/lib/radar/terrain";
 
-export const TERRAIN_LAYER_ID = "pdok-ahn-terrain";
+export const BUILDINGS_LAYER_ID = "pdok-buildings";
 
 type DeckOverlay = IControl & {
   setProps: (props: { layers: unknown[] }) => void;
+  getCanvas?: () => HTMLCanvasElement | null;
 };
 
 export type TerrainOverlayHandle = {
@@ -17,10 +19,20 @@ export type TerrainOverlayHandle = {
   map: MaplibreMap;
 };
 
+export type BuildingsTileset = {
+  isLoaded: () => boolean;
+};
+
 type DeckModules = {
   MapLibreOverlay: new (props: { interleaved: boolean; layers: unknown[] }) => DeckOverlay;
   Tile3DLayer: new (props: Record<string, unknown>) => unknown;
   Tiles3DLoader: unknown;
+};
+
+export type OverlayCallbacks = {
+  onBuildingsTileLoad?: () => void;
+  onBuildingsTileset?: (tileset: BuildingsTileset) => void;
+  onBuildingsError?: () => void;
 };
 
 let modulesPromise: Promise<DeckModules> | null = null;
@@ -40,47 +52,85 @@ async function loadDeckModules(): Promise<DeckModules> {
   return modulesPromise;
 }
 
-function createTerrainLayer(
-  modules: DeckModules,
-  options: { onTileLoad?: () => void; onError?: () => void },
-): unknown {
+function createBuildingsLayer(modules: DeckModules, callbacks: OverlayCallbacks): unknown {
   return new modules.Tile3DLayer({
-    id: TERRAIN_LAYER_ID,
-    data: PDOK_TERRAIN_TILESET_URL,
+    id: BUILDINGS_LAYER_ID,
+    data: PDOK_BUILDINGS_TILESET_URL,
     loader: modules.Tiles3DLoader,
-    opacity: TERRAIN_OPACITY,
+    opacity: 1,
     pickable: false,
     loadOptions: {
       "3d-tiles": { isTileset: true },
       tileset: {
         throttleRequests: true,
-        maxRequests: 8,
-        maximumMemoryUsage: TERRAIN_MAX_MEMORY_MB,
+        maxRequests: BUILDINGS_MAX_REQUESTS,
+        maximumMemoryUsage: BUILDINGS_MAX_MEMORY_MB,
+        // A 390px view makes the same tile fewer pixels than 1280. The default
+        // error (8) then keeps the centre on an empty parent tile. 2 reaches
+        // the same leaf buildings on both widths.
+        maximumScreenSpaceError: BUILDINGS_MAX_SCREEN_SPACE_ERROR,
       },
     },
-    onTileLoad: options.onTileLoad,
-    onTilesetError: options.onError,
+    onTilesetLoad: (tileset: BuildingsTileset) => {
+      callbacks.onBuildingsTileset?.(tileset);
+    },
+    onTileLoad: callbacks.onBuildingsTileLoad,
+    onTilesetError: callbacks.onBuildingsError,
   });
 }
 
 /**
- * Attach the PDOK terrain tileset as a deck.gl overlay (separate canvas).
- * Interleaved mode loaded tiles but did not paint them over the BRT raster
- * in MapLibre 5, so relief was invisible. Overlaid mode is visible, stays
- * click-through (`pointer-events: none`), and keeps the radar readable
- * through the semi-transparent mesh. B3 can revisit interleaving for
- * building occlusion.
+ * The overlaid deck canvas is a MapLibre control, so it lives in the
+ * top-left control corner (z-index above the markers) and is only as aligned
+ * as that corner. Park it over the map canvas, under the marker elements,
+ * so buildings cover the whole view and the pin stays visible.
  */
-export async function mountTerrainOverlay(
+function placeOverlayUnderMarkers(map: MaplibreMap): boolean {
+  const host = map.getCanvasContainer();
+  // Deck tags its control element with this class during construction, before
+  // the canvas exists. getCanvas() is still null at that moment, so the
+  // canvas parent cannot be used as the handle.
+  const holder = map
+    .getContainer()
+    .querySelector<HTMLElement>(".maplibregl-ctrl-top-left .deck-widget-container");
+  if (!holder || !host || holder.parentElement === host) {
+    return Boolean(host?.querySelector(":scope > .deck-map-overlay"));
+  }
+  holder.classList.add("deck-map-overlay");
+  holder.style.left = "0";
+  holder.style.top = "0";
+  holder.style.zIndex = "1";
+  holder.style.pointerEvents = "none";
+  host.appendChild(holder);
+  return true;
+}
+
+/**
+ * PDOK building tiles only. Relief is a hillshade raster, not this overlay:
+ * the terrain mesh is a coloured land-and-water model and was painting a
+ * plate over the basemap.
+ */
+export async function mountBuildingsOverlay(
   map: MaplibreMap,
-  options: { onTileLoad?: () => void; onError?: () => void } = {},
+  callbacks: OverlayCallbacks = {},
 ): Promise<TerrainOverlayHandle> {
   const modules = await loadDeckModules();
   const overlay = new modules.MapLibreOverlay({
     interleaved: false,
-    layers: [createTerrainLayer(modules, options)],
+    layers: [createBuildingsLayer(modules, callbacks)],
   });
   map.addControl(overlay);
+  if (!placeOverlayUnderMarkers(map)) {
+    let frames = 0;
+    const retry = () => {
+      if (placeOverlayUnderMarkers(map) || frames >= 30) {
+        return;
+      }
+      frames += 1;
+      requestAnimationFrame(retry);
+    };
+    requestAnimationFrame(retry);
+  }
   return { overlay, map };
 }
 
@@ -97,6 +147,6 @@ export function unmountTerrainOverlay(handle: TerrainOverlayHandle | null): void
   try {
     handle.map.removeControl(handle.overlay);
   } catch {
-    // Already removed (map torn down).
+    // Already removed (map torn down, or the canvas was reparented).
   }
 }

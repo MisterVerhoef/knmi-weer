@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { resolveRadarErrorMessage } from "./errors-client";
 
 describe("resolveRadarErrorMessage", () => {
-  it("legt rate_limited uit als tijdelijk druk met laatste beeld", () => {
+  it("legt rate_limited uit in gewone woorden", () => {
     expect(resolveRadarErrorMessage("rate_limited")).toBe(
-      "KNMI-radar tijdelijk druk, laatste beeld wordt getoond",
+      "Radar tijdelijk niet beschikbaar, probeer het zo opnieuw.",
     );
   });
 
