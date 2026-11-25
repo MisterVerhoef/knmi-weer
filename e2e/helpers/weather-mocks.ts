@@ -370,6 +370,75 @@ export function mockModelGridResponse(options: MockModelGridOptions = {}) {
   };
 }
 
+export function mockAtmosphereResponse() {
+  const hourMs = 60 * 60 * 1000;
+  const firstHour = Math.floor(Date.now() / hourMs) * hourMs;
+  const times = [0, 1, 2, 3].map((i) => new Date(firstHour + i * hourMs).toISOString());
+  const levels = [
+    { id: "nl-50m", kind: "height", model: "knmi_harmonie_arome_netherlands", resolutionKm: 2, heightM: 50, shortLabel: "50 m", domainLabel: "NL-model (2 km)" },
+    { id: "nl-100m", kind: "height", model: "knmi_harmonie_arome_netherlands", resolutionKm: 2, heightM: 100, shortLabel: "100 m", domainLabel: "NL-model (2 km)" },
+    { id: "nl-200m", kind: "height", model: "knmi_harmonie_arome_netherlands", resolutionKm: 2, heightM: 200, shortLabel: "200 m", domainLabel: "NL-model (2 km)" },
+    { id: "nl-300m", kind: "height", model: "knmi_harmonie_arome_netherlands", resolutionKm: 2, heightM: 300, shortLabel: "300 m", domainLabel: "NL-model (2 km)" },
+    { id: "eu-925hPa", kind: "pressure", model: "knmi_harmonie_arome_europe", resolutionKm: 5.5, heightM: 800, pressureHpa: 925, shortLabel: "925 hPa", domainLabel: "5,5 km-model" },
+    { id: "eu-850hPa", kind: "pressure", model: "knmi_harmonie_arome_europe", resolutionKm: 5.5, heightM: 1500, pressureHpa: 850, shortLabel: "850 hPa", domainLabel: "5,5 km-model" },
+    { id: "eu-700hPa", kind: "pressure", model: "knmi_harmonie_arome_europe", resolutionKm: 5.5, heightM: 3000, pressureHpa: 700, shortLabel: "700 hPa", domainLabel: "5,5 km-model" },
+    { id: "eu-500hPa", kind: "pressure", model: "knmi_harmonie_arome_europe", resolutionKm: 5.5, heightM: 5600, pressureHpa: 500, shortLabel: "500 hPa", domainLabel: "5,5 km-model" },
+    { id: "eu-300hPa", kind: "pressure", model: "knmi_harmonie_arome_europe", resolutionKm: 5.5, heightM: 9200, pressureHpa: 300, shortLabel: "300 hPa", domainLabel: "5,5 km-model" },
+  ] as const;
+  const points = [];
+  for (let row = 0; row <= 10; row++) {
+    for (let col = 0; col <= 10; col++) {
+      const latitude = Math.round((50.7 + row * 0.3) * 100) / 100;
+      const longitude = Math.round((3.3 + col * 0.4) * 100) / 100;
+      const series: Record<string, { temperatureC: number[]; windSpeedKmh: number[]; windDirectionDeg: number[] }> = {};
+      for (const level of levels) {
+        const temp = 2 + col * 0.2 - row * 0.3 - level.heightM / 1000;
+        series[level.id] = {
+          temperatureC: times.map((_, i) => Math.round((temp + i * 0.2) * 10) / 10),
+          windSpeedKmh: times.map((_, i) => 18 + (col % 5) + i),
+          windDirectionDeg: times.map((_, i) => 200 + col * 5 + i * 2),
+        };
+      }
+      points.push({
+        id: `${latitude.toFixed(2)}_${longitude.toFixed(2)}`,
+        latitude,
+        longitude,
+        levels: series,
+      });
+    }
+  }
+  return {
+    times,
+    levels,
+    points,
+    source: {
+      provider: "open-meteo",
+      models: ["knmi_harmonie_arome_netherlands", "knmi_harmonie_arome_europe"],
+      retrievedAt: new Date().toISOString(),
+    },
+  };
+}
+
+export async function registerAtmosphereMock(
+  page: Page,
+  options: { counter?: { count: number }; status?: number } = {},
+) {
+  await page.route("**/api/atmosphere", async (route) => {
+    if (options.counter) {
+      options.counter.count += 1;
+    }
+    const status = options.status ?? 200;
+    await route.fulfill({
+      status,
+      contentType: "application/json",
+      body:
+        status === 200
+          ? JSON.stringify(mockAtmosphereResponse())
+          : JSON.stringify({ error: { code: "upstream_error", message: "x" } }),
+    });
+  });
+}
+
 export async function registerModelGridMock(
   page: Page,
   options: { counter?: { count: number }; status?: number; grid?: MockModelGridOptions } = {},
@@ -447,6 +516,7 @@ export async function registerBaselineMocks(page: Page) {
     registerRadarForecastMocks(page),
     registerStationsMock(page),
     registerModelGridMock(page),
+    registerAtmosphereMock(page),
     page.route("**/service.pdok.nl/**", async (route) => {
       await route.fulfill({
         status: 200,

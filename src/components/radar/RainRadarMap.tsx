@@ -84,6 +84,14 @@ import { usePersistentFlag } from "@/lib/use-persistent-flag";
 
 import { Map3dControl } from "./map-3d-control";
 import { MapRecenterControl } from "./map-recenter-control";
+import type { AtmosphereSample } from "@/lib/atmosphere/types";
+
+import {
+  mountAtmosphereOverlay,
+  unmountAtmosphereOverlay,
+  updateAtmosphereOverlay,
+  type AtmosphereOverlayHandle,
+} from "./atmosphere-overlay";
 import {
   mountBuildingsOverlay,
   unmountTerrainOverlay,
@@ -123,6 +131,8 @@ type RainRadarMapProps = {
   modelValues?: ModelGridValue[];
   /** Model layer hidden because the map is zoomed in past MODEL_GRID_MAX_ZOOM. */
   onModelZoomHiddenChange?: (hidden: boolean) => void;
+  /** Wind/temperature arrows at height for the selected atmosphere level. */
+  atmosphereSamples?: AtmosphereSample[];
 };
 
 /** Same extent the previous map's `RADAR_BOUNDS` covered (KNMI radar composite). */
@@ -297,6 +307,8 @@ function stationLayoutPriority(
 
 /** Stable empty list so effects do not re-run on every render. */
 const NO_MODEL_VALUES: ModelGridValue[] = [];
+const NO_ATMOSPHERE_SAMPLES: AtmosphereSample[] = [];
+
 
 /** Extra space around model labels so the grid stays airy. */
 const MODEL_LABEL_PADDING_PX = 3;
@@ -612,6 +624,7 @@ export function RainRadarMap({
   hideMapChrome,
   modelValues = NO_MODEL_VALUES,
   onModelZoomHiddenChange,
+  atmosphereSamples = NO_ATMOSPHERE_SAMPLES,
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
@@ -622,6 +635,8 @@ export function RainRadarMap({
   const map3dRef = useRef(map3d);
   map3dRef.current = map3d;
   const terrainOverlayRef = useRef<TerrainOverlayHandle | null>(null);
+  const atmosphereOverlayRef = useRef<AtmosphereOverlayHandle | null>(null);
+  const atmosphereWantedRef = useRef(false);
   const buildingsWantedRef = useRef(false);
   const buildingsTilesetRef = useRef<BuildingsTileset | null>(null);
   const readyTimerRef = useRef(0);
@@ -925,6 +940,9 @@ export function RainRadarMap({
       if (terrainOverlayRef.current) {
         unmountTerrainOverlay(terrainOverlayRef.current);
         terrainOverlayRef.current = null;
+        unmountAtmosphereOverlay(atmosphereOverlayRef.current);
+        atmosphereOverlayRef.current = null;
+        atmosphereWantedRef.current = false;
       }
       refreshSceneReady(map);
       return;
@@ -1616,6 +1634,46 @@ export function RainRadarMap({
     modelValuesRef.current = modelValues;
     syncStationMarkers();
   }, [modelValues, syncStationMarkers]);
+
+  useEffect(() => {
+    const map = mapState;
+    const container = containerRef.current;
+    if (!map) {
+      return;
+    }
+    const samples = atmosphereSamples;
+    const wanted = samples.length > 0;
+    atmosphereWantedRef.current = wanted;
+    if (container) {
+      container.dataset.atmosphere = wanted ? "on" : "off";
+      if (!wanted) {
+        delete container.dataset.atmosphereReady;
+      }
+    }
+    if (!wanted) {
+      unmountAtmosphereOverlay(atmosphereOverlayRef.current);
+      atmosphereOverlayRef.current = null;
+      return;
+    }
+    if (atmosphereOverlayRef.current) {
+      void updateAtmosphereOverlay(atmosphereOverlayRef.current, samples).then(() => {
+        if (containerRef.current && atmosphereWantedRef.current) {
+          containerRef.current.dataset.atmosphereReady = "true";
+        }
+      });
+      return;
+    }
+    void mountAtmosphereOverlay(map, samples).then((handle) => {
+      if (!atmosphereWantedRef.current || mapRef.current !== map) {
+        unmountAtmosphereOverlay(handle);
+        return;
+      }
+      atmosphereOverlayRef.current = handle;
+      if (containerRef.current) {
+        containerRef.current.dataset.atmosphereReady = "true";
+      }
+    });
+  }, [mapState, atmosphereSamples]);
 
   // Reflect the selected station on the existing markers (no rebuild).
   // A selection change from outside the map (e.g. "Terug naar dichtstbijzijnde"

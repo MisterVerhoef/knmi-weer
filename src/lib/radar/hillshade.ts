@@ -13,8 +13,15 @@ export const HILLSHADE_AZIMUTH_DEG = 315;
 export const HILLSHADE_ALTITUDE_DEG = 40;
 /** |Lambert delta| that reaches full highlight or shadow strength. */
 export const HILLSHADE_CONTRAST = 0.2;
-export const HILLSHADE_HIGHLIGHT_ALPHA = 0.88;
-export const HILLSHADE_SHADOW_ALPHA = 0.72;
+export const HILLSHADE_HIGHLIGHT_ALPHA = 0.8;
+/** 0.72 made Vaals on 390 too dark for place names; 0.64 keeps the slopes. */
+export const HILLSHADE_SHADOW_ALPHA = 0.64;
+/**
+ * Skip cells whose 3×3 elevation range is below this (metres). Mapzen tiles
+ * over water (IJ, Oosterdok) have a metre or two of noise that painted as
+ * faint vertical smudges once the hillshade was overzoomed.
+ */
+export const HILLSHADE_MIN_RELIEF_M = 4;
 
 const EARTH_CIRCUMFERENCE_M = 2 * Math.PI * 6_378_137;
 
@@ -108,6 +115,31 @@ export function reliefDelta(
   return lambert - Math.sin(altitude);
 }
 
+/**
+ * Elevation range in the 3×3 neighbourhood around (x, y), in metres.
+ * Used to ignore noisy, almost-flat water and polders.
+ */
+export function localReliefMeters(
+  elevations: Float32Array,
+  width: number,
+  x: number,
+  y: number,
+): number {
+  const height = Math.floor(elevations.length / width);
+  let min = Infinity;
+  let max = -Infinity;
+  for (let dy = -1; dy <= 1; dy += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const cx = Math.min(width - 1, Math.max(0, x + dx));
+      const cy = Math.min(height - 1, Math.max(0, y + dy));
+      const z = elevations[cy * width + cx] ?? 0;
+      if (z < min) min = z;
+      if (z > max) max = z;
+    }
+  }
+  return max - min;
+}
+
 export type HillshadeRgba = {
   pixels: Uint8ClampedArray;
   width: number;
@@ -134,12 +166,16 @@ export function renderHillshadeTile(options: {
     for (let px = 0; px < tileSize; px += 1) {
       const { lon, lat } = tilePixelLonLat(zoom, tileX, tileY, px, py, tileSize);
       const coverage = nlHillshadeCoverage(lon, lat);
-      const delta =
-        coverage <= 0
-          ? 0
-          : reliefDelta(elevations, haloSize, px + 1, py + 1, cellMeters);
       const out = (py * tileSize + px) * 4;
-      if (coverage <= 0 || Math.abs(delta) < 0.02) {
+      if (coverage <= 0) {
+        continue;
+      }
+      const relief = localReliefMeters(elevations, haloSize, px + 1, py + 1);
+      if (relief < HILLSHADE_MIN_RELIEF_M) {
+        continue;
+      }
+      const delta = reliefDelta(elevations, haloSize, px + 1, py + 1, cellMeters);
+      if (Math.abs(delta) < 0.02) {
         continue;
       }
       const strength = Math.min(1, (Math.abs(delta) - 0.02) / HILLSHADE_CONTRAST) * coverage;

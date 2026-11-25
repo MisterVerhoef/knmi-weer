@@ -1388,3 +1388,55 @@ body {
     bottom: calc(var(--weather-chrome-bottom, 7rem) + 4.25rem);
   }
 }
+
+.atmosphere-layer-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.atmosphere-layer-toggle__check {
+  display: none;
+  font-weight: 700;
+}
+
+.atmosphere-layer-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.atmosphere-layer-toggle[aria-pressed="true"] .atmosphere-layer-toggle__check {
+  display: inline;
+}
+
+.atmosphere-level-select {
+  max-width: 11.5rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+@media (max-width: 1023px) {
+  .atmosphere-layer--map-first .atmosphere-layer-toggle,
+  .atmosphere-layer--map-first .atmosphere-level-select {
+    min-height: 2.75rem;
+    font-size: 0.75rem;
+  }
+}
+
+.rain-radar-chrome-overlay--map-first .atmosphere-layer--map-first {
+  flex: 1 1 auto;
+}

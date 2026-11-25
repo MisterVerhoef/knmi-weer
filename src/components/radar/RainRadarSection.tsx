@@ -24,6 +24,16 @@ import { stationsObservationIsStale } from "@/lib/station/map-stations";
 import type { MapStation, StationsResponse } from "@/lib/station/types";
 
 import {
+  DEFAULT_ATMOSPHERE_LEVEL_ID,
+  atmosphereLevelById,
+} from "@/lib/atmosphere/constants";
+import {
+  atmosphereHourIndex,
+  atmosphereSamplesAt,
+  parseAtmosphereResponse,
+} from "@/lib/atmosphere/samples";
+import type { AtmosphereResponse, AtmosphereSample } from "@/lib/atmosphere/types";
+import {
   modelGridHourIndex,
   modelGridSummary,
   modelGridValuesAt,
@@ -35,6 +45,7 @@ import { withModelConditions } from "@/lib/station/station-conditions";
 import { AppAlert } from "../AppAlert";
 import { IconChevronUp } from "../icons/ChromeIcons";
 import { StationDataNotice } from "../StationDataNotice";
+import { AtmosphereToggle, type AtmosphereLayerStatus } from "./AtmosphereToggle";
 import { ModelLayerToggle, type ModelLayerStatus } from "./ModelLayerToggle";
 import { RainRadarControls } from "./RainRadarControls";
 import { RainRadarLegend } from "./RainRadarLegend";
@@ -166,6 +177,15 @@ export function RainRadarSection({
   const [modelZoomHidden, setModelZoomHidden] = useState(false);
   const modelFetchedAtMsRef = useRef(0);
   const modelFetchInFlightRef = useRef(false);
+  const [atmosphereOn, setAtmosphereOn] = usePersistentFlag(
+    "knmi-weer:atmosphere-on",
+    true,
+  );
+  const [atmosphereLevelId, setAtmosphereLevelId] = useState<string>(DEFAULT_ATMOSPHERE_LEVEL_ID);
+  const [atmosphere, setAtmosphere] = useState<AtmosphereResponse | null>(null);
+  const [atmosphereFailed, setAtmosphereFailed] = useState(false);
+  const atmosphereFetchedAtMsRef = useRef(0);
+  const atmosphereFetchInFlightRef = useRef(false);
 
   const indexRef = useRef(0);
   const playingRef = useRef(false);
@@ -644,6 +664,68 @@ export function RainRadarSection({
     });
   }, []);
 
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem("knmi-weer:atmosphere-level");
+      if (stored && atmosphereLevelById(stored)) {
+        setAtmosphereLevelId(stored);
+      }
+    } catch {
+      // private mode
+    }
+  }, []);
+
+  const fetchAtmosphere = useCallback(async () => {
+    if (atmosphereFetchInFlightRef.current) {
+      return;
+    }
+    atmosphereFetchInFlightRef.current = true;
+    try {
+      const response = await fetch("/api/atmosphere");
+      const body: unknown = response.ok ? await response.json().catch(() => null) : null;
+      const parsed = parseAtmosphereResponse(body);
+      if (parsed) {
+        atmosphereFetchedAtMsRef.current = Date.now();
+        setAtmosphere(parsed);
+        setAtmosphereFailed(false);
+      } else {
+        setAtmosphereFailed(true);
+      }
+    } catch {
+      setAtmosphereFailed(true);
+    } finally {
+      atmosphereFetchInFlightRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!atmosphereOn) {
+      return;
+    }
+    if (document.visibilityState === "hidden") {
+      return;
+    }
+    if (Date.now() - atmosphereFetchedAtMsRef.current >= MODEL_GRID_REFRESH_MS || !atmosphere) {
+      void fetchAtmosphere();
+    }
+  }, [atmosphereOn, atmosphere, fetchAtmosphere]);
+
+  const handleToggleAtmosphere = useCallback(() => {
+    setAtmosphereOn((value) => !value);
+  }, [setAtmosphereOn]);
+
+  const handleAtmosphereLevelChange = useCallback((next: string) => {
+    if (!atmosphereLevelById(next)) {
+      return;
+    }
+    setAtmosphereLevelId(next);
+    try {
+      window.localStorage.setItem("knmi-weer:atmosphere-level", next);
+    } catch {
+      // private mode
+    }
+  }, []);
+
   const modelHourIndex = modelGrid ? modelGridHourIndex(modelGrid.times, modelNowMs) : -1;
   const modelValidTime = modelGrid && modelHourIndex >= 0 ? modelGrid.times[modelHourIndex] : null;
   const modelHourValues = useMemo(
@@ -674,6 +756,36 @@ export function RainRadarSection({
       summary={modelValidTime ? modelGridSummary(modelValues, modelValidTime) : null}
       zoomHidden={modelZoomHidden}
       onToggle={handleToggleModelLayer}
+      mapFirst={mapFirst}
+    />
+  );
+
+  const atmosphereAtMs = currentTime ? Date.parse(currentTime) : modelNowMs;
+  const atmosphereHour =
+    atmosphere && Number.isFinite(atmosphereAtMs)
+      ? atmosphereHourIndex(atmosphere.times, atmosphereAtMs)
+      : -1;
+  const atmosphereValidTime =
+    atmosphere && atmosphereHour >= 0 ? atmosphere.times[atmosphereHour] : null;
+  const atmosphereSamples: AtmosphereSample[] =
+    atmosphereOn && atmosphere && atmosphereHour >= 0
+      ? atmosphereSamplesAt(atmosphere, atmosphereLevelId, atmosphereHour)
+      : [];
+  const atmosphereStatus: AtmosphereLayerStatus = !atmosphereOn
+    ? "off"
+    : atmosphereSamples.length > 0
+      ? "ready"
+      : atmosphereFailed || (atmosphere && atmosphereHour < 0)
+        ? "unavailable"
+        : "loading";
+  const atmosphereToggle = (
+    <AtmosphereToggle
+      on={atmosphereOn}
+      status={atmosphereStatus}
+      levelId={atmosphereLevelId}
+      validTime={atmosphereValidTime}
+      onToggle={handleToggleAtmosphere}
+      onLevelChange={handleAtmosphereLevelChange}
       mapFirst={mapFirst}
     />
   );
@@ -816,6 +928,7 @@ export function RainRadarSection({
         }
         stations={mapStations}
         modelValues={modelValues}
+        atmosphereSamples={atmosphereSamples}
         onModelZoomHiddenChange={setModelZoomHidden}
         selectedStationId={selectedStationId}
         onStationSelect={onStationSelect}
@@ -838,6 +951,7 @@ export function RainRadarSection({
         preferNlFill
         stations={mapStations}
         modelValues={modelValues}
+        atmosphereSamples={atmosphereSamples}
         onModelZoomHiddenChange={setModelZoomHidden}
         selectedStationId={selectedStationId}
         onStationSelect={onStationSelect}
@@ -887,6 +1001,7 @@ export function RainRadarSection({
                 data-collapsed={radarBarCollapsible ? "false" : undefined}
               >
                 {modelToggle}
+                {atmosphereToggle}
                 {controls}
                 <RainRadarLegend mapFirst />
               </div>
@@ -927,6 +1042,7 @@ export function RainRadarSection({
           {controls}
           <RainRadarLegend />
           {modelToggle}
+          {atmosphereToggle}
         </>
       ) : null}
     </section>
