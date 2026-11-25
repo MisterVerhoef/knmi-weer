@@ -1,4 +1,5 @@
 import { weatherGlyphFor, type WeatherIconKind } from "@/lib/weather/weather-code";
+import { windArrowTowardsDeg } from "@/lib/weather/format";
 
 import { WEATHER_GLYPHS } from "./weather-glyphs";
 
@@ -194,6 +195,13 @@ function toReactProps(attrs: Record<string, string>): Record<string, string> {
   return props;
 }
 
+/**
+ * Wind arrow pointing where the wind blows TO ("waait naar"), the same
+ * convention as the station chips and the atmosphere field arrows.
+ * `directionDeg` is the meteorological "from" bearing (0° = north,
+ * clockwise); the SVG arrow points up at 0° and CSS rotate() is clockwise,
+ * so the drawn rotation is the "towards" bearing.
+ */
 export function IconWindArrow({
   className,
   directionDeg,
@@ -206,7 +214,7 @@ export function IconWindArrow({
       viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden
-      style={{ transform: `rotate(${directionDeg}deg)` }}
+      style={{ transform: `rotate(${windArrowTowardsDeg(directionDeg)}deg)` }}
     >
       <path d="M12 3l4 8H8l4-8zm0 18l-4-8h8l-4 8z" opacity="0.35" />
       <path d="M12 2L8 14h8L12 2z" />

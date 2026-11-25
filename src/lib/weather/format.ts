@@ -35,6 +35,17 @@ export function windDirectionToCompass(degrees: number): string {
   return COMPASS_8[index];
 }
 
+/**
+ * Bearing (0° = north, clockwise) a drawn wind arrow must point at so it
+ * shows where the wind blows TO ("waait naar"). KNMI directions are
+ * meteorological "from" bearings, so the arrow is the opposite bearing.
+ * One convention for the whole app: station chips, atmosphere field arrows
+ * and the card icons all use this. Compass text keeps the "from" meaning.
+ */
+export function windArrowTowardsDeg(windDirectionFromDeg: number): number {
+  return ((windDirectionFromDeg + 180) % 360 + 360) % 360;
+}
+
 export function roundToOneDecimal(value: number): number {
   return Math.round(value * 10) / 10;
 }

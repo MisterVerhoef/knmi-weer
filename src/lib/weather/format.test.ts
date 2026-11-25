@@ -14,6 +14,7 @@ import {
   formatUpdatedClock,
   roundToOneDecimal,
   roundWindSpeedKmh,
+  windArrowTowardsDeg,
   windDirectionToCompass,
   windSpeedToBeaufort,
   beaufortDescriptionNl,
@@ -44,6 +45,22 @@ describe("windDirectionToCompass", () => {
   it("normalizes negative and large angles", () => {
     expect(windDirectionToCompass(-90)).toBe("W");
     expect(windDirectionToCompass(450)).toBe("O");
+  });
+});
+
+describe("windArrowTowardsDeg", () => {
+  it("flips the meteorological 'from' bearing to the 'towards' bearing", () => {
+    // 225° = ZW wind: the arrow points NE (45°).
+    expect(windArrowTowardsDeg(225)).toBe(45);
+    expect(windArrowTowardsDeg(0)).toBe(180);
+    expect(windArrowTowardsDeg(90)).toBe(270);
+    expect(windArrowTowardsDeg(180)).toBe(0);
+    expect(windArrowTowardsDeg(315)).toBe(135);
+  });
+
+  it("normalizes negative and large angles into [0, 360)", () => {
+    expect(windArrowTowardsDeg(-90)).toBe(90);
+    expect(windArrowTowardsDeg(450)).toBe(270);
   });
 });
 

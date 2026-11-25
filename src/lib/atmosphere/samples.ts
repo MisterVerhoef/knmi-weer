@@ -1,15 +1,17 @@
 import { modelGridHourIndex } from "@/lib/model-grid/grid";
-import { windSpeedToBeaufort } from "@/lib/weather/format";
+import { windArrowTowardsDeg, windSpeedToBeaufort } from "@/lib/weather/format";
 
 import { atmosphereLevelById, type AtmosphereLevel } from "./constants";
 import type { AtmosphereResponse, AtmosphereSample } from "./types";
 
 /**
- * Meteorological wind direction is "from". The arrow points where the wind
- * is going, so it is rotated 180° from that bearing (0° = north, clockwise).
+ * deck.gl IconLayer getAngle for the wind arrow: a clockwise bearing from
+ * north (0° = screen up, matching the up-pointing icon). The arrow points
+ * where the wind is going, so the meteorological "from" bearing is flipped
+ * 180° — see windArrowTowardsDeg, the one convention for the whole app.
  */
 export function windArrowAngleDeg(windDirectionDeg: number): number {
-  return (windDirectionDeg + 180) % 360;
+  return windArrowTowardsDeg(windDirectionDeg);
 }
 
 export function atmosphereHourIndex(times: string[], atMs: number): number {

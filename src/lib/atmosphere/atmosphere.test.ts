@@ -131,6 +131,9 @@ describe("samples", () => {
     expect(samples).toHaveLength(2);
     expect(samples[0].windDirectionDeg).toBe(90);
     expect(windArrowAngleDeg(90)).toBe(270);
+    // 225° = ZW wind ("from"); the field arrow points towards NE (45°),
+    // the same way as the station chips and the card icons.
+    expect(windArrowAngleDeg(225)).toBe(45);
     expect(atmosphereArrowColor(-12)[2]).toBeGreaterThan(atmosphereArrowColor(20)[2]);
   });
 });

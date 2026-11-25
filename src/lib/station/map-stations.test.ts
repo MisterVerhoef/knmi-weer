@@ -218,6 +218,11 @@ describe("wind-only stations", () => {
     expect(windArrowRotation(windOnly)).toBe(315);
     expect(windArrowRotation({ time: "t", windSpeed10mKmh: 3 })).toBeNull();
   });
+  it("rotates the chip arrow to the 'towards' bearing (225° ZW → 45° NO)", () => {
+    expect(
+      windArrowRotation({ time: "t", windSpeed10mKmh: 15, windDirectionDeg: 225 }),
+    ).toBe(45);
+  });
 });
 
 describe("nearestMeasuringStation / freshestMeasurement", () => {
