@@ -266,7 +266,28 @@ test.describe("KNMI stations on the map", () => {
     await expect(wijdenes).toContainText("Bft 3");
     expect(texts.some((text) => text.includes("km/u"))).toBe(false);
     await activate(page, "0-20000-0-06248");
-    await expect(page.getByTestId("station-popover")).toContainText("Bft 3 (matig) · ZO");
+    await expect(page.getByTestId("station-popover")).toContainText("Bft 3 (matig) · ZW");
+    // 225° is a southwest wind. The chip arrow points where it blows to:
+    // northeast. The SVG tip is the top of the unrotated icon (6, 1).
+    const aim = await wijdenes.locator(".station-marker__arrow svg").evaluate((svg) => {
+      const path = svg.querySelector("path");
+      const ctm = path?.getScreenCTM();
+      if (!path || !ctm) {
+        return null;
+      }
+      const point = (svg as SVGSVGElement).createSVGPoint();
+      point.x = 6;
+      point.y = 1;
+      const tip = point.matrixTransform(ctm);
+      const box = svg.getBoundingClientRect();
+      return {
+        dx: tip.x - (box.left + box.width / 2),
+        dy: box.top + box.height / 2 - tip.y,
+      };
+    });
+    expect(aim, "wind chip arrow tip").not.toBeNull();
+    expect(aim!.dx, "blows towards the east").toBeGreaterThan(2);
+    expect(aim!.dy, "blows towards the north").toBeGreaterThan(2);
     await expect(page.getByTestId("station-popover")).not.toContainText("km/u");
     await expect(page.getByTestId("station-popover-wind-only")).toHaveText(
       "Dit station meet alleen wind.",

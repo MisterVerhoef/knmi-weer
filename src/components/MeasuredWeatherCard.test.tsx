@@ -61,4 +61,20 @@ describe("MeasuredWeatherCard", () => {
       ),
     ).toBeTruthy();
   });
+
+  it("wind arrow points 'towards' while the compass label keeps the 'from' direction", () => {
+    const windy: StationObservationResponse = {
+      ...base,
+      observation: {
+        ...base.observation,
+        windSpeed10mKmh: 22,
+        windDirectionDeg: 225, // ZW: arrow must point NO (45°)
+      },
+    };
+    const view = render(<MeasuredWeatherCard data={windy} />);
+    const card = view.getByTestId("measured-weather-card");
+    const arrow = card.querySelector<SVGSVGElement>("svg[style]");
+    expect(arrow?.style.transform).toBe("rotate(45deg)");
+    expect(card.textContent).toContain("ZW");
+  });
 });

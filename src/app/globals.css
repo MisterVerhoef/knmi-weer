@@ -265,17 +265,19 @@ body {
   }
 
   /* Mobile radar bar, three rows: play controls + full clock; slider;
-     legend + model pill. Every control is a 44×44 tap target. DOM order (pill
-     first) is kept for the tab order; the grid only places it visually. */
+     legend + model pill; atmosphere pill + height selector. Every control is
+     a 44×44 tap target. DOM order (pill first) is kept for the tab order; the
+     grid only places it visually. */
   .rain-radar-chrome-overlay--map-first {
     border-radius: 0.65rem;
-    max-height: 9.5rem;
-    overflow: hidden;
+    max-height: min(62vh, 16rem);
+    overflow: auto;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "controls controls"
-      "legend toggle";
+      "legend toggle"
+      "atmosphere atmosphere";
     align-items: center;
     column-gap: 0.5rem;
     row-gap: 0.15rem;
@@ -313,23 +315,41 @@ body {
     grid-area: toggle;
   }
 
+  .rain-radar-chrome-overlay--map-first > .atmosphere-layer--map-first {
+    grid-area: atmosphere;
+    min-width: 0;
+  }
+
   /* No model pill (e.g. not rendered): the legend takes the whole row. */
   .rain-radar-chrome-overlay--map-first:not(:has(.model-layer--map-first)) {
     grid-template-areas:
       "controls controls"
-      "legend legend";
+      "legend legend"
+      "atmosphere atmosphere";
   }
 
+  /* Legenda open: both scales (rain + °C) stay in the bar, above the sheet
+     and below the search card. A fixed 17rem cap clipped "Temperatuur op
+     hoogte" under the sheet, and the scrollbar that cap created left an
+     empty grey band across the map (the WebGL canvas cleared behind it).
+     The bar grows with its content and only scrolls if a short screen
+     cannot fit the scales in the gap. */
   .rain-radar-chrome-overlay--map-first:has(
       [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
     ),
   .rain-radar-chrome-overlay--map-first:has(
       [data-testid="rain-radar-legend"] button[aria-expanded="true"]
     ) {
-    max-height: min(42vh, 15rem);
-    overflow: auto;
+    max-height: calc(
+      100dvh - var(--weather-chrome-bottom, 7rem) - var(--map-header-bottom, 5.5rem) - 0.5rem
+    );
+    overflow-x: hidden;
+    overflow-y: auto;
+    align-items: stretch;
+    align-content: start;
     grid-template-areas:
       "controls controls"
+      "atmosphere atmosphere"
       "toggle toggle"
       "legend legend";
   }
@@ -872,7 +892,8 @@ body {
 /* --- KNMI station temperature markers (inside the map container) --- */
 
 .maplibregl-map .maplibregl-marker.station-marker {
-  /* Above the deck building overlay (z-index 1), under the place pin. */
+  /* Above the deck overlays (buildings + atmosphere arrows, z-index 1), under
+     the place pin — arrows never slice through a chip. */
   z-index: 2;
 }
 
@@ -1135,6 +1156,65 @@ body {
   text-align: right;
 }
 
+/* --- Atmosphere arrow tooltip (rendered inside the map container) --- */
+
+.atmosphere-tooltip-host {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.atmosphere-tooltip {
+  position: absolute;
+  width: max-content;
+  max-width: 13rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  /* Never intercepts map gestures, station chips or radar chrome. */
+  pointer-events: none;
+  font-size: 12px;
+}
+
+.atmosphere-tooltip__title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.atmosphere-tooltip__rows {
+  margin-top: 0.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.atmosphere-tooltip__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.atmosphere-tooltip__row dt {
+  color: var(--muted);
+}
+
+.atmosphere-tooltip__row dd {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atmosphere-tooltip {
+    transition: none;
+  }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -1387,4 +1467,61 @@ body {
   .rain-radar-chrome-overlay--mini ~ .model-zoom-hint {
     bottom: calc(var(--weather-chrome-bottom, 7rem) + 4.25rem);
   }
+}
+
+.atmosphere-layer-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.atmosphere-layer-toggle__check {
+  display: none;
+  font-weight: 700;
+}
+
+.atmosphere-layer-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.atmosphere-layer-toggle[aria-pressed="true"] .atmosphere-layer-toggle__check {
+  display: inline;
+}
+
+.atmosphere-level-select {
+  max-width: 11.5rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+@media (max-width: 1023px) {
+  .atmosphere-layer--map-first .atmosphere-layer-toggle,
+  .atmosphere-layer--map-first .atmosphere-level-select {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    font-size: 0.75rem;
+  }
+
+  .atmosphere-layer--map-first .atmosphere-level-select {
+    max-width: min(11.5rem, 52vw);
+  }
+}
+
+.rain-radar-chrome-overlay--map-first .atmosphere-layer--map-first {
+  flex: 1 1 auto;
 }

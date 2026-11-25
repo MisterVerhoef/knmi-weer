@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import type {
   ImageSource as MaplibreImageSource,
   Map as MaplibreMap,
+  MapMouseEvent as MaplibreMouseEvent,
   MapSourceDataEvent,
   Marker as MaplibreMarker,
 } from "maplibre-gl";
@@ -67,6 +68,11 @@ import {
   type WeatherGlyphKind,
 } from "@/lib/weather/weather-code";
 import { isDaylight } from "@/lib/weather/daylight";
+import {
+  formatOneDecimalNl,
+  windDirectionToCompass,
+  windSpeedToBeaufort,
+} from "@/lib/weather/format";
 import { createWeatherGlyphSvg } from "@/components/icons/weather-glyphs";
 import { applyMap3dMode, MAP_3D_KEY } from "@/lib/radar/map-3d";
 import { registerHillshadeProtocol } from "@/lib/radar/hillshade-protocol";
@@ -84,6 +90,15 @@ import { usePersistentFlag } from "@/lib/use-persistent-flag";
 
 import { Map3dControl } from "./map-3d-control";
 import { MapRecenterControl } from "./map-recenter-control";
+import { atmosphereArrowSize } from "@/lib/atmosphere/samples";
+import type { AtmosphereSample } from "@/lib/atmosphere/types";
+
+import {
+  mountAtmosphereOverlay,
+  unmountAtmosphereOverlay,
+  updateAtmosphereOverlay,
+  type AtmosphereOverlayHandle,
+} from "./atmosphere-overlay";
 import {
   mountBuildingsOverlay,
   unmountTerrainOverlay,
@@ -123,6 +138,8 @@ type RainRadarMapProps = {
   modelValues?: ModelGridValue[];
   /** Model layer hidden because the map is zoomed in past MODEL_GRID_MAX_ZOOM. */
   onModelZoomHiddenChange?: (hidden: boolean) => void;
+  /** Wind/temperature arrows at height for the selected atmosphere level. */
+  atmosphereSamples?: AtmosphereSample[];
 };
 
 /** Same extent the previous map's `RADAR_BOUNDS` covered (KNMI radar composite). */
@@ -297,6 +314,8 @@ function stationLayoutPriority(
 
 /** Stable empty list so effects do not re-run on every render. */
 const NO_MODEL_VALUES: ModelGridValue[] = [];
+const NO_ATMOSPHERE_SAMPLES: AtmosphereSample[] = [];
+
 
 /** Extra space around model labels so the grid stays airy. */
 const MODEL_LABEL_PADDING_PX = 3;
@@ -612,6 +631,7 @@ export function RainRadarMap({
   hideMapChrome,
   modelValues = NO_MODEL_VALUES,
   onModelZoomHiddenChange,
+  atmosphereSamples = NO_ATMOSPHERE_SAMPLES,
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
@@ -622,6 +642,8 @@ export function RainRadarMap({
   const map3dRef = useRef(map3d);
   map3dRef.current = map3d;
   const terrainOverlayRef = useRef<TerrainOverlayHandle | null>(null);
+  const atmosphereOverlayRef = useRef<AtmosphereOverlayHandle | null>(null);
+  const atmosphereWantedRef = useRef(false);
   const buildingsWantedRef = useRef(false);
   const buildingsTilesetRef = useRef<BuildingsTileset | null>(null);
   const readyTimerRef = useRef(0);
@@ -677,6 +699,22 @@ export function RainRadarMap({
   );
   const syncTimerRef = useRef(0);
   const lastSyncRef = useRef(0);
+
+  // --- Atmosphere arrow tooltip (hover on desktop, tap on touch) ---
+  /** Latest samples, for hit-testing arrows on map hover/click. */
+  const atmosphereSamplesRef = useRef<AtmosphereSample[]>([]);
+  const [arrowTooltipHost, setArrowTooltipHost] = useState<HTMLDivElement | null>(null);
+  const arrowTooltipHostRef = useRef<HTMLDivElement | null>(null);
+  const [arrowTooltip, setArrowTooltip] = useState<{
+    sample: AtmosphereSample;
+    x: number;
+    y: number;
+  } | null>(null);
+  const arrowTooltipElRef = useRef<HTMLDivElement | null>(null);
+  const [arrowTooltipPos, setArrowTooltipPos] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
 
   useEffect(() => {
     fitPaddingRef.current = fitPadding;
@@ -925,6 +963,9 @@ export function RainRadarMap({
       if (terrainOverlayRef.current) {
         unmountTerrainOverlay(terrainOverlayRef.current);
         terrainOverlayRef.current = null;
+        unmountAtmosphereOverlay(atmosphereOverlayRef.current);
+        atmosphereOverlayRef.current = null;
+        atmosphereWantedRef.current = false;
       }
       refreshSceneReady(map);
       return;
@@ -1229,17 +1270,86 @@ export function RainRadarMap({
     }
   }, []);
 
+  /**
+   * Picking for atmosphere arrows only: nearest sample whose projected arrow
+   * covers the given container point. Runs on plain map mouse events, so it
+   * never steals pan/zoom and never blocks chips, controls or radar chrome
+   * (the deck overlay itself stays pointer-events: none).
+   */
+  const hitArrowSample = useCallback(
+    (point: { x: number; y: number }): AtmosphereSample | null => {
+      const map = mapRef.current;
+      if (!map) {
+        return null;
+      }
+      let best: AtmosphereSample | null = null;
+      let bestDist = Infinity;
+      for (const sample of atmosphereSamplesRef.current) {
+        // 2D projection: without terrain the rendered arrow ignores height.
+        const projected = map.project([sample.longitude, sample.latitude]);
+        const radius = Math.max(16, atmosphereArrowSize(sample.windSpeedKmh) / 2 + 8);
+        const dist = Math.hypot(projected.x - point.x, projected.y - point.y);
+        if (dist <= radius && dist < bestDist) {
+          best = sample;
+          bestDist = dist;
+        }
+      }
+      return best;
+    },
+    [],
+  );
+
+  /** Hover: show the arrow tooltip while the pointer is over an arrow. */
+  const handleArrowMouseMove = useCallback(
+    (event: MaplibreMouseEvent) => {
+      const sample = hitArrowSample(event.point);
+      setArrowTooltip((prev) => {
+        if (!sample) {
+          return null;
+        }
+        if (
+          prev &&
+          prev.sample.id === sample.id &&
+          Math.hypot(prev.x - event.point.x, prev.y - event.point.y) < 4
+        ) {
+          return prev;
+        }
+        return { sample, x: event.point.x, y: event.point.y };
+      });
+    },
+    [hitArrowSample],
+  );
+
+  /** Keep an open arrow tooltip anchored to its arrow while panning. */
+  const handleArrowMapMove = useCallback(() => {
+    setArrowTooltip((prev) => {
+      const map = mapRef.current;
+      if (!prev || !map) {
+        return prev;
+      }
+      const projected = map.project([prev.sample.longitude, prev.sample.latitude]);
+      return { ...prev, x: projected.x, y: projected.y };
+    });
+  }, []);
+
   const handleZoomStart = useCallback(() => {
     if (popoverStationRef.current) {
       closePopover(false);
     }
+    setArrowTooltip(null);
   }, [closePopover]);
 
-  const handleMapClick = useCallback(() => {
-    if (popoverStationRef.current) {
-      closePopover(true);
-    }
-  }, [closePopover]);
+  const handleMapClick = useCallback(
+    (event: MaplibreMouseEvent) => {
+      if (popoverStationRef.current) {
+        closePopover(true);
+      }
+      // Tap/click: pin the arrow tooltip, or close it on empty map.
+      const sample = hitArrowSample(event.point);
+      setArrowTooltip(sample ? { sample, x: event.point.x, y: event.point.y } : null);
+    },
+    [closePopover, hitArrowSample],
+  );
 
   useEffect(() => {
     const container = containerRef.current;
@@ -1324,6 +1434,14 @@ export function RainRadarMap({
       popoverHostRef.current = popoverHostElement;
       setPopoverHost(popoverHostElement);
 
+      // Host for the atmosphere arrow tooltip (pointer-events: none, so it
+      // never blocks map gestures, chips or chrome).
+      const arrowTooltipHostElement = document.createElement("div");
+      arrowTooltipHostElement.className = "atmosphere-tooltip-host";
+      container.appendChild(arrowTooltipHostElement);
+      arrowTooltipHostRef.current = arrowTooltipHostElement;
+      setArrowTooltipHost(arrowTooltipHostElement);
+
       const applyInitialView = () => {
         if (initialViewAppliedRef.current || !map) {
           return;
@@ -1355,6 +1473,8 @@ export function RainRadarMap({
       // station markers are inside the view (throttled).
       map.on("moveend", scheduleStationSync);
       map.on("zoomend", scheduleStationSync);
+      map.on("mousemove", handleArrowMouseMove);
+      map.on("move", handleArrowMapMove);
       map.on("click", handleMapClick);
       // Zooming moves the bubble away from the popover: close it.
       map.on("zoomstart", handleZoomStart);
@@ -1452,6 +1572,8 @@ export function RainRadarMap({
       if (map) {
         map.off("moveend", scheduleStationSync);
         map.off("zoomend", scheduleStationSync);
+        map.off("mousemove", handleArrowMouseMove);
+        map.off("move", handleArrowMapMove);
         map.off("click", handleMapClick);
         map.off("zoomstart", handleZoomStart);
         unmountTerrainOverlay(terrainOverlayRef.current);
@@ -1479,9 +1601,21 @@ export function RainRadarMap({
       popoverHostRef.current?.remove();
       popoverHostRef.current = null;
       setPopoverHost(null);
+      arrowTooltipHostRef.current?.remove();
+      arrowTooltipHostRef.current = null;
+      setArrowTooltipHost(null);
+      setArrowTooltip(null);
       setMapState(null);
     };
-  }, [scheduleStationSync, handleMapClick, handleZoomStart, syncStationMarkers, syncTerrainLayer]);
+  }, [
+    scheduleStationSync,
+    handleMapClick,
+    handleZoomStart,
+    handleArrowMouseMove,
+    handleArrowMapMove,
+    syncStationMarkers,
+    syncTerrainLayer,
+  ]);
 
   useEffect(() => {
     const map = mapState;
@@ -1617,6 +1751,48 @@ export function RainRadarMap({
     syncStationMarkers();
   }, [modelValues, syncStationMarkers]);
 
+  useEffect(() => {
+    const map = mapState;
+    const container = containerRef.current;
+    if (!map) {
+      return;
+    }
+    const samples = atmosphereSamples;
+    const wanted = samples.length > 0;
+    atmosphereWantedRef.current = wanted;
+    atmosphereSamplesRef.current = samples;
+    if (container) {
+      container.dataset.atmosphere = wanted ? "on" : "off";
+      if (!wanted) {
+        delete container.dataset.atmosphereReady;
+      }
+    }
+    if (!wanted) {
+      setArrowTooltip(null);
+      unmountAtmosphereOverlay(atmosphereOverlayRef.current);
+      atmosphereOverlayRef.current = null;
+      return;
+    }
+    if (atmosphereOverlayRef.current) {
+      void updateAtmosphereOverlay(atmosphereOverlayRef.current, samples).then(() => {
+        if (containerRef.current && atmosphereWantedRef.current) {
+          containerRef.current.dataset.atmosphereReady = "true";
+        }
+      });
+      return;
+    }
+    void mountAtmosphereOverlay(map, samples).then((handle) => {
+      if (!atmosphereWantedRef.current || mapRef.current !== map) {
+        unmountAtmosphereOverlay(handle);
+        return;
+      }
+      atmosphereOverlayRef.current = handle;
+      if (containerRef.current) {
+        containerRef.current.dataset.atmosphereReady = "true";
+      }
+    });
+  }, [mapState, atmosphereSamples]);
+
   // Reflect the selected station on the existing markers (no rebuild).
   // A selection change from outside the map (e.g. "Terug naar dichtstbijzijnde"
   // in the panel) closes a popover that belongs to another station.
@@ -1651,6 +1827,43 @@ export function RainRadarMap({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [popoverStation, closePopover]);
+
+  // Escape also closes the atmosphere arrow tooltip.
+  useEffect(() => {
+    if (!arrowTooltip) {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setArrowTooltip(null);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [arrowTooltip]);
+
+  // Measure + place the arrow tooltip once rendered, kept inside the map.
+  useLayoutEffect(() => {
+    if (!arrowTooltip || !arrowTooltipElRef.current || !containerRef.current) {
+      setArrowTooltipPos(null);
+      return;
+    }
+    const container = containerRef.current;
+    const element = arrowTooltipElRef.current;
+    const width = element.offsetWidth || 180;
+    const height = element.offsetHeight || 96;
+    setArrowTooltipPos({
+      left: Math.min(
+        Math.max(8, arrowTooltip.x + 14),
+        Math.max(8, container.clientWidth - width - 8),
+      ),
+      top: Math.min(
+        Math.max(8, arrowTooltip.y + 16),
+        Math.max(8, container.clientHeight - height - 8),
+      ),
+    });
+  }, [arrowTooltip, arrowTooltipHost]);
 
   const popoverSummary = popoverStation
     ? stationObservationSummary(popoverStation)
@@ -1753,6 +1966,52 @@ export function RainRadarMap({
               ) : null}
             </div>,
             popoverHost,
+          )
+        : null}
+      {arrowTooltip && arrowTooltipHost
+        ? createPortal(
+            <div
+              ref={arrowTooltipElRef}
+              className="atmosphere-tooltip"
+              role="tooltip"
+              data-testid="atmosphere-tooltip"
+              style={
+                arrowTooltipPos
+                  ? { left: arrowTooltipPos.left, top: arrowTooltipPos.top }
+                  : { left: 0, top: 0, visibility: "hidden" }
+              }
+            >
+              <p className="atmosphere-tooltip__title">
+                Wind op {arrowTooltip.sample.levelLabel}
+              </p>
+              <dl className="atmosphere-tooltip__rows">
+                <div className="atmosphere-tooltip__row">
+                  <dt>Hoogte</dt>
+                  <dd data-testid="atmosphere-tooltip-height">
+                    {arrowTooltip.sample.levelLabel}
+                  </dd>
+                </div>
+                <div className="atmosphere-tooltip__row">
+                  <dt>Richting</dt>
+                  <dd data-testid="atmosphere-tooltip-direction">
+                    van {windDirectionToCompass(arrowTooltip.sample.windDirectionDeg)}
+                  </dd>
+                </div>
+                <div className="atmosphere-tooltip__row">
+                  <dt>Windkracht</dt>
+                  <dd data-testid="atmosphere-tooltip-wind">
+                    Bft {windSpeedToBeaufort(arrowTooltip.sample.windSpeedKmh)}
+                  </dd>
+                </div>
+                <div className="atmosphere-tooltip__row">
+                  <dt>Temperatuur</dt>
+                  <dd data-testid="atmosphere-tooltip-temperature">
+                    {formatOneDecimalNl(arrowTooltip.sample.temperatureC)} °C
+                  </dd>
+                </div>
+              </dl>
+            </div>,
+            arrowTooltipHost,
           )
         : null}
     </div>

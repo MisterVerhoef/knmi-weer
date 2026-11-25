@@ -6,6 +6,7 @@ import {
   formatBeaufortNl,
   formatIntegerNl,
   formatTempIntegerNl,
+  windArrowTowardsDeg,
 } from "@/lib/weather/format";
 import { weatherConditionText } from "@/lib/weather/weather-code";
 
@@ -181,15 +182,16 @@ export function stationMarkerWindText(observation: StationObservation): string {
 }
 
 /**
- * Rotation (degrees, clockwise from north) for an arrow pointing where the
- * wind blows to; KNMI reports the direction the wind comes from. Null when
- * the direction is unknown.
+ * CSS rotation (degrees, clockwise from north, matching the up-pointing SVG
+ * in the chip) for an arrow pointing where the wind blows to; KNMI reports
+ * the direction the wind comes from. Null when the direction is unknown.
+ * Same convention as the atmosphere field arrows and the card icons.
  */
 export function windArrowRotation(observation: StationObservation): number | null {
   if (!isNumber(observation.windDirectionDeg)) {
     return null;
   }
-  return Math.round((observation.windDirectionDeg + 180) % 360);
+  return Math.round(windArrowTowardsDeg(observation.windDirectionDeg));
 }
 
 /** Nearest station that measures temperature (the "Gemeten" card needs it). */

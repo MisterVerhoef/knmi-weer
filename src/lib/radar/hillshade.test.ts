@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   decodeTerrarium,
+  HILLSHADE_MIN_RELIEF_M,
+  HILLSHADE_SHADOW_ALPHA,
+  localReliefMeters,
   mercatorMetersPerPixel,
   reliefDelta,
   renderHillshadeTile,
@@ -76,6 +79,48 @@ describe("renderHillshadeTile", () => {
     expect(image.pixels[3]).toBe(0);
   });
 
+  it("leaves noisy near-sea-level water transparent (IJ / Oosterdok smudges)", () => {
+    const halo = 3;
+    const elevations = new Float32Array([
+      0.2, 1.1, -0.4,
+      0.8, 0.0, 0.6,
+      -0.3, 0.9, 0.1,
+    ]);
+    expect(localReliefMeters(elevations, halo, 1, 1)).toBeLessThan(HILLSHADE_MIN_RELIEF_M);
+    const { zoom, tileX, tileY } = amsterdamTile();
+    const image = renderHillshadeTile({
+      elevations,
+      haloSize: halo,
+      tileSize: 1,
+      cellMeters: 30,
+      zoom,
+      tileX,
+      tileY,
+    });
+    expect(image.pixels[3]).toBe(0);
+  });
+
+  it("still paints a real slope whose relief exceeds the water-noise gate", () => {
+    const halo = 3;
+    const elevations = new Float32Array([
+      10, 30, 50,
+      10, 30, 50,
+      10, 30, 50,
+    ]);
+    expect(localReliefMeters(elevations, halo, 1, 1)).toBeGreaterThan(HILLSHADE_MIN_RELIEF_M);
+    const { zoom, tileX, tileY } = amsterdamTile();
+    const image = renderHillshadeTile({
+      elevations,
+      haloSize: halo,
+      tileSize: 1,
+      cellMeters: 30,
+      zoom,
+      tileX,
+      tileY,
+    });
+    expect(image.pixels[3]).toBeGreaterThan(0);
+  });
+
   it("skips tiles far outside the coverage grid", () => {
     expect(tileIntersectsNlCoverage(6, 0, 0)).toBe(false);
     const ams = amsterdamTile();
@@ -108,5 +153,12 @@ describe("mercatorMetersPerPixel", () => {
   it("shrinks as zoom increases", () => {
     expect(mercatorMetersPerPixel(52, 10)).toBeLessThan(mercatorMetersPerPixel(52, 8));
     expect(mercatorMetersPerPixel(52, 8)).toBeGreaterThan(100);
+  });
+});
+
+describe("hillshade strength", () => {
+  it("uses a mid-range shadow so labels at Vaals stay readable", () => {
+    expect(HILLSHADE_SHADOW_ALPHA).toBeGreaterThanOrEqual(0.6);
+    expect(HILLSHADE_SHADOW_ALPHA).toBeLessThanOrEqual(0.7);
   });
 });
