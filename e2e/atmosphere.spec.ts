@@ -240,9 +240,9 @@ test.describe("B4: atmosfeer op hoogte", () => {
     // ("from"), Bft and temperature.
     await expect(tip).toBeVisible();
     await expect(page.getByTestId("atmosphere-tooltip-height")).toContainText(/m|hPa/);
-    await expect(page.getByTestId("atmosphere-tooltip-direction")).toContainText(
-      /^van [A-Z]{1,2}$/,
-    );
+    // Mock wind is 225° everywhere: Open-Meteo direction is the source, so
+    // the tooltip names the southwest ("van ZW") while the arrow points NE.
+    await expect(page.getByTestId("atmosphere-tooltip-direction")).toHaveText("van ZW");
     await expect(page.getByTestId("atmosphere-tooltip-wind")).toContainText(/Bft \d+/);
     await expect(page.getByTestId("atmosphere-tooltip-temperature")).toContainText(/°C/);
 
@@ -254,5 +254,85 @@ test.describe("B4: atmosfeer op hoogte", () => {
     // Escape closes it again.
     await page.keyboard.press("Escape");
     await expect(tip).toHaveCount(0);
+  });
+
+  test("mobile 390: open legend shows rain and temperature scales above the sheet", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project (390 px)");
+    await openAmsterdamOnMap(page);
+    const toggle = page.getByTestId("atmosphere-toggle");
+    if ((await toggle.getAttribute("aria-pressed")) !== "true") {
+      await toggle.click();
+    }
+    await expect(map(page)).toHaveAttribute("data-atmosphere", "on", { timeout: 15_000 });
+    await page.getByTestId("rain-radar-legend-toggle").click();
+
+    const sheet = page.getByTestId("weather-bottom-sheet");
+    const chrome = page.getByTestId("rain-radar-chrome");
+    const search = page.getByTestId("map-search-overlay");
+    const rainLegend = page.locator("figcaption:visible", {
+      hasText: "Neerslagintensiteit (mm/u)",
+    });
+    const tempLegend = page.locator('[data-testid="atmosphere-legend"]:visible');
+    await expect(rainLegend).toBeVisible();
+    await expect(tempLegend).toBeVisible();
+    await expect(tempLegend).toContainText("Temperatuur op hoogte (°C)");
+
+    const boxes = {
+      sheet: await sheet.boundingBox(),
+      chrome: await chrome.boundingBox(),
+      search: await search.boundingBox(),
+      rain: await rainLegend.boundingBox(),
+      temp: await tempLegend.boundingBox(),
+    };
+    for (const box of Object.values(boxes)) {
+      expect(box).not.toBeNull();
+    }
+    const viewport = page.viewportSize()!;
+    for (const [name, box] of [
+      ["rain", boxes.rain],
+      ["temperature", boxes.temp],
+    ] as const) {
+      expect(box!.y, `${name} top`).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height, `${name} above the sheet`).toBeLessThanOrEqual(
+        boxes.sheet!.y + 1,
+      );
+      expect(box!.y + box!.height, `${name} inside the viewport`).toBeLessThanOrEqual(
+        viewport.height,
+      );
+    }
+
+    const hit = await tempLegend.evaluate((element) => {
+      const rect = element.getBoundingClientRect();
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + Math.min(rect.height / 2, 12);
+      const target = document.elementFromPoint(x, y);
+      return target !== null && (element === target || element.contains(target));
+    });
+    expect(hit, "temperature scale is not covered").toBe(true);
+
+    const fits = await chrome.evaluate((element) => element.scrollHeight <= element.clientHeight + 2);
+    expect(fits, "legend content fits, so the bar does not cover the map with an empty scroll area").toBe(
+      true,
+    );
+    expect(boxes.chrome!.y).toBeGreaterThan(boxes.search!.y + boxes.search!.height);
+    const mapGap = await page.evaluate(() => {
+      const searchBox = document
+        .querySelector('[data-testid="map-search-overlay"]')!
+        .getBoundingClientRect();
+      const chromeBox = document
+        .querySelector('[data-testid="rain-radar-chrome"]')!
+        .getBoundingClientRect();
+      const y = (searchBox.bottom + chromeBox.top) / 2;
+      const hit = document.elementFromPoint(window.innerWidth / 2, y);
+      return {
+        y,
+        tag: hit?.tagName ?? "",
+        testId: (hit as HTMLElement | null)?.closest("[data-testid]")?.getAttribute("data-testid"),
+      };
+    });
+    expect(mapGap.y).toBeGreaterThan(boxes.search!.y);
+    expect(mapGap.testId).toBe("rain-radar-map");
   });
 });

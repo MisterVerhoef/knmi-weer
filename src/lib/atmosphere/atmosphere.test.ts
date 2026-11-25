@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { windSpeedToBeaufort } from "@/lib/weather/format";
+
 import {
   ATMOSPHERE_HEIGHT_LEVELS,
   ATMOSPHERE_PRESSURE_LEVELS,
@@ -133,10 +135,10 @@ describe("samples", () => {
     expect(hour).toBe(0);
     expect(samples).toHaveLength(2);
     expect(samples[0].windDirectionDeg).toBe(90);
-    expect(windArrowAngleDeg(90)).toBe(270);
-    // 225° = ZW wind ("from"); the field arrow points towards NE (45°),
-    // the same way as the station chips and the card icons.
-    expect(windArrowAngleDeg(225)).toBe(45);
+    // 90° = from the east. Towards is west (CSS 270°); deck.gl is CCW, so 90.
+    expect(windArrowAngleDeg(90)).toBe(90);
+    // 225° = ZW ("from"). Towards is NE (CSS 45°); deck.gl needs 315° CCW.
+    expect(windArrowAngleDeg(225)).toBe(315);
     expect(atmosphereArrowColor(-12)[2]).toBeGreaterThan(atmosphereArrowColor(20)[2]);
   });
 
@@ -145,6 +147,42 @@ describe("samples", () => {
     const hour = atmosphereHourIndex(mapped.times, Date.parse(mapped.times[0]));
     expect(atmosphereSamplesAt(mapped, "nl-100m", hour)[0].levelLabel).toBe("100 m");
     expect(atmosphereSamplesAt(mapped, "eu-850hPa", hour)[0].levelLabel).toBe("850 hPa");
+  });
+});
+
+/**
+ * Screen-space tip of an up-pointing icon after deck.gl's WebGL IconLayer
+ * rotation (the shader MapLibre's overlay actually runs).
+ *
+ * The vertex shader rotates in y-up pixel space with
+ *   x' =  cos θ · x + sin θ · y
+ *   y' = -sin θ · x + cos θ · y
+ * then flips y into clip space, where +y is up. θ = 0 keeps the tip up.
+ * A positive θ therefore turns the arrow counter-clockwise.
+ */
+function deckArrowTipScreen(angleDeg: number): { x: number; y: number } {
+  const rad = (angleDeg * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  // Texture tip sits at the top of the icon: (0, -1) before rotation.
+  const x = 0;
+  const y = -1;
+  const xr = cos * x + sin * y;
+  const yr = -sin * x + cos * y;
+  return { x: xr, y: -yr };
+}
+
+describe("field arrow direction (Open-Meteo wind_direction is the source)", () => {
+  it("points 270° (from the west) due east and 225° (from the southwest) northeast", () => {
+    // 270° meteorological = wind FROM the west, so the arrow blows TO the east (→).
+    const fromWest = deckArrowTipScreen(windArrowAngleDeg(270));
+    expect(fromWest.x).toBeGreaterThan(0.9);
+    expect(Math.abs(fromWest.y)).toBeLessThan(0.1);
+
+    // 225° = FROM the southwest (ZW). The arrow blows TO the northeast (↗).
+    const fromSouthwest = deckArrowTipScreen(windArrowAngleDeg(225));
+    expect(fromSouthwest.x).toBeGreaterThan(0.5);
+    expect(fromSouthwest.y).toBeGreaterThan(0.5);
   });
 });
 
@@ -162,6 +200,17 @@ describe("arrow size by Beaufort", () => {
     // Stays inside the layer clamp (sizeMinPixels 16, sizeMaxPixels 44).
     expect(calm).toBeGreaterThanOrEqual(16);
     expect(bft12).toBeLessThanOrEqual(44);
+  });
+
+  it("is clearly longer at Bft 7 than at Bft 1", () => {
+    const bft1 = atmosphereArrowSize(5); // 1–5 km/u
+    const bft7 = atmosphereArrowSize(55); // 50–61 km/u
+    expect(windSpeedToBeaufort(5)).toBe(1);
+    expect(windSpeedToBeaufort(55)).toBe(7);
+    expect(bft7).toBeGreaterThan(bft1);
+    expect(bft7 - bft1).toBeGreaterThanOrEqual(10);
+    expect(bft1).toBeGreaterThanOrEqual(16);
+    expect(bft7).toBeLessThanOrEqual(44);
   });
 });
 

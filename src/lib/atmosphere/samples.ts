@@ -5,13 +5,20 @@ import { atmosphereLevelById, type AtmosphereLevel } from "./constants";
 import type { AtmosphereResponse, AtmosphereSample } from "./types";
 
 /**
- * deck.gl IconLayer getAngle for the wind arrow: a clockwise bearing from
- * north (0° = screen up, matching the up-pointing icon). The arrow points
- * where the wind is going, so the meteorological "from" bearing is flipped
- * 180° — see windArrowTowardsDeg, the one convention for the whole app.
+ * deck.gl IconLayer `getAngle` for the wind arrow.
+ *
+ * Open-Meteo `wind_direction` is the meteorological source bearing (where the
+ * wind comes FROM). The drawn arrow points where it blows TO, the same
+ * bearing as the station chips and the card icons (`windArrowTowardsDeg`:
+ * 0° = north, clockwise). CSS `rotate()` is clockwise too, but the WebGL
+ * IconLayer shader (the one MapLibre's overlay runs) rotates an up-pointing
+ * icon counter-clockwise and then flips y into clip space. Passing the
+ * clockwise bearing straight through mirrors every arrow, so the layer gets
+ * the opposite angle: 270° from the west → 270 (CCW) = east; 225° from the
+ * southwest → 315 (CCW) = northeast.
  */
 export function windArrowAngleDeg(windDirectionDeg: number): number {
-  return windArrowTowardsDeg(windDirectionDeg);
+  return (360 - windArrowTowardsDeg(windDirectionDeg)) % 360;
 }
 
 export function atmosphereHourIndex(times: string[], atMs: number): number {

@@ -214,7 +214,8 @@ export function mockStationsResponse() {
       // Wind-only station (no temperature): marker shows arrow + Bft.
       station("0-20000-0-06248", "Wijdenes", 52.633, 5.173, {
         windSpeed10mKmh: 15.1,
-        windDirectionDeg: 135,
+        // Same southwest wind as the Nu card and the atmosphere field (225°).
+        windDirectionDeg: 225,
       }),
       // Dense Randstad cluster so the collision layout has work to do.
       station("0-20000-0-06257", "Wijk aan Zee", 52.506, 4.603, { temperatureC: 9.1 }),
@@ -396,7 +397,8 @@ export function mockAtmosphereResponse() {
         series[level.id] = {
           temperatureC: times.map((_, i) => Math.round((temp + i * 0.2) * 10) / 10),
           windSpeedKmh: times.map((_, i) => 18 + (col % 5) + i),
-          windDirectionDeg: times.map((_, i) => 200 + col * 5 + i * 2),
+          // One direction everywhere: 225° = from the southwest (ZW), blowing to the northeast.
+          windDirectionDeg: times.map(() => 225),
         };
       }
       points.push({

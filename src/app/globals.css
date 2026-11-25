@@ -328,14 +328,25 @@ body {
       "atmosphere atmosphere";
   }
 
+  /* Legenda open: both scales (rain + °C) stay in the bar, above the sheet
+     and below the search card. A fixed 17rem cap clipped "Temperatuur op
+     hoogte" under the sheet, and the scrollbar that cap created left an
+     empty grey band across the map (the WebGL canvas cleared behind it).
+     The bar grows with its content and only scrolls if a short screen
+     cannot fit the scales in the gap. */
   .rain-radar-chrome-overlay--map-first:has(
       [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
     ),
   .rain-radar-chrome-overlay--map-first:has(
       [data-testid="rain-radar-legend"] button[aria-expanded="true"]
     ) {
-    max-height: min(46vh, 17rem);
-    overflow: auto;
+    max-height: calc(
+      100dvh - var(--weather-chrome-bottom, 7rem) - var(--map-header-bottom, 5.5rem) - 0.5rem
+    );
+    overflow-x: hidden;
+    overflow-y: auto;
+    align-items: stretch;
+    align-content: start;
     grid-template-areas:
       "controls controls"
       "atmosphere atmosphere"
