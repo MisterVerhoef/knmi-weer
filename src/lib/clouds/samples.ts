@@ -29,14 +29,41 @@ export function cloudCellPolygon(
   ];
 }
 
-/** Light sky-blue → opaque white-grey as cover goes from 0 to 100 %. */
+/**
+ * Blue-grey anchors for the cover scale: nearly transparent slate at 0 %,
+ * clearly visible mid blue-grey at 25 %, stepping to near-opaque dark slate
+ * at 100 %. One ramp drives both the deck.gl cells and the legend gradient.
+ */
+const CLOUD_FILL_RAMP: ReadonlyArray<readonly [number, number, number, number, number]> = [
+  [0, 148, 163, 184, 36],
+  [25, 100, 116, 139, 128],
+  [50, 71, 85, 105, 176],
+  [75, 51, 65, 85, 216],
+  [100, 30, 41, 59, 242],
+];
+
+/** Blue-grey ramp as cover goes from 0 to 100 %: darker and more opaque per step. */
 export function cloudFillColor(coverPct: number): [number, number, number, number] {
-  const t = Math.min(1, Math.max(0, coverPct / 100));
-  const r = Math.round(186 + t * 69);
-  const g = Math.round(204 + t * 51);
-  const b = Math.round(222 + t * 33);
-  const a = Math.round(30 + t * 170);
-  return [r, g, b, a];
+  const pct = Math.min(100, Math.max(0, coverPct));
+  let lower = CLOUD_FILL_RAMP[0];
+  let upper = CLOUD_FILL_RAMP[CLOUD_FILL_RAMP.length - 1];
+  for (let i = 0; i < CLOUD_FILL_RAMP.length - 1; i += 1) {
+    const from = CLOUD_FILL_RAMP[i];
+    const to = CLOUD_FILL_RAMP[i + 1];
+    if (pct >= from[0] && pct <= to[0]) {
+      lower = from;
+      upper = to;
+      break;
+    }
+  }
+  const span = upper[0] - lower[0];
+  const f = span === 0 ? 0 : (pct - lower[0]) / span;
+  return [
+    Math.round(lower[1] + (upper[1] - lower[1]) * f),
+    Math.round(lower[2] + (upper[2] - lower[2]) * f),
+    Math.round(lower[3] + (upper[3] - lower[3]) * f),
+    Math.round(lower[4] + (upper[4] - lower[4]) * f),
+  ];
 }
 
 export function buildCloudCoverGradient(): string {

@@ -12,7 +12,9 @@ import {
 } from "./constants";
 import { buildCloudsGridCoordinates, buildCloudsUrl, mapCloudsPayload } from "./open-meteo";
 import {
+  CLOUD_COVER_STOPS,
   CLOUD_MIN_COVER_PCT,
+  buildCloudCoverGradient,
   cloudFillColor,
   cloudSamplesAt,
   cloudsHourIndex,
@@ -161,11 +163,11 @@ describe("cloudSamplesAt", () => {
 });
 
 describe("cloudFillColor and parseCloudsResponse", () => {
-  it("grows more opaque as cover increases", () => {
+  it("grows more opaque and darker as cover increases", () => {
     const clear = cloudFillColor(0);
     const overcast = cloudFillColor(100);
     expect(overcast[3]).toBeGreaterThan(clear[3]);
-    expect(overcast[0]).toBeGreaterThanOrEqual(clear[0]);
+    expect(overcast[0] + overcast[1] + overcast[2]).toBeLessThan(clear[0] + clear[1] + clear[2]);
   });
 
   it("rejects empty or malformed payloads", () => {
@@ -178,5 +180,45 @@ describe("cloudFillColor and parseCloudsResponse", () => {
         bands: [{ id: "low" }],
       }),
     ).not.toBeNull();
+  });
+});
+
+describe("cloudFillColor cover scale readability", () => {
+  const brightness = ([r, g, b]: [number, number, number, number]) => r + g + b;
+
+  it("keeps 0% nearly transparent", () => {
+    expect(cloudFillColor(0)[3]).toBeLessThan(0.25 * 255);
+  });
+
+  it("makes 25% a distinctly visible mid blue-grey, not near-white", () => {
+    const [r, g, b, a] = cloudFillColor(25);
+    expect(Math.max(r, g, b)).toBeLessThanOrEqual(180);
+    expect(a / 255).toBeGreaterThanOrEqual(0.45);
+    expect(a).toBeGreaterThan(cloudFillColor(0)[3]);
+    expect(brightness([r, g, b, a])).toBeLessThan(brightness(cloudFillColor(0)));
+  });
+
+  it("steps 50 / 75 / 100 darker and more opaque so they are distinguishable at a glance", () => {
+    let prev = cloudFillColor(25);
+    for (const pct of [50, 75, 100]) {
+      const current = cloudFillColor(pct);
+      expect(current[3]).toBeGreaterThan(prev[3]);
+      expect(brightness(current)).toBeLessThan(brightness(prev));
+      prev = current;
+    }
+    expect(brightness(cloudFillColor(100))).toBeLessThan(brightness(cloudFillColor(25)));
+  });
+
+  it("clamps out-of-range cover to the 0–100 ends of the ramp", () => {
+    expect(cloudFillColor(-20)).toEqual(cloudFillColor(0));
+    expect(cloudFillColor(250)).toEqual(cloudFillColor(100));
+  });
+
+  it("builds the legend gradient from the same cloudFillColor stops as the map cells", () => {
+    const gradient = buildCloudCoverGradient();
+    for (const stop of CLOUD_COVER_STOPS) {
+      const [r, g, b, a] = cloudFillColor(stop);
+      expect(gradient).toContain(`rgba(${r},${g},${b},${(a / 255).toFixed(3)}) ${stop}%`);
+    }
   });
 });
