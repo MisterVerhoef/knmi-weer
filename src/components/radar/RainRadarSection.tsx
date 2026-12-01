@@ -190,7 +190,7 @@ export function RainRadarSection({
   const modelFetchInFlightRef = useRef(false);
   const [atmosphereOn, setAtmosphereOn] = usePersistentFlag(
     "knmi-weer:atmosphere-on",
-    true,
+    false,
   );
   const [atmosphereLevelId, setAtmosphereLevelId] = useState<string>(DEFAULT_ATMOSPHERE_LEVEL_ID);
   const [atmosphere, setAtmosphere] = useState<AtmosphereResponse | null>(null);
@@ -805,7 +805,11 @@ export function RainRadarSection({
     }
   }, []);
 
-  const modelHourIndex = modelGrid ? modelGridHourIndex(modelGrid.times, modelNowMs) : -1;
+  const modelAtMs = currentTime ? Date.parse(currentTime) : modelNowMs;
+  const modelHourIndex =
+    modelGrid && Number.isFinite(modelAtMs)
+      ? modelGridHourIndex(modelGrid.times, modelAtMs)
+      : -1;
   const modelValidTime = modelGrid && modelHourIndex >= 0 ? modelGrid.times[modelHourIndex] : null;
   const modelHourValues = useMemo(
     () =>

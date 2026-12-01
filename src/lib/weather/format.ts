@@ -124,6 +124,29 @@ export function formatBeaufortLongNl(kmh: number): string {
   return `Bft ${bft} (${beaufortDescriptionNl(bft)})`;
 }
 
+/** True when the rounded wind is Beaufort 0 (under 1 km/u). */
+export function isWindstil(kmh: number): boolean {
+  return windSpeedToBeaufort(kmh) === 0;
+}
+
+/**
+ * Force label for the UI: «Windstil» at Bft 0, otherwise e.g. "Bft 4 (matig)".
+ * No direction or arrow belongs next to Windstil.
+ */
+export function formatWindForceNl(kmh: number): string {
+  return isWindstil(kmh) ? "Windstil" : formatBeaufortLongNl(kmh);
+}
+
+/** Short force label: «Windstil» or "Bft 4". */
+export function formatWindForceShortNl(kmh: number): string {
+  return isWindstil(kmh) ? "Windstil" : formatBeaufortNl(kmh);
+}
+
+/** Clock of a model hour, labelled as such, e.g. "model 14:00". */
+export function formatModelHourNl(isoTime: string): string {
+  return `model ${formatAmsterdamClock(isoTime)}`;
+}
+
 export function formatWindKmhNl(kmh: number): string {
   return `${formatIntegerNl(roundWindSpeedKmh(kmh))} km/u`;
 }

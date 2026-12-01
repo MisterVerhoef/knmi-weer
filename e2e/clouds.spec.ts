@@ -228,7 +228,7 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     await openAmsterdamOnMap(page);
     await expandRadarBarIfNeeded(page);
 
-    // Bewolking aan, atmosfeer uit (atmosfeer staat standaard aan).
+    // Bewolking aan, atmosfeer uit (atmosfeer staat standaard uit).
     const cloudsToggle = page.getByTestId("clouds-toggle");
     if ((await cloudsToggle.getAttribute("aria-pressed")) !== "true") {
       await cloudsToggle.click();

@@ -43,11 +43,11 @@ export function cloudCellPolygon(
  * One ramp drives both the deck.gl cells and the legend gradient.
  */
 const CLOUD_FILL_RAMP: ReadonlyArray<readonly [number, number, number, number, number]> = [
-  [0, 148, 163, 184, 36],
+  [0, 168, 178, 190, 36],
   [25, 104, 120, 142, 80],
-  [50, 84, 99, 121, 88],
-  [75, 66, 79, 101, 96],
-  [100, 52, 63, 84, 102],
+  [50, 80, 98, 128, 88],
+  [75, 58, 72, 100, 96],
+  [100, 40, 50, 72, 102],
 ];
 
 /** Blue-grey ramp as cover goes from 0 to 100 %: darker per step, with a modest, capped opacity rise. */
@@ -75,11 +75,20 @@ export function cloudFillColor(coverPct: number): [number, number, number, numbe
 }
 
 export function buildCloudCoverGradient(): string {
-  const parts = CLOUD_COVER_STOPS.map((stop) => {
+  // Stepped swatches so 0 / 25 / 50 / 75 / 100 stay distinct in the legend,
+  // using the same colours and alpha as the map cells.
+  const parts: string[] = [];
+  for (let i = 0; i < CLOUD_COVER_STOPS.length; i += 1) {
+    const stop = CLOUD_COVER_STOPS[i];
     const [r, g, b, a] = cloudFillColor(stop);
-    const pct = stop;
-    return `rgba(${r},${g},${b},${(a / 255).toFixed(3)}) ${pct}%`;
-  });
+    const color = `rgba(${r},${g},${b},${(a / 255).toFixed(3)})`;
+    const start = i === 0 ? 0 : (CLOUD_COVER_STOPS[i - 1] + stop) / 2;
+    const end =
+      i === CLOUD_COVER_STOPS.length - 1
+        ? 100
+        : (stop + CLOUD_COVER_STOPS[i + 1]) / 2;
+    parts.push(`${color} ${start}%`, `${color} ${stop}%`, `${color} ${end}%`);
+  }
   return `linear-gradient(to right, ${parts.join(", ")})`;
 }
 

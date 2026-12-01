@@ -11,6 +11,7 @@ import {
   MODEL_GRID_FETCH_TIMEOUT_MS,
   MODEL_GRID_FORECAST_HOURS,
   MODEL_GRID_HOURLY_FIELDS,
+  MODEL_GRID_PAST_HOURS,
 } from "./constants";
 import { buildModelGridCoordinates, type GridCoordinate } from "./grid";
 import type { ModelGridErrorCode, ModelGridResponse } from "./types";
@@ -46,6 +47,7 @@ export function buildModelGridUrl(points: GridCoordinate[]): string {
     models: WEATHER_MODEL,
     hourly: MODEL_GRID_HOURLY_FIELDS,
     forecast_hours: String(MODEL_GRID_FORECAST_HOURS),
+    past_hours: String(MODEL_GRID_PAST_HOURS),
     timezone: "GMT",
     timeformat: "unixtime",
   });

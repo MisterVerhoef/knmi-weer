@@ -1,8 +1,10 @@
 import {
   formatAmsterdamClock,
-  formatBeaufortLongNl,
   formatIntegerNl,
   formatMmNl,
+  formatModelHourNl,
+  formatWindForceNl,
+  isWindstil,
   windDirectionToCompass,
 } from "@/lib/weather/format";
 
@@ -40,8 +42,9 @@ export function stationObservationSummary(
 
   let wind: string | null = null;
   if (observation.windSpeed10mKmh !== undefined) {
-    const speed = formatBeaufortLongNl(observation.windSpeed10mKmh);
+    const speed = formatWindForceNl(observation.windSpeed10mKmh);
     wind =
+      !isWindstil(observation.windSpeed10mKmh) &&
       observation.windDirectionDeg !== undefined
         ? `${speed} · ${windDirectionToCompass(observation.windDirectionDeg)}`
         : speed;
@@ -64,7 +67,7 @@ export function stationObservationSummary(
         })()
       : null,
     conditionTime: station.condition?.validTime
-      ? formatAmsterdamClock(station.condition.validTime)
+      ? formatModelHourNl(station.condition.validTime)
       : null,
   };
 }

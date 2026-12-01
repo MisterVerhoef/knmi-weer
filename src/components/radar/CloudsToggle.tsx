@@ -8,7 +8,7 @@ import {
   type CloudBand,
 } from "@/lib/clouds/constants";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { formatAmsterdamClock } from "@/lib/weather/format";
+import { formatModelHourNl } from "@/lib/weather/format";
 
 export type CloudsLayerStatus = "off" | "loading" | "ready" | "unavailable";
 
@@ -37,7 +37,7 @@ export function CloudsToggle({
   const isDesktopLayout = useMediaQuery("(min-width: 1024px)");
   const bandOptionLabel = (item: CloudBand) =>
     isDesktopLayout ? item.longLabel : item.shortLabel;
-  const hour = on && status === "ready" && validTime ? formatAmsterdamClock(validTime) : null;
+  const hour = on && status === "ready" && validTime ? formatModelHourNl(validTime) : null;
   const bandCaption = on && status === "ready" && band ? cloudBandCaption(band) : null;
   const caption = !on
     ? "Lage, middelhoge of hoge bewolking"

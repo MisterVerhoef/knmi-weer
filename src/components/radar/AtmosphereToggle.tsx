@@ -8,7 +8,7 @@ import {
   atmosphereLevelCaption,
   type AtmosphereLevel,
 } from "@/lib/atmosphere/constants";
-import { formatAmsterdamClock } from "@/lib/weather/format";
+import { formatModelHourNl } from "@/lib/weather/format";
 
 export type AtmosphereLayerStatus = "off" | "loading" | "ready" | "unavailable";
 
@@ -36,7 +36,7 @@ export function AtmosphereToggle({
   mapFirst,
 }: AtmosphereToggleProps) {
   const level = atmosphereLevelById(levelId);
-  const hour = on && status === "ready" && validTime ? formatAmsterdamClock(validTime) : null;
+  const hour = on && status === "ready" && validTime ? formatModelHourNl(validTime) : null;
   const levelCaption = on && status === "ready" && level ? atmosphereLevelCaption(level) : null;
   const caption = !on
     ? "Wind en temperatuur op hoogte"

@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
 import {
-  formatBeaufortLongNl,
   formatBeaufortNl,
+  formatWindForceNl,
+  isWindstil,
   formatDistanceKmNl,
   formatIntegerNl,
   formatMeasuredSubtitle,
@@ -85,21 +86,27 @@ export function MeasuredWeatherCard({ data, now }: MeasuredWeatherCardProps) {
             value={formatPrecipitation(observation)}
           />
         ) : null}
-        {observation.windSpeed10mKmh !== undefined &&
-        observation.windDirectionDeg !== undefined ? (
+        {observation.windSpeed10mKmh !== undefined ? (
           <MetricItem
             icon={<IconWind className="text-[var(--accent)]" />}
             label="Wind"
             value={
               <span className="inline-flex items-center gap-2">
-                <IconWindArrow
-                  className="text-[var(--accent)]"
-                  directionDeg={observation.windDirectionDeg}
-                />
+                {isWindstil(observation.windSpeed10mKmh) ||
+                observation.windDirectionDeg === undefined ? null : (
+                  <IconWindArrow
+                    className="text-[var(--accent)]"
+                    directionDeg={observation.windDirectionDeg}
+                  />
+                )}
                 <span>
-                  {formatBeaufortLongNl(observation.windSpeed10mKmh)} ·{" "}
-                  {windDirectionToCompass(observation.windDirectionDeg)}
-                  {observation.windGust10mKmh !== undefined
+                  {formatWindForceNl(observation.windSpeed10mKmh)}
+                  {!isWindstil(observation.windSpeed10mKmh) &&
+                  observation.windDirectionDeg !== undefined
+                    ? ` · ${windDirectionToCompass(observation.windDirectionDeg)}`
+                    : ""}
+                  {observation.windGust10mKmh !== undefined &&
+                  !isWindstil(observation.windGust10mKmh)
                     ? ` · windstoten ${formatBeaufortNl(observation.windGust10mKmh)}`
                     : ""}
                 </span>
