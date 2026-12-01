@@ -4,6 +4,20 @@ import { openAmsterdamOnMap } from "./helpers/weather-mocks";
 
 const map = (page: Page) => page.getByTestId("rain-radar-map");
 
+/**
+ * De bandselect toont op desktop (chromium, 1280) de volledige namen en op
+ * mobile-chrome de korte labels (Laag/Middel/Hoog). Caption en tooltip
+ * houden op alle viewports de lange namen.
+ */
+function expectedBandOptionTexts(projectName: string) {
+  const mobile = projectName === "mobile-chrome";
+  return {
+    low: mobile ? "Laag" : "Lage bewolking",
+    mid: mobile ? "Middel" : "Middelhoge bewolking",
+    high: mobile ? "Hoog" : "Hoge bewolking",
+  };
+}
+
 async function expandRadarBarIfNeeded(page: Page) {
   const cloudsToggle = page.getByTestId("clouds-toggle");
   if (await cloudsToggle.isVisible()) {
@@ -51,16 +65,17 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     await expect.poll(() => requests).toBeGreaterThan(0);
   });
 
-  test("cells load on the laag band and switch to hoog", async ({ page }) => {
+  test("cells load on the laag band and switch to hoog", async ({ page }, testInfo) => {
+    const labels = expectedBandOptionTexts(testInfo.project.name);
     await openAmsterdamOnMap(page);
     await turnCloudsOn(page);
     await expect(page.getByTestId("clouds-caption")).toContainText("Lage bewolking");
 
     const select = page.getByTestId("clouds-band");
-    await expect(select.locator("option:checked")).toHaveText("Lage bewolking");
+    await expect(select.locator("option:checked")).toHaveText(labels.low);
     await select.selectOption("high");
     await expect(select).toHaveValue("high");
-    await expect(select.locator("option:checked")).toHaveText("Hoge bewolking");
+    await expect(select.locator("option:checked")).toHaveText(labels.high);
     await expect(page.getByTestId("clouds-caption")).toContainText("Hoge bewolking");
     await expect(map(page)).toHaveAttribute("data-clouds", "on");
   });
@@ -85,6 +100,9 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     }
     await expect(map(page)).toHaveAttribute("data-clouds", "on", { timeout: 15_000 });
     await expect(select).toBeVisible();
+    // Mobiel: de select toont de korte bandlabels, volledig leesbaar.
+    await expect(select.locator("option")).toHaveText(["Laag", "Middel", "Hoog"]);
+    await expect(select.locator("option:checked")).toHaveText("Laag");
 
     const chromeBox = await chrome.boundingBox();
     const toggleBox = await toggle.boundingBox();
@@ -144,7 +162,7 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
 
     await select.selectOption("mid");
     await expect(select).toHaveValue("mid");
-    await expect(select.locator("option:checked")).toHaveText("Middelhoge bewolking");
+    await expect(select.locator("option:checked")).toHaveText("Middel");
     await expect(map(page)).toHaveAttribute("data-clouds", "on");
   });
 
@@ -230,6 +248,21 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     await expect(atmosphereToggle).toBeVisible();
     const bandSelect = page.getByTestId("clouds-band");
     await expect(bandSelect).toBeVisible();
+
+    // Op 375 px toont de select de korte bandlabels, elk volledig (niet
+    // afgekapt tot een fragment als "Lage bew"); caption/tooltip houden de
+    // lange namen.
+    await expect(bandSelect).toHaveValue("low");
+    await expect(bandSelect.locator("option")).toHaveText(["Laag", "Middel", "Hoog"]);
+    await expect(bandSelect.locator("option:checked")).toHaveText("Laag");
+    await bandSelect.selectOption("mid");
+    await expect(bandSelect).toHaveValue("mid");
+    await expect(bandSelect.locator("option:checked")).toHaveText("Middel");
+    await bandSelect.selectOption("high");
+    await expect(bandSelect).toHaveValue("high");
+    await expect(bandSelect.locator("option:checked")).toHaveText("Hoog");
+    await bandSelect.selectOption("low");
+    await expect(bandSelect).toHaveValue("low");
 
     // Beide pills delen één rij in de radarbalk, met 44×44 tap targets.
     const atmosphereBox = await atmosphereToggle.boundingBox();

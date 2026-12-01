@@ -51,7 +51,7 @@ export const CLOUD_BANDS: readonly CloudBand[] = [
     id: "mid",
     field: "cloud_cover_mid",
     heightM: 3000,
-    shortLabel: "Midden",
+    shortLabel: "Middel",
     longLabel: "Middelhoge bewolking",
   },
   {

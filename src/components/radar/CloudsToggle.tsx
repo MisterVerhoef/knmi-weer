@@ -5,7 +5,9 @@ import {
   CLOUDS_LABEL,
   cloudBandById,
   cloudBandCaption,
+  type CloudBand,
 } from "@/lib/clouds/constants";
+import { useMediaQuery } from "@/lib/use-media-query";
 import { formatAmsterdamClock } from "@/lib/weather/format";
 
 export type CloudsLayerStatus = "off" | "loading" | "ready" | "unavailable";
@@ -30,6 +32,11 @@ export function CloudsToggle({
   mapFirst,
 }: CloudsToggleProps) {
   const band = cloudBandById(bandId);
+  // Op smalle schermen (max-lg, oa. de map-first radarbalk) passen de korte
+  // bandlabels in de select; op desktop (>= lg) de volledige namen.
+  const isDesktopLayout = useMediaQuery("(min-width: 1024px)");
+  const bandOptionLabel = (item: CloudBand) =>
+    isDesktopLayout ? item.longLabel : item.shortLabel;
   const hour = on && status === "ready" && validTime ? formatAmsterdamClock(validTime) : null;
   const bandCaption = on && status === "ready" && band ? cloudBandCaption(band) : null;
   const caption = !on
@@ -77,7 +84,7 @@ export function CloudsToggle({
           >
             {CLOUD_BANDS.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.longLabel}
+                {bandOptionLabel(item)}
               </option>
             ))}
           </select>

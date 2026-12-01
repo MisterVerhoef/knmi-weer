@@ -50,7 +50,7 @@ describe("cloud bands", () => {
   it("labels the three HARMONIE layers in Dutch and defaults to laag", () => {
     expect(CLOUD_BANDS).toHaveLength(3);
     expect(DEFAULT_CLOUD_BAND_ID).toBe("low");
-    expect(cloudBandById("mid")?.shortLabel).toBe("Midden");
+    expect(cloudBandById("mid")?.shortLabel).toBe("Middel");
     expect(cloudBandCaption(cloudBandById("high")!)).toBe(
       "Hoge bewolking · NL-model (2 km)",
     );

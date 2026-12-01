@@ -482,7 +482,7 @@ export function mockCloudsResponse() {
   const times = [0, 1, 2, 3].map((i) => new Date(firstHour + i * hourMs).toISOString());
   const bands = [
     { id: "low", heightM: 800, shortLabel: "Laag", longLabel: "Lage bewolking" },
-    { id: "mid", heightM: 3000, shortLabel: "Midden", longLabel: "Middelhoge bewolking" },
+    { id: "mid", heightM: 3000, shortLabel: "Middel", longLabel: "Middelhoge bewolking" },
     { id: "high", heightM: 8000, shortLabel: "Hoog", longLabel: "Hoge bewolking" },
   ] as const;
   const points = [];
