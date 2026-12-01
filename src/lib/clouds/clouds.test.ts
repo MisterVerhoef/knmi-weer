@@ -234,20 +234,29 @@ describe("cloudFillColor cover scale readability", () => {
   it("makes 25% a distinctly visible mid blue-grey, not near-white", () => {
     const [r, g, b, a] = cloudFillColor(25);
     expect(Math.max(r, g, b)).toBeLessThanOrEqual(180);
-    expect(a / 255).toBeGreaterThanOrEqual(0.45);
+    expect(a / 255).toBeGreaterThanOrEqual(0.28);
+    expect(a / 255).toBeLessThanOrEqual(0.45);
     expect(a).toBeGreaterThan(cloudFillColor(0)[3]);
     expect(brightness([r, g, b, a])).toBeLessThan(brightness(cloudFillColor(0)));
   });
 
-  it("steps 50 / 75 / 100 darker and more opaque so they are distinguishable at a glance", () => {
+  it("steps 50 / 75 / 100 to a darker, cooler tone so they stay distinguishable at a glance", () => {
     let prev = cloudFillColor(25);
     for (const pct of [50, 75, 100]) {
       const current = cloudFillColor(pct);
-      expect(current[3]).toBeGreaterThan(prev[3]);
       expect(brightness(current)).toBeLessThan(brightness(prev));
+      // Only a modest opacity rise, never above the 100 % cap.
+      expect(current[3]).toBeGreaterThanOrEqual(prev[3]);
+      expect(current[3]).toBeLessThanOrEqual(102);
       prev = current;
     }
     expect(brightness(cloudFillColor(100))).toBeLessThan(brightness(cloudFillColor(25)));
+  });
+
+  it("caps 100% alpha at 0.40 so place names and radar colours stay readable through full cover", () => {
+    const [, , , a] = cloudFillColor(100);
+    expect(a).toBeLessThanOrEqual(102);
+    expect(a / 255).toBeLessThanOrEqual(0.4);
   });
 
   it("clamps out-of-range cover to the 0–100 ends of the ramp", () => {

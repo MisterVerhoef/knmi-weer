@@ -37,18 +37,20 @@ export function cloudCellPolygon(
 
 /**
  * Blue-grey anchors for the cover scale: nearly transparent slate at 0 %,
- * clearly visible mid blue-grey at 25 %, stepping to near-opaque dark slate
- * at 100 %. One ramp drives both the deck.gl cells and the legend gradient.
+ * clearly visible mid blue-grey at 25 %, stepping to a darker slate at
+ * 100 %. Alpha is capped at 102 (0.40) so place names and precipitation
+ * colours stay readable even at full cover, in 2D, 3D and on small screens.
+ * One ramp drives both the deck.gl cells and the legend gradient.
  */
 const CLOUD_FILL_RAMP: ReadonlyArray<readonly [number, number, number, number, number]> = [
   [0, 148, 163, 184, 36],
-  [25, 100, 116, 139, 128],
-  [50, 71, 85, 105, 176],
-  [75, 51, 65, 85, 216],
-  [100, 30, 41, 59, 242],
+  [25, 104, 120, 142, 80],
+  [50, 84, 99, 121, 88],
+  [75, 66, 79, 101, 96],
+  [100, 52, 63, 84, 102],
 ];
 
-/** Blue-grey ramp as cover goes from 0 to 100 %: darker and more opaque per step. */
+/** Blue-grey ramp as cover goes from 0 to 100 %: darker per step, with a modest, capped opacity rise. */
 export function cloudFillColor(coverPct: number): [number, number, number, number] {
   const pct = Math.min(100, Math.max(0, coverPct));
   let lower = CLOUD_FILL_RAMP[0];
