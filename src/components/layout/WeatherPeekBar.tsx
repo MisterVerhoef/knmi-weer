@@ -1,5 +1,7 @@
 import { describeWeather } from "@/lib/weather/weather-code";
 import { formatIntegerNl } from "@/lib/weather/format";
+import { warningColorLabelNl } from "@/lib/warnings/format";
+import type { WarningColor } from "@/lib/warnings/types";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
 
 import { WeatherConditionIcon } from "../icons/WeatherIcons";
@@ -7,9 +9,10 @@ import { WeatherConditionIcon } from "../icons/WeatherIcons";
 type WeatherPeekBarProps = {
   placeName: string;
   forecast: WeatherForecastResponse;
+  warningColor?: WarningColor | null;
 };
 
-export function WeatherPeekBar({ placeName, forecast }: WeatherPeekBarProps) {
+export function WeatherPeekBar({ placeName, forecast, warningColor }: WeatherPeekBarProps) {
   const weather = describeWeather(forecast.current.weatherCode);
   const temp = formatIntegerNl(forecast.current.temperature2m);
 
@@ -23,8 +26,16 @@ export function WeatherPeekBar({ placeName, forecast }: WeatherPeekBarProps) {
         <span className="text-xl font-semibold text-[var(--muted)]">°C</span>
       </p>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-[var(--foreground)]">
-          {placeName}
+        <p className="flex items-center gap-2 truncate text-sm font-semibold text-[var(--foreground)]">
+          <span className="truncate">{placeName}</span>
+          {warningColor ? (
+            <span
+              className={`weather-warning-badge weather-warning-badge--${warningColor} shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold`}
+              data-testid="weather-peek-warning"
+            >
+              {warningColorLabelNl(warningColor)}
+            </span>
+          ) : null}
         </p>
         <p
           className="flex items-center gap-1.5 truncate text-sm text-[var(--muted)]"

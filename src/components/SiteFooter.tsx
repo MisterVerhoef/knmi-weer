@@ -6,6 +6,8 @@ const OPEN_METEO_KNMI_URL = "https://open-meteo.com/en/docs/knmi-api";
 const KNMI_EDR_DOCS_URL = "https://developer.dataplatform.knmi.nl/edr-api";
 const KNMI_RADAR_DATASET_URL =
   "https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0";
+const KNMI_WARNINGS_DATASET_URL =
+  "https://dataplatform.knmi.nl/dataset/knmi-public-weather-warnings-1-0";
 
 type SiteFooterProps = {
   className?: string;
@@ -78,6 +80,20 @@ export function SiteFooter({ className, embedded }: SiteFooterProps = {}) {
         </a>
       </p>
       <p
+        className={`${embedded ? "mt-2" : "mx-auto mt-2 max-w-2xl"} leading-relaxed`}
+        data-testid="warnings-credit"
+      >
+        Waarschuwingen:{" "}
+        <a
+          href={KNMI_WARNINGS_DATASET_URL}
+          className="text-[var(--accent)] underline-offset-2 hover:underline"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          KNMI
+        </a>
+      </p>
+      <p
         className={`${embedded ? "mt-3" : "mx-auto mt-3 max-w-2xl"} font-medium text-[var(--foreground)]`}
         data-testid="disclaimer"
       >
@@ -92,4 +108,5 @@ export const footerSourceText =
 export const footerMeasurementsText =
   "Metingen: KNMI-stations (KNMI Data Platform)";
 export const footerRadarText = "Radar: KNMI";
+export const footerWarningsText = "Waarschuwingen: KNMI";
 export const disclaimerText = "Geen officieel KNMI-product";

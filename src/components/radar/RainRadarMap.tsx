@@ -95,6 +95,8 @@ import { atmosphereArrowSize } from "@/lib/atmosphere/samples";
 import type { AtmosphereSample } from "@/lib/atmosphere/types";
 import { cloudSampleAtLngLat } from "@/lib/clouds/samples";
 import type { CloudSample } from "@/lib/clouds/types";
+import type { WarningView } from "@/lib/warnings/types";
+import { removeWarningOverlay, syncWarningOverlay } from "./warnings-overlay";
 
 import {
   mountAtmosphereOverlay,
@@ -154,6 +156,8 @@ type RainRadarMapProps = {
   cloudSamples?: CloudSample[];
   /** Cloud layer toggled on (may still have no visible cells when the sky is clear). */
   cloudsOn?: boolean;
+  /** Active public warning areas (empty = none). */
+  warnings?: WarningView[];
 };
 
 /** Same extent the previous map's `RADAR_BOUNDS` covered (KNMI radar composite). */
@@ -739,6 +743,7 @@ export function RainRadarMap({
   atmosphereSamples = NO_ATMOSPHERE_SAMPLES,
   cloudSamples = NO_CLOUD_SAMPLES,
   cloudsOn = false,
+  warnings = [],
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
@@ -2053,6 +2058,31 @@ export function RainRadarMap({
       }
     });
   }, [mapState, cloudSamples, cloudsOn, map3d]);
+
+  useEffect(() => {
+    const map = mapState;
+    const container = containerRef.current;
+    if (!map) {
+      return;
+    }
+    const apply = () => {
+      syncWarningOverlay(map, warnings);
+      if (container) {
+        container.dataset.warnings = warnings.length > 0 ? "on" : "off";
+      }
+    };
+    if (map.isStyleLoaded()) {
+      apply();
+    }
+    map.on("load", apply);
+    return () => {
+      map.off("load", apply);
+      removeWarningOverlay(map);
+      if (container) {
+        delete container.dataset.warnings;
+      }
+    };
+  }, [mapState, warnings]);
 
   // Reflect the selected station on the existing markers (no rebuild).
   // A selection change from outside the map (e.g. "Terug naar dichtstbijzijnde"

@@ -1,5 +1,6 @@
 import type { MapStation, StationObservationResponse } from "@/lib/station/types";
 import { formatDistanceKmNl } from "@/lib/weather/format";
+import type { WarningView, WarningsStatus } from "@/lib/warnings/types";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
 
 import { AppAlert } from "../AppAlert";
@@ -11,6 +12,7 @@ import { StaleDataNotice } from "../StaleDataNotice";
 import { WeatherErrorBanner } from "../WeatherErrorBanner";
 import { WeatherSkeleton } from "../WeatherSkeleton";
 import { WeatherSourceCredits } from "./WeatherSourceCredits";
+import { WeatherWarnings } from "../WeatherWarningCard";
 
 type WeatherFetchError = {
   code: import("@/lib/weather/types").WeatherErrorCode | "offline";
@@ -34,6 +36,8 @@ type WeatherDetailsContentProps = {
   onRetryWeather?: () => void;
   onDomainSearchFocus?: () => void;
   forecastLayout?: "default" | "panel";
+  warningsStatus?: WarningsStatus | null;
+  warnings?: WarningView[];
 };
 
 export function WeatherDetailsContent({
@@ -51,6 +55,8 @@ export function WeatherDetailsContent({
   onRetryWeather,
   onDomainSearchFocus,
   forecastLayout = "default",
+  warningsStatus = null,
+  warnings = [],
 }: WeatherDetailsContentProps) {
   const showSkeleton = location && loading && !forecast;
   const showContent = location && forecast;
@@ -99,6 +105,11 @@ export function WeatherDetailsContent({
           className={`flex flex-col gap-5 ${showInitialLoadOverlay ? "opacity-60" : ""}`}
           aria-busy={showInitialLoadOverlay || undefined}
         >
+          <WeatherWarnings
+            status={warningsStatus}
+            warnings={warnings}
+            location={location}
+          />
           <CurrentWeatherCard placeName={location.name} forecast={forecast} />
           {showSelectedStationNote && selectedStation && location ? (
             <div

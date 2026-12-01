@@ -534,6 +534,91 @@ export async function registerCloudsMock(
   });
 }
 
+export const emptyWarningsResponse = {
+  status: "ok" as const,
+  warnings: [],
+  source: {
+    provider: "knmi-public-weather-warnings" as const,
+    retrievedAt: new Date().toISOString(),
+    generatedAt: "2026-12-01T16:00:00Z",
+  },
+};
+
+/** An Actual code-yellow wind warning over Noord-Holland, including Amsterdam. */
+export function mockActiveWarningsResponse() {
+  const onset = "2026-12-01T17:00:00Z";
+  const expires = "2026-12-02T05:00:00Z";
+  return {
+    status: "ok" as const,
+    warnings: [
+      {
+        id: "set-wind-1",
+        type: "warning" as const,
+        phenomenon: "Wind",
+        phenomenonNl: "Windstoten",
+        onset,
+        expires,
+        headline: "Code geel voor windstoten",
+        description: "Vanavond en vannacht zware windstoten in het noordwesten.",
+        detailedDescription: "In Noord-Holland zijn windstoten tot 90 km/u mogelijk.",
+        impact: "Schade aan bomen en voorwerpen mogelijk.",
+        instruction: "Zet losse voorwerpen binnen of vast.",
+        parts: [
+          {
+            id: "part-nh-1",
+            color: "yellow" as const,
+            severity: "Moderate" as const,
+            areaDescription: "Noord-Holland",
+            onset,
+            expires,
+            probabilityRange: "60-90",
+            geometry: {
+              type: "Polygon" as const,
+              coordinates: [
+                [
+                  [4.6, 52.2],
+                  [5.2, 52.2],
+                  [5.2, 52.6],
+                  [4.6, 52.6],
+                  [4.6, 52.2],
+                ],
+              ],
+            },
+          },
+        ],
+      },
+    ],
+    source: {
+      provider: "knmi-public-weather-warnings" as const,
+      retrievedAt: new Date().toISOString(),
+      generatedAt: "2026-12-01T16:05:00Z",
+    },
+  };
+}
+
+export const unavailableWarningsResponse = {
+  status: "unavailable" as const,
+  warnings: [],
+  source: {
+    provider: "knmi-public-weather-warnings" as const,
+    retrievedAt: new Date().toISOString(),
+    generatedAt: null,
+  },
+};
+
+export async function registerWarningsMock(
+  page: Page,
+  body: unknown = emptyWarningsResponse,
+) {
+  await page.route("**/api/warnings", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+}
+
 export async function registerBaselineMocks(page: Page) {
   await Promise.all([
     page.route("**/api/locations?q=*", async (route) => {
@@ -579,6 +664,7 @@ export async function registerBaselineMocks(page: Page) {
     registerModelGridMock(page),
     registerAtmosphereMock(page),
     registerCloudsMock(page),
+    registerWarningsMock(page),
     page.route("**/service.pdok.nl/**", async (route) => {
       await route.fulfill({
         status: 200,
@@ -623,8 +709,14 @@ export async function registerTerrainTilesetMock(
   });
 }
 
-export async function openAmsterdamOnMap(page: Page) {
+export async function openAmsterdamOnMap(
+  page: Page,
+  options: { warnings?: unknown } = {},
+) {
   await registerBaselineMocks(page);
+  if (options.warnings !== undefined) {
+    await registerWarningsMock(page, options.warnings);
+  }
   await page.route("**/api/radar/times", async (route) => {
     await route.fulfill({
       status: 200,

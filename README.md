@@ -14,6 +14,7 @@ De **kaart is het hoofdscherm**: PDOK BRT (grijs) met OSM als fallback, KNMI-reg
 - **3D**: kantelen en draaien, AHN-terrein (PDOK 3D Tiles) vanaf zoom 9, 3D-gebouwen (PDOK) vanaf zoom 14, hillshade die buiten Nederland uitfadet.
 - **Atmosfeer**: wind en temperatuur op hoogte (NL-model 50–300 m, Europe 925–300 hPa). Staat bij een eerste bezoek **uit**; wie de laag aanzet, houdt die aan.
 - **Bewolking**: lage, middelhoge of hoge bewolking als optionele laag (standaard uit), met %-legenda en tooltip.
+- **Waarschuwingen**: officiële KNMI-codes geel, oranje en rood (en mogelijk gevaarlijk weer) in het paneel en als vlak op de kaart, wanneer er een actuele waarschuwing is.
 
 Op desktop staan Nu, Gemeten en de 48u-verwachting in een zijpaneel; op mobiel in een uitklapbare sheet. Panelen zijn inklapbaar. Weerpictogrammen staan naast de temperaturen.
 
@@ -43,6 +44,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 | `KNMI_API_KEY` | **Alleen server-side.** KNMI EDR (stationsmetingen). Niet gebruiken voor de regenradar. |
 | `KNMI_WMS_API_KEY` | Optioneel, **alleen server-side.** KNMI WMS voor de regenradar. Zonder deze variabele valt de radar terug op de anonieme WMS. |
 | `OPEN_METEO_API_KEY` | Optioneel. Open-Meteo Customer API-sleutel voor de serverroutes (`/api/weather`, modelraster, atmosfeer, bewolking). |
+| `KNMI_OPENDATA_API_KEY` | Optioneel, **alleen server-side.** KNMI Open Data voor publiekswaarschuwingen. Los van EDR en WMS. Zonder sleutel blijft de kaart rustig. |
 
 ## Databronnen
 
@@ -50,6 +52,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 - **HARMONIE-AROME Europe (5,5 km)** via Open-Meteo: atmosfeer op drukvlakken (925–300 hPa).
 - **KNMI EDR**: stationsmetingen (`KNMI_API_KEY`).
 - **KNMI WMS / Adaguc**: regenradar en nowcast (`KNMI_WMS_API_KEY` of anoniem).
+- **KNMI Open Data**: publiekswaarschuwingen (`KNMI-public-weather-warnings` 1.0, `KNMI_OPENDATA_API_KEY`).
 - **PDOK**: BRT-ondergrond, locatiezoek, 3D-terrein (AHN) en 3D-gebouwen.
 - **Mapzen** (hillshade, CC BY) voor reliëf buiten de terreinmesh.
 
@@ -57,6 +60,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 
 - **Fase A** — kaart als hoofdscherm (MapLibre), locatiezoek, Nu/Gemeten/48u in paneel of sheet, regenradar, nowcast, stations, modelraster.
 - **Fase B** — 3D-stand, AHN-terrein, 3D-gebouwen, atmosfeer op hoogte, bewolking.
+- **Fase C** — polijstronde (C1) en KNMI-publiekswaarschuwingen (C2).
 
 ## Vercel
 
