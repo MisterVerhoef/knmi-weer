@@ -64,15 +64,26 @@ function candidateOffsets(item: MarkerLayoutItem, gap: number): [number, number]
   const { width: w, height: h } = item;
   const sideY = h / 2; // vertically centred on the point
   const sideX = w / 2 + gap;
+  const farX = w + gap;
+  const farY = h + gap;
   return [
     [0, 0], // above
     [-sideX, sideY], // left
     [sideX, sideY], // right
-    [0, h + gap], // below
+    [0, farY], // below
     [-sideX, 0], // upper left
     [sideX, 0], // upper right
-    [-sideX, h + gap], // lower left
-    [sideX, h + gap], // lower right
+    [-sideX, farY], // lower left
+    [sideX, farY], // lower right
+    // Second ring: sit fully beside a nearby chip (e.g. Wijdenes next to
+    // Berkhout at the default NL overview zoom).
+    [-farX, sideY],
+    [farX, sideY],
+    [-farX, 0],
+    [farX, 0],
+    [0, 2 * farY],
+    [-farX, farY],
+    [farX, farY],
   ];
 }
 

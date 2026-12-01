@@ -41,6 +41,32 @@ describe("layoutStationMarkers", () => {
     expect(boxes.length).toBeLessThan(items.length);
   });
 
+  it("places a nearby lower-priority chip beside its neighbour instead of hiding it", () => {
+    // Berkhout (44×22) and Wijdenes (56×22) at the default NL overview (~10 px apart).
+    const berkhout: MarkerLayoutItem = {
+      id: "berkhout",
+      x: 386,
+      y: 268,
+      width: 44,
+      height: 22,
+      priority: 300_000,
+    };
+    const wijdenes: MarkerLayoutItem = {
+      id: "wijdenes",
+      x: 396,
+      y: 260,
+      width: 56,
+      height: 22,
+      priority: 200_000,
+    };
+    const result = layoutStationMarkers([berkhout, wijdenes], []);
+    expect(result.get("berkhout")?.visible).toBe(true);
+    expect(result.get("wijdenes")?.visible).toBe(true);
+    expect(
+      boxesOverlap(result.get("berkhout")!.box, result.get("wijdenes")!.box),
+    ).toBe(false);
+  });
+
   it("always shows a pinned (selected) marker", () => {
     const obstacle = { left: 0, top: 0, right: 400, bottom: 400 };
     const result = layoutStationMarkers(

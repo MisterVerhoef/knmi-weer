@@ -566,7 +566,7 @@ function keepMarkerClearOfChrome(
     return;
   }
   // Fully expanded sheet covers almost the whole map; do not try to fit
-  // the pin with padding that MapLibre cannot honour.
+  // the pin into a hole that is too small for MapLibre.
   const app = document.querySelector(".map-first-app");
   if (app?.getAttribute("data-sheet-snap") === "expanded") {
     return;
@@ -578,19 +578,30 @@ function keepMarkerClearOfChrome(
     return;
   }
   const margin = 8;
-  if (
-    point.x >= insets.left + margin &&
-    point.x <= width - insets.right - margin &&
-    point.y >= insets.top + margin &&
-    point.y <= height - insets.bottom - margin
-  ) {
+  const minX = insets.left + margin;
+  const maxX = width - insets.right - margin;
+  const minY = insets.top + margin;
+  const maxY = height - insets.bottom - margin;
+  let dx = 0;
+  let dy = 0;
+  if (point.x < minX) {
+    dx = point.x - minX;
+  } else if (point.x > maxX) {
+    dx = point.x - maxX;
+  }
+  if (point.y < minY) {
+    dy = point.y - minY;
+  } else if (point.y > maxY) {
+    dy = point.y - maxY;
+  }
+  if (dx === 0 && dy === 0) {
     return;
   }
-  map.easeTo({
-    center: [longitude, latitude],
-    padding: insets,
-    duration: 400,
-  });
+  // Pan only — keep the zoom, so stations just outside the current view
+  // (e.g. Wijdenes north of Amsterdam) stay on the map.
+  const camera = map.project(map.getCenter());
+  const next = map.unproject([camera.x + dx, camera.y + dy]);
+  map.easeTo({ center: [next.lng, next.lat], duration: 400 });
 }
 
 /**
