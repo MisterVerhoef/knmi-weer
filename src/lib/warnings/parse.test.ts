@@ -145,6 +145,96 @@ describe("parseWarningSnapshot", () => {
     expect(parsed[1]?.type).toBe("potentially-dangerous-weather");
   });
 
+  it("preserves a non-rectangular area Polygon unchanged instead of a bounding box", () => {
+    const triangle = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [4.6, 52.2],
+          [5.4, 52.3],
+          [4.9, 53.0],
+          [4.6, 52.2],
+        ],
+      ],
+    };
+    const [warning] = parseWarningSnapshot(
+      snapshot([warningSet({ parts: [part({ area: triangle })] })]),
+    );
+    expect(warning?.parts[0]?.geometry).toEqual(triangle);
+  });
+
+  it("preserves a MultiPolygon area unchanged (province plus island)", () => {
+    const multiPolygon = {
+      type: "MultiPolygon" as const,
+      coordinates: [
+        [
+          [
+            [4.74, 52.97],
+            [4.56, 52.46],
+            [4.47, 52.36],
+            [5.05, 52.3],
+            [5.33, 52.25],
+            [5.04, 52.93],
+            [4.74, 52.97],
+          ],
+        ],
+        [
+          [
+            [4.78, 53.0],
+            [4.94, 53.08],
+            [4.8, 53.18],
+            [4.69, 53.1],
+            [4.78, 53.0],
+          ],
+        ],
+      ],
+    };
+    const [warning] = parseWarningSnapshot(
+      snapshot([warningSet({ parts: [part({ area: multiPolygon })] })]),
+    );
+    expect(warning?.parts[0]?.geometry).toEqual(multiPolygon);
+  });
+
+  it("falls back to the geometry field when area is absent", () => {
+    const geometryOnly = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [4.6, 52.2],
+          [5.2, 52.2],
+          [5.2, 52.6],
+          [4.6, 52.6],
+          [4.6, 52.2],
+        ],
+      ],
+    };
+    const [warning] = parseWarningSnapshot(
+      snapshot([
+        warningSet({ parts: [part({ area: undefined, geometry: geometryOnly })] }),
+      ]),
+    );
+    expect(warning?.parts[0]?.geometry).toEqual(geometryOnly);
+  });
+
+  it("prefers the area field over geometry when both are present", () => {
+    const other = {
+      type: "Polygon" as const,
+      coordinates: [
+        [
+          [3.0, 51.0],
+          [7.0, 51.0],
+          [7.0, 54.0],
+          [3.0, 54.0],
+          [3.0, 51.0],
+        ],
+      ],
+    };
+    const [warning] = parseWarningSnapshot(
+      snapshot([warningSet({ parts: [part({ geometry: other })] })]),
+    );
+    expect(warning?.parts[0]?.geometry).toEqual(AMSTERDAM_POLYGON);
+  });
+
   it("drops cancelled parts but keeps the active ones", () => {
     const [warning] = parseWarningSnapshot(
       snapshot([
