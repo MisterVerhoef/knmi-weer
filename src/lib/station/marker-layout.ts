@@ -39,6 +39,11 @@ export type MarkerLayoutOptions = {
   gap?: number;
   /** Only try the preferred spot (no sideways moves), e.g. for a regular grid. */
   preferredSpotOnly?: boolean;
+  /**
+   * Avoided when a free offset exists (e.g. basemap place names), but never
+   * a reason to hide a station. Hard `obstacles` still hide unpinned markers.
+   */
+  softObstacles?: Box[];
 };
 
 export function boxesOverlap(a: Box, b: Box): boolean {
@@ -87,6 +92,7 @@ export function layoutStationMarkers(
   const placed: Box[] = [];
   const result = new Map<string, MarkerPlacement>();
   const blocked = obstacles.map((box) => inflate(box, padding));
+  const softBlocked = (options.softObstacles ?? []).map((box) => inflate(box, padding));
 
   const ordered = [...items].sort((a, b) => {
     if (Boolean(a.pinned) !== Boolean(b.pinned)) {
@@ -103,17 +109,24 @@ export function layoutStationMarkers(
     const offsets: [number, number][] = options.preferredSpotOnly
       ? [[0, 0]]
       : candidateOffsets(item, gap);
-    for (const [offsetX, offsetY] of offsets) {
-      const box = boxAt(item, offsetX, offsetY);
-      const padded = inflate(box, padding);
-      const free =
-        !blocked.some((other) => boxesOverlap(padded, other)) &&
-        !placed.some((other) => boxesOverlap(padded, other));
-      if (free) {
-        chosen = { visible: true, offsetX, offsetY, box };
-        break;
+    const tryOffsets = (avoidSoft: boolean): MarkerPlacement | null => {
+      for (const [offsetX, offsetY] of offsets) {
+        const box = boxAt(item, offsetX, offsetY);
+        const padded = inflate(box, padding);
+        const hitsHard =
+          blocked.some((other) => boxesOverlap(padded, other)) ||
+          placed.some((other) => boxesOverlap(padded, other));
+        if (hitsHard) {
+          continue;
+        }
+        if (avoidSoft && softBlocked.some((other) => boxesOverlap(padded, other))) {
+          continue;
+        }
+        return { visible: true, offsetX, offsetY, box };
       }
-    }
+      return null;
+    };
+    chosen = tryOffsets(true) ?? tryOffsets(false);
     if (!chosen && item.pinned) {
       chosen = { visible: true, offsetX: 0, offsetY: 0, box: boxAt(item, 0, 0) };
     }

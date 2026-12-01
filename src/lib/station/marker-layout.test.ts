@@ -67,3 +67,39 @@ describe("layoutStationMarkers preferredSpotOnly", () => {
     expect(placements.get("blocked")?.visible).toBe(false);
   });
 });
+
+describe("layoutStationMarkers softObstacles", () => {
+  it("moves off a place-name box when a free offset exists", () => {
+    // Same geometry as the hard-obstacle move test, but as a soft obstacle.
+    const name = { left: 30, top: 20, right: 110, bottom: 50 };
+    const result = layoutStationMarkers([item("schiphol", 70, 52)], [], {
+      softObstacles: [name],
+    });
+    const placement = result.get("schiphol")!;
+    expect(placement.visible).toBe(true);
+    expect(placement.offsetX !== 0 || placement.offsetY !== 0).toBe(true);
+    expect(
+      boxesOverlap(placement.box, name),
+    ).toBe(false);
+  });
+
+  it("still shows the station when every offset hits a place name", () => {
+    const cover = { left: 0, top: 0, right: 400, bottom: 400 };
+    const result = layoutStationMarkers(
+      [item("schiphol", 100, 100)],
+      [],
+      { softObstacles: [cover] },
+    );
+    expect(result.get("schiphol")?.visible).toBe(true);
+  });
+
+  it("still hides an unpinned station under a hard obstacle", () => {
+    const cover = { left: 0, top: 0, right: 400, bottom: 400 };
+    const result = layoutStationMarkers(
+      [item("other", 100, 100)],
+      [cover],
+      { softObstacles: [cover] },
+    );
+    expect(result.get("other")?.visible).toBe(false);
+  });
+});

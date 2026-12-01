@@ -565,7 +565,18 @@ function keepMarkerClearOfChrome(
   if (point.x < 0 || point.x > width || point.y < 0 || point.y > height) {
     return;
   }
+  // Fully expanded sheet covers almost the whole map; do not try to fit
+  // the pin with padding that MapLibre cannot honour.
+  const app = document.querySelector(".map-first-app");
+  if (app?.getAttribute("data-sheet-snap") === "expanded") {
+    return;
+  }
   const insets = chromeInsetsFor(container);
+  const remainingWidth = width - insets.left - insets.right;
+  const remainingHeight = height - insets.top - insets.bottom;
+  if (remainingWidth < 48 || remainingHeight < 48) {
+    return;
+  }
   const margin = 8;
   if (
     point.x >= insets.left + margin &&
@@ -1204,11 +1215,9 @@ export function RainRadarMap({
     const placeNameObstacles = MAJOR_PLACE_NAMES.map((place) =>
       placeNameScreenBox(place.name, map.project([place.longitude, place.latitude])),
     );
-    const placements = layoutStationMarkers(items, [
-      ...obstacles,
-      ...modelBoxes,
-      ...placeNameObstacles,
-    ]);
+    const placements = layoutStationMarkers(items, [...obstacles, ...modelBoxes], {
+      softObstacles: placeNameObstacles,
+    });
     for (const [id, placement] of placements) {
       const marker = stationMarkersRef.current.get(id);
       const elements = stationMarkerElsRef.current.get(id);

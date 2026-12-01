@@ -170,6 +170,6 @@ describe("stationObservationSummary condition", () => {
     });
     expect(summary.condition).toBe("Bewolkt");
     // 14:00 UTC = 15:00 in Europe/Amsterdam (winter time, CET = UTC+1).
-    expect(summary.conditionTime).toBe("model 15:00");
+    expect(summary.conditionTime).toBe("15:00");
   });
 });

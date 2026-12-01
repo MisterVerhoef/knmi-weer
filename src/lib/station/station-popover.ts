@@ -2,7 +2,6 @@ import {
   formatAmsterdamClock,
   formatIntegerNl,
   formatMmNl,
-  formatModelHourNl,
   formatWindForceNl,
   isWindstil,
   windDirectionToCompass,
@@ -67,7 +66,7 @@ export function stationObservationSummary(
         })()
       : null,
     conditionTime: station.condition?.validTime
-      ? formatModelHourNl(station.condition.validTime)
+      ? formatAmsterdamClock(station.condition.validTime)
       : null,
   };
 }
