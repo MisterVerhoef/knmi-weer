@@ -98,6 +98,7 @@ import type { CloudSample } from "@/lib/clouds/types";
 
 import {
   mountAtmosphereOverlay,
+  removeAtmosphereOverlayDom,
   unmountAtmosphereOverlay,
   updateAtmosphereOverlay,
   type AtmosphereOverlayHandle,
@@ -660,6 +661,8 @@ export function RainRadarMap({
   const terrainOverlayRef = useRef<TerrainOverlayHandle | null>(null);
   const atmosphereOverlayRef = useRef<AtmosphereOverlayHandle | null>(null);
   const atmosphereWantedRef = useRef(false);
+  /** Monotonic mount id: only the latest mount may keep its handle on the map. */
+  const atmosphereMountSeqRef = useRef(0);
   const cloudsOverlayRef = useRef<CloudsOverlayHandle | null>(null);
   const cloudsWantedRef = useRef(false);
   const buildingsWantedRef = useRef(false);
@@ -992,6 +995,7 @@ export function RainRadarMap({
       if (terrainOverlayRef.current) {
         unmountTerrainOverlay(terrainOverlayRef.current);
         terrainOverlayRef.current = null;
+        atmosphereMountSeqRef.current += 1;
         unmountAtmosphereOverlay(atmosphereOverlayRef.current);
         atmosphereOverlayRef.current = null;
         atmosphereWantedRef.current = false;
@@ -1844,9 +1848,14 @@ export function RainRadarMap({
       }
     }
     if (!wanted) {
+      // Invalidate any mount still in flight, then tear the overlay down:
+      // remove the control *and* its holder/canvas from the DOM, so no
+      // stale arrow frame can stay painted over the map.
+      atmosphereMountSeqRef.current += 1;
       setArrowTooltip(null);
       unmountAtmosphereOverlay(atmosphereOverlayRef.current);
       atmosphereOverlayRef.current = null;
+      removeAtmosphereOverlayDom(map);
       return;
     }
     if (atmosphereOverlayRef.current) {
@@ -1857,8 +1866,15 @@ export function RainRadarMap({
       });
       return;
     }
+    const seq = ++atmosphereMountSeqRef.current;
     void mountAtmosphereOverlay(map, samples).then((handle) => {
-      if (!atmosphereWantedRef.current || mapRef.current !== map) {
+      if (
+        seq !== atmosphereMountSeqRef.current ||
+        !atmosphereWantedRef.current ||
+        mapRef.current !== map
+      ) {
+        // A newer mount won, the layer was turned off, or the map was
+        // replaced: this handle must not stay on the map.
         unmountAtmosphereOverlay(handle);
         return;
       }

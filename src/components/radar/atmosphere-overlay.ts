@@ -16,6 +16,10 @@ type DeckOverlay = IControl & {
 export type AtmosphereOverlayHandle = {
   overlay: DeckOverlay;
   map: MaplibreMap;
+  /** The exact deck control element (holder) created for this overlay. */
+  holder: HTMLElement | null;
+  /** Set on unmount: a late placement retry must not re-insert the holder. */
+  detached: boolean;
 };
 
 type DeckModules = {
@@ -95,24 +99,37 @@ function createArrowLayer(
   });
 }
 
-function placeAtmosphereOverlay(map: MaplibreMap): boolean {
+/**
+ * Move this overlay's own holder into the canvas host so the arrow canvas
+ * covers the whole map (the top-left control corner only covers part of it).
+ * Returns true once the holder is a direct child of the canvas host.
+ */
+function placeAtmosphereOverlay(map: MaplibreMap, holder: HTMLElement): boolean {
   const host = map.getCanvasContainer();
-  const holders = map
-    .getContainer()
-    .querySelectorAll<HTMLElement>(".maplibregl-ctrl-top-left .deck-widget-container");
-  const holder = Array.from(holders).find((node) => !node.classList.contains("deck-map-overlay"));
-  if (!holder || !host) {
-    return Boolean(host?.querySelector(":scope > .deck-atmosphere-overlay"));
+  if (!host) {
+    return false;
   }
-  holder.classList.add("deck-map-overlay", "deck-atmosphere-overlay");
-  holder.style.left = "0";
-  holder.style.top = "0";
-  // z-index 1: visually under the station chips (z-index 2) and the place
-  // pin (z-index 3), so a field arrow never slices through a chip.
-  holder.style.zIndex = "1";
-  holder.style.pointerEvents = "none";
-  host.appendChild(holder);
-  return true;
+  if (holder.parentElement !== host) {
+    holder.classList.add("deck-map-overlay", "deck-atmosphere-overlay");
+    holder.style.left = "0";
+    holder.style.top = "0";
+    // z-index 1: visually under the station chips (z-index 2) and the place
+    // pin (z-index 3), so a field arrow never slices through a chip.
+    holder.style.zIndex = "1";
+    holder.style.pointerEvents = "none";
+    host.appendChild(holder);
+  }
+  return holder.parentElement === host;
+}
+
+/** The deck control element added by `map.addControl`: the new holder in the top-left control corner. */
+function addedHolder(map: MaplibreMap, before: Set<Element>): HTMLElement | null {
+  const holders = Array.from(
+    map
+      .getContainer()
+      .querySelectorAll<HTMLElement>(".maplibregl-ctrl-top-left .deck-widget-container"),
+  );
+  return holders.find((node) => !before.has(node)) ?? holders.at(-1) ?? null;
 }
 
 export async function mountAtmosphereOverlay(
@@ -120,23 +137,43 @@ export async function mountAtmosphereOverlay(
   samples: AtmosphereSample[],
 ): Promise<AtmosphereOverlayHandle> {
   const modules = await loadDeckModules();
+  // Snapshot before addControl so we can tell our own holder apart from the
+  // clouds/terrain overlay holders that share the control corner.
+  const before = new Set(
+    Array.from(
+      map
+        .getContainer()
+        .querySelectorAll(".maplibregl-ctrl-top-left .deck-widget-container"),
+    ),
+  );
   const overlay = new modules.MapLibreOverlay({
     interleaved: false,
     layers: samples.length > 0 ? [createArrowLayer(modules, samples)] : [],
   });
   map.addControl(overlay);
-  if (!placeAtmosphereOverlay(map)) {
-    let frames = 0;
-    const retry = () => {
-      if (placeAtmosphereOverlay(map) || frames >= 30) {
-        return;
-      }
-      frames += 1;
-      requestAnimationFrame(retry);
-    };
-    requestAnimationFrame(retry);
+  const holder = addedHolder(map, before);
+  const handle: AtmosphereOverlayHandle = { overlay, map, holder, detached: false };
+  if (holder && placeAtmosphereOverlay(map, holder)) {
+    return handle;
   }
-  return { overlay, map };
+  // The holder was not in the control corner yet (style still swapping):
+  // retry on animation frames, but never after the handle was detached.
+  let frames = 0;
+  const retry = () => {
+    if (handle.detached) {
+      return;
+    }
+    if (holder && placeAtmosphereOverlay(map, holder)) {
+      return;
+    }
+    if (frames >= 30) {
+      return;
+    }
+    frames += 1;
+    requestAnimationFrame(retry);
+  };
+  requestAnimationFrame(retry);
+  return handle;
 }
 
 export async function updateAtmosphereOverlay(
@@ -153,6 +190,8 @@ export function unmountAtmosphereOverlay(handle: AtmosphereOverlayHandle | null)
   if (!handle) {
     return;
   }
+  // Stop a pending placement retry from re-inserting the holder.
+  handle.detached = true;
   try {
     handle.overlay.setProps({ layers: [] });
   } catch {
@@ -160,6 +199,30 @@ export function unmountAtmosphereOverlay(handle: AtmosphereOverlayHandle | null)
   }
   try {
     handle.map.removeControl(handle.overlay);
+  } catch {
+    // map torn down
+  }
+  // removeControl only detaches the holder through deck's onRemove; if that
+  // chain breaks, the arrow canvas would stay painted over the map. Remove
+  // this handle's own holder explicitly, wherever it ended up.
+  try {
+    handle.holder?.remove();
+  } catch {
+    // already detached
+  }
+}
+
+/**
+ * Remove every atmosphere overlay holder (and its canvas) from the map
+ * container. Used when the layer is off: no `.deck-atmosphere-overlay` may
+ * survive, not even one leaked by an earlier race.
+ */
+export function removeAtmosphereOverlayDom(map: MaplibreMap): void {
+  try {
+    map
+      .getContainer()
+      .querySelectorAll(".deck-atmosphere-overlay")
+      .forEach((element) => element.remove());
   } catch {
     // map torn down
   }
