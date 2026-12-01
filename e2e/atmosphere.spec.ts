@@ -154,16 +154,16 @@ test.describe("B4: atmosfeer op hoogte", () => {
     await expect(map(page)).toHaveAttribute("data-atmosphere", "on", { timeout: 15_000 });
     await expect(map(page)).toHaveAttribute("data-atmosphere-ready", "true", { timeout: 15_000 });
     // While on, the deck overlay holder with its canvas sits inside the map.
-    await expect(page.locator(".deck-atmosphere-overlay")).toHaveCount(1);
-    await expect(page.locator(".deck-atmosphere-overlay canvas")).toHaveCount(1);
+    await expect(page.getByTestId("atmosphere-overlay")).toHaveCount(1);
+    await expect(page.getByTestId("atmosphere-overlay").locator("canvas")).toHaveCount(1);
 
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
     // Not only the data attribute: the overlay element and its canvas must
     // be gone from the map (no stale arrow frame left painted).
-    await expect(page.locator(".deck-atmosphere-overlay")).toHaveCount(0);
-    await expect(page.locator(".deck-atmosphere-overlay canvas")).toHaveCount(0);
+    await expect(page.getByTestId("atmosphere-overlay")).toHaveCount(0);
+    await expect(page.getByTestId("atmosphere-overlay").locator("canvas")).toHaveCount(0);
     await expect(map(page).locator(".maplibregl-ctrl-top-left .deck-widget-container")).toHaveCount(0);
 
     if (testInfo.project.name === "mobile-chrome") {
@@ -173,14 +173,14 @@ test.describe("B4: atmosfeer op hoogte", () => {
       await barToggle.click();
       await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute("data-collapsed", "true");
       await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
-      await expect(page.locator(".deck-atmosphere-overlay")).toHaveCount(0);
+      await expect(page.getByTestId("atmosphere-overlay")).toHaveCount(0);
 
       await barToggle.click();
       await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute("data-collapsed", "false");
       await expect(toggle).toHaveAttribute("aria-pressed", "false");
       await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
-      await expect(page.locator(".deck-atmosphere-overlay")).toHaveCount(0);
-      await expect(page.locator(".deck-atmosphere-overlay canvas")).toHaveCount(0);
+      await expect(page.getByTestId("atmosphere-overlay")).toHaveCount(0);
+      await expect(page.getByTestId("atmosphere-overlay").locator("canvas")).toHaveCount(0);
       await expect(map(page).locator(".maplibregl-ctrl-top-left .deck-widget-container")).toHaveCount(0);
     }
   });
@@ -196,13 +196,13 @@ test.describe("B4: atmosfeer op hoogte", () => {
         await toggle.click();
       }
       await expect(map(page)).toHaveAttribute("data-atmosphere-ready", "true", { timeout: 15_000 });
-      await expect(page.locator(".deck-atmosphere-overlay canvas")).toHaveCount(1);
+      await expect(page.getByTestId("atmosphere-overlay").locator("canvas")).toHaveCount(1);
 
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-pressed", "false");
       await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
-      await expect(page.locator(".deck-atmosphere-overlay")).toHaveCount(0);
-      await expect(page.locator(".deck-atmosphere-overlay canvas")).toHaveCount(0);
+      await expect(page.getByTestId("atmosphere-overlay")).toHaveCount(0);
+      await expect(page.getByTestId("atmosphere-overlay").locator("canvas")).toHaveCount(0);
     });
   });
 

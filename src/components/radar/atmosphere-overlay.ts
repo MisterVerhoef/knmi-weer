@@ -109,27 +109,28 @@ function placeAtmosphereOverlay(map: MaplibreMap, holder: HTMLElement): boolean 
   if (!host) {
     return false;
   }
+  // Always tag, even if the holder is already under the canvas host —
+  // otherwise e2e and the unmount sweep cannot find it.
+  holder.classList.add("deck-map-overlay", "deck-atmosphere-overlay");
+  holder.setAttribute("data-testid", "atmosphere-overlay");
+  holder.style.left = "0";
+  holder.style.top = "0";
+  // z-index 1: visually under the station chips (z-index 2) and the place
+  // pin (z-index 3), so a field arrow never slices through a chip.
+  holder.style.zIndex = "1";
+  holder.style.pointerEvents = "none";
   if (holder.parentElement !== host) {
-    holder.classList.add("deck-map-overlay", "deck-atmosphere-overlay");
-    holder.style.left = "0";
-    holder.style.top = "0";
-    // z-index 1: visually under the station chips (z-index 2) and the place
-    // pin (z-index 3), so a field arrow never slices through a chip.
-    holder.style.zIndex = "1";
-    holder.style.pointerEvents = "none";
     host.appendChild(holder);
   }
   return holder.parentElement === host;
 }
 
-/** The deck control element added by `map.addControl`: the new holder in the top-left control corner. */
+/** The deck control element added by `map.addControl` for this overlay only. */
 function addedHolder(map: MaplibreMap, before: Set<Element>): HTMLElement | null {
   const holders = Array.from(
-    map
-      .getContainer()
-      .querySelectorAll<HTMLElement>(".maplibregl-ctrl-top-left .deck-widget-container"),
+    map.getContainer().querySelectorAll<HTMLElement>(".deck-widget-container"),
   );
-  return holders.find((node) => !before.has(node)) ?? holders.at(-1) ?? null;
+  return holders.find((node) => !before.has(node)) ?? null;
 }
 
 export async function mountAtmosphereOverlay(
@@ -151,19 +152,26 @@ export async function mountAtmosphereOverlay(
     layers: samples.length > 0 ? [createArrowLayer(modules, samples)] : [],
   });
   map.addControl(overlay);
-  const holder = addedHolder(map, before);
-  const handle: AtmosphereOverlayHandle = { overlay, map, holder, detached: false };
-  if (holder && placeAtmosphereOverlay(map, holder)) {
+  const handle: AtmosphereOverlayHandle = {
+    overlay,
+    map,
+    holder: addedHolder(map, before),
+    detached: false,
+  };
+  if (handle.holder && placeAtmosphereOverlay(map, handle.holder)) {
     return handle;
   }
-  // The holder was not in the control corner yet (style still swapping):
+  // The holder may appear a frame later (style still swapping):
   // retry on animation frames, but never after the handle was detached.
   let frames = 0;
   const retry = () => {
     if (handle.detached) {
       return;
     }
-    if (holder && placeAtmosphereOverlay(map, holder)) {
+    if (!handle.holder) {
+      handle.holder = addedHolder(map, before);
+    }
+    if (handle.holder && placeAtmosphereOverlay(map, handle.holder)) {
       return;
     }
     if (frames >= 30) {
