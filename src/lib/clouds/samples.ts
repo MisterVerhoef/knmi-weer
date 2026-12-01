@@ -13,14 +13,20 @@ export function cloudsHourIndex(times: string[], atMs: number): number {
   return modelGridHourIndex(times, atMs);
 }
 
+/**
+ * Tiny overlap on each side of a cell so antialiasing does not leave a
+ * hairline crack between neighbouring cells. The cells still tile the
+ * same coarse grid; only the edges overlap slightly.
+ */
+const CLOUD_CELL_OVERLAP = 1.01;
+
 export function cloudCellPolygon(
   longitude: number,
   latitude: number,
   heightM: number,
 ): [number, number, number][] {
-  // Leave a hairline gap so neighbouring cells do not smear together.
-  const dLon = (CLOUDS_STEP_LON / 2) * 0.92;
-  const dLat = (CLOUDS_STEP_LAT / 2) * 0.92;
+  const dLon = (CLOUDS_STEP_LON / 2) * CLOUD_CELL_OVERLAP;
+  const dLat = (CLOUDS_STEP_LAT / 2) * CLOUD_CELL_OVERLAP;
   return [
     [longitude - dLon, latitude - dLat, heightM],
     [longitude + dLon, latitude - dLat, heightM],

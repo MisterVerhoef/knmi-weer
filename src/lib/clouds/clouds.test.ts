@@ -6,6 +6,8 @@ import {
   CLOUD_BANDS,
   CLOUD_HOURLY_FIELDS,
   CLOUDS_MODEL,
+  CLOUDS_STEP_LAT,
+  CLOUDS_STEP_LON,
   DEFAULT_CLOUD_BAND_ID,
   cloudBandById,
   cloudBandCaption,
@@ -15,6 +17,7 @@ import {
   CLOUD_COVER_STOPS,
   CLOUD_MIN_COVER_PCT,
   buildCloudCoverGradient,
+  cloudCellPolygon,
   cloudFillColor,
   cloudSamplesAt,
   cloudsHourIndex,
@@ -159,6 +162,43 @@ describe("cloudSamplesAt", () => {
     const times = ["2026-12-01T10:00:00.000Z", "2026-12-01T11:00:00.000Z"];
     expect(cloudsHourIndex(times, Date.parse("2026-12-01T10:20:00.000Z"))).toBe(0);
     expect(cloudsHourIndex(times, Date.parse("2026-12-01T11:10:00.000Z"))).toBe(1);
+  });
+});
+
+describe("cloudCellPolygon", () => {
+  it("spans the full grid step with only a tiny overlap, so cells leave no seam", () => {
+    const lon = 5.1;
+    const lat = 52.1;
+    const polygon = cloudCellPolygon(lon, lat, 800);
+    expect(polygon).toHaveLength(4);
+    const lons = polygon.map((point) => point[0]);
+    const lats = polygon.map((point) => point[1]);
+    const width = Math.max(...lons) - Math.min(...lons);
+    const height = Math.max(...lats) - Math.min(...lats);
+    // Full step (or slightly more), never the old 0.92 hairline gap.
+    expect(width).toBeGreaterThanOrEqual(CLOUDS_STEP_LON);
+    expect(height).toBeGreaterThanOrEqual(CLOUDS_STEP_LAT);
+    expect(width).toBeLessThan(CLOUDS_STEP_LON * 1.05);
+    expect(height).toBeLessThan(CLOUDS_STEP_LAT * 1.05);
+    // Still centred on the grid point, at the requested height.
+    expect((Math.max(...lons) + Math.min(...lons)) / 2).toBeCloseTo(lon, 10);
+    expect((Math.max(...lats) + Math.min(...lats)) / 2).toBeCloseTo(lat, 10);
+    for (const point of polygon) {
+      expect(point[2]).toBe(800);
+    }
+  });
+
+  it("overlaps its grid neighbours instead of leaving a gap between them", () => {
+    const west = cloudCellPolygon(5.1, 52.1, 0);
+    const east = cloudCellPolygon(5.1 + CLOUDS_STEP_LON, 52.1, 0);
+    const south = cloudCellPolygon(5.1, 52.1, 0);
+    const north = cloudCellPolygon(5.1, 52.1 + CLOUDS_STEP_LAT, 0);
+    const westEastEdge = Math.max(...west.map((point) => point[0]));
+    const eastWestEdge = Math.min(...east.map((point) => point[0]));
+    const southNorthEdge = Math.max(...south.map((point) => point[1]));
+    const northSouthEdge = Math.min(...north.map((point) => point[1]));
+    expect(westEastEdge).toBeGreaterThanOrEqual(eastWestEdge);
+    expect(southNorthEdge).toBeGreaterThanOrEqual(northSouthEdge);
   });
 });
 
