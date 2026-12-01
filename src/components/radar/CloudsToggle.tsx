@@ -1,0 +1,94 @@
+"use client";
+
+import {
+  CLOUD_BANDS,
+  CLOUDS_LABEL,
+  cloudBandById,
+  cloudBandCaption,
+} from "@/lib/clouds/constants";
+import { formatAmsterdamClock } from "@/lib/weather/format";
+
+export type CloudsLayerStatus = "off" | "loading" | "ready" | "unavailable";
+
+type CloudsToggleProps = {
+  on: boolean;
+  status: CloudsLayerStatus;
+  bandId: string;
+  validTime: string | null;
+  onToggle: () => void;
+  onBandChange: (bandId: string) => void;
+  mapFirst?: boolean;
+};
+
+export function CloudsToggle({
+  on,
+  status,
+  bandId,
+  validTime,
+  onToggle,
+  onBandChange,
+  mapFirst,
+}: CloudsToggleProps) {
+  const band = cloudBandById(bandId);
+  const hour = on && status === "ready" && validTime ? formatAmsterdamClock(validTime) : null;
+  const bandCaption = on && status === "ready" && band ? cloudBandCaption(band) : null;
+  const caption = !on
+    ? "Lage, middelhoge of hoge bewolking"
+    : status === "loading"
+      ? "Bewolking laden…"
+      : status === "unavailable"
+        ? "Bewolking tijdelijk niet beschikbaar"
+        : band
+          ? cloudBandCaption(band)
+          : "";
+
+  return (
+    <div
+      className={`cloud-layer flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${mapFirst ? "cloud-layer--map-first" : ""}`}
+      data-testid="cloud-layer"
+    >
+      <button
+        type="button"
+        className="cloud-layer-toggle focus-ring"
+        aria-pressed={on}
+        aria-describedby="cloud-layer-caption"
+        onClick={onToggle}
+        data-testid="clouds-toggle"
+      >
+        <span className="cloud-layer-toggle__check" aria-hidden>
+          ✓
+        </span>
+        <span data-testid="clouds-toggle-label">
+          {CLOUDS_LABEL}
+          {hour ? <span className="tabular-nums"> {hour}</span> : null}
+        </span>
+      </button>
+      <label className="cloud-band-label">
+        <span className="sr-only">Wolklaag</span>
+        <select
+          className="cloud-band-select focus-ring"
+          value={bandId}
+          disabled={!on && status !== "ready"}
+          onChange={(event) => onBandChange(event.target.value)}
+          data-testid="clouds-band"
+          aria-label="Wolklaag: laag, midden of hoog"
+        >
+          {CLOUD_BANDS.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.shortLabel}
+            </option>
+          ))}
+        </select>
+      </label>
+      <span
+        id="cloud-layer-caption"
+        className={`min-w-0 text-[var(--muted)] ${
+          mapFirst ? "max-lg:hidden" : ""
+        } ${bandCaption ? "lg:hidden" : ""}`}
+        data-testid="clouds-caption"
+      >
+        {caption}
+      </span>
+    </div>
+  );
+}

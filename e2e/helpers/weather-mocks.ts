@@ -475,6 +475,65 @@ export const amsterdamSuggestion = {
   type: "woonplaats",
 };
 
+
+export function mockCloudsResponse() {
+  const hourMs = 60 * 60 * 1000;
+  const firstHour = Math.floor(Date.now() / hourMs) * hourMs;
+  const times = [0, 1, 2, 3].map((i) => new Date(firstHour + i * hourMs).toISOString());
+  const bands = [
+    { id: "low", heightM: 800, shortLabel: "Laag", longLabel: "Lage bewolking" },
+    { id: "mid", heightM: 3000, shortLabel: "Midden", longLabel: "Middelhoge bewolking" },
+    { id: "high", heightM: 8000, shortLabel: "Hoog", longLabel: "Hoge bewolking" },
+  ] as const;
+  const points = [];
+  for (let row = 0; row <= 10; row++) {
+    for (let col = 0; col <= 10; col++) {
+      const latitude = Math.round((50.7 + row * 0.3) * 100) / 100;
+      const longitude = Math.round((3.3 + col * 0.4) * 100) / 100;
+      points.push({
+        id: `${latitude.toFixed(2)}_${longitude.toFixed(2)}`,
+        latitude,
+        longitude,
+        bands: {
+          low: { coverPct: times.map((_, i) => 40 + (col % 8) * 5 + i * 2) },
+          mid: { coverPct: times.map((_, i) => 20 + (row % 6) * 8 + i) },
+          high: { coverPct: times.map((_, i) => 10 + ((row + col) % 5) * 10 + i) },
+        },
+      });
+    }
+  }
+  return {
+    times,
+    bands,
+    points,
+    source: {
+      provider: "open-meteo",
+      model: "knmi_harmonie_arome_netherlands",
+      retrievedAt: new Date().toISOString(),
+    },
+  };
+}
+
+export async function registerCloudsMock(
+  page: Page,
+  options: { counter?: { count: number }; status?: number } = {},
+) {
+  await page.route("**/api/clouds", async (route) => {
+    if (options.counter) {
+      options.counter.count += 1;
+    }
+    const status = options.status ?? 200;
+    await route.fulfill({
+      status,
+      contentType: "application/json",
+      body:
+        status === 200
+          ? JSON.stringify(mockCloudsResponse())
+          : JSON.stringify({ error: { code: "upstream_error", message: "x" } }),
+    });
+  });
+}
+
 export async function registerBaselineMocks(page: Page) {
   await Promise.all([
     page.route("**/api/locations?q=*", async (route) => {
@@ -519,6 +578,7 @@ export async function registerBaselineMocks(page: Page) {
     registerStationsMock(page),
     registerModelGridMock(page),
     registerAtmosphereMock(page),
+    registerCloudsMock(page),
     page.route("**/service.pdok.nl/**", async (route) => {
       await route.fulfill({
         status: 200,

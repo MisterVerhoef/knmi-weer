@@ -92,6 +92,7 @@ import { Map3dControl } from "./map-3d-control";
 import { MapRecenterControl } from "./map-recenter-control";
 import { atmosphereArrowSize } from "@/lib/atmosphere/samples";
 import type { AtmosphereSample } from "@/lib/atmosphere/types";
+import type { CloudSample } from "@/lib/clouds/types";
 
 import {
   mountAtmosphereOverlay,
@@ -99,6 +100,12 @@ import {
   updateAtmosphereOverlay,
   type AtmosphereOverlayHandle,
 } from "./atmosphere-overlay";
+import {
+  mountCloudsOverlay,
+  unmountCloudsOverlay,
+  updateCloudsOverlay,
+  type CloudsOverlayHandle,
+} from "./clouds-overlay";
 import {
   mountBuildingsOverlay,
   unmountTerrainOverlay,
@@ -140,6 +147,10 @@ type RainRadarMapProps = {
   onModelZoomHiddenChange?: (hidden: boolean) => void;
   /** Wind/temperature arrows at height for the selected atmosphere level. */
   atmosphereSamples?: AtmosphereSample[];
+  /** Low/mid/high cloud cover cells for the selected band (empty = layer off). */
+  cloudSamples?: CloudSample[];
+  /** Cloud layer toggled on (may still have no visible cells when the sky is clear). */
+  cloudsOn?: boolean;
 };
 
 /** Same extent the previous map's `RADAR_BOUNDS` covered (KNMI radar composite). */
@@ -315,6 +326,7 @@ function stationLayoutPriority(
 /** Stable empty list so effects do not re-run on every render. */
 const NO_MODEL_VALUES: ModelGridValue[] = [];
 const NO_ATMOSPHERE_SAMPLES: AtmosphereSample[] = [];
+const NO_CLOUD_SAMPLES: CloudSample[] = [];
 
 
 /** Extra space around model labels so the grid stays airy. */
@@ -632,6 +644,8 @@ export function RainRadarMap({
   modelValues = NO_MODEL_VALUES,
   onModelZoomHiddenChange,
   atmosphereSamples = NO_ATMOSPHERE_SAMPLES,
+  cloudSamples = NO_CLOUD_SAMPLES,
+  cloudsOn = false,
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
@@ -644,6 +658,8 @@ export function RainRadarMap({
   const terrainOverlayRef = useRef<TerrainOverlayHandle | null>(null);
   const atmosphereOverlayRef = useRef<AtmosphereOverlayHandle | null>(null);
   const atmosphereWantedRef = useRef(false);
+  const cloudsOverlayRef = useRef<CloudsOverlayHandle | null>(null);
+  const cloudsWantedRef = useRef(false);
   const buildingsWantedRef = useRef(false);
   const buildingsTilesetRef = useRef<BuildingsTileset | null>(null);
   const readyTimerRef = useRef(0);
@@ -966,6 +982,9 @@ export function RainRadarMap({
         unmountAtmosphereOverlay(atmosphereOverlayRef.current);
         atmosphereOverlayRef.current = null;
         atmosphereWantedRef.current = false;
+        unmountCloudsOverlay(cloudsOverlayRef.current);
+        cloudsOverlayRef.current = null;
+        cloudsWantedRef.current = false;
       }
       refreshSceneReady(map);
       return;
@@ -1578,6 +1597,10 @@ export function RainRadarMap({
         map.off("zoomstart", handleZoomStart);
         unmountTerrainOverlay(terrainOverlayRef.current);
         terrainOverlayRef.current = null;
+        unmountAtmosphereOverlay(atmosphereOverlayRef.current);
+        atmosphereOverlayRef.current = null;
+        unmountCloudsOverlay(cloudsOverlayRef.current);
+        cloudsOverlayRef.current = null;
         buildingsWantedRef.current = false;
         buildingsTilesetRef.current = null;
         if (readyTimerRef.current) {
@@ -1793,6 +1816,56 @@ export function RainRadarMap({
     });
   }, [mapState, atmosphereSamples]);
 
+  useEffect(() => {
+    const map = mapState;
+    const container = containerRef.current;
+    if (!map) {
+      return;
+    }
+    const samples = cloudSamples;
+    const layerOn = cloudsOn;
+    const wanted = layerOn && samples.length > 0;
+    cloudsWantedRef.current = wanted;
+    if (container) {
+      container.dataset.clouds = layerOn ? "on" : "off";
+      if (!layerOn) {
+        delete container.dataset.cloudsReady;
+      } else if (!wanted) {
+        // Layer on but no cells yet (loading or clear sky): keep flag, no overlay.
+        container.dataset.cloudsReady = samples.length === 0 && layerOn ? "true" : "";
+        if (!container.dataset.cloudsReady) {
+          delete container.dataset.cloudsReady;
+        }
+      }
+    }
+    if (!wanted) {
+      unmountCloudsOverlay(cloudsOverlayRef.current);
+      cloudsOverlayRef.current = null;
+      if (layerOn && containerRef.current) {
+        containerRef.current.dataset.cloudsReady = "true";
+      }
+      return;
+    }
+    if (cloudsOverlayRef.current) {
+      void updateCloudsOverlay(cloudsOverlayRef.current, samples, map3d).then(() => {
+        if (containerRef.current && cloudsWantedRef.current) {
+          containerRef.current.dataset.cloudsReady = "true";
+        }
+      });
+      return;
+    }
+    void mountCloudsOverlay(map, samples, map3d).then((handle) => {
+      if (!cloudsWantedRef.current || mapRef.current !== map) {
+        unmountCloudsOverlay(handle);
+        return;
+      }
+      cloudsOverlayRef.current = handle;
+      if (containerRef.current) {
+        containerRef.current.dataset.cloudsReady = "true";
+      }
+    });
+  }, [mapState, cloudSamples, cloudsOn, map3d]);
+
   // Reflect the selected station on the existing markers (no rebuild).
   // A selection change from outside the map (e.g. "Terug naar dichtstbijzijnde"
   // in the panel) closes a popover that belongs to another station.
@@ -1877,6 +1950,7 @@ export function RainRadarMap({
         "h-[min(55vh,22rem)] w-full overflow-hidden rounded-lg border border-[var(--border)]"
       }
       data-testid="rain-radar-map"
+      data-clouds="off"
       id="map-focus-target"
       tabIndex={-1}
       // role="group" (not "img") so the station marker buttons inside the map

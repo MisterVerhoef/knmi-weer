@@ -264,10 +264,8 @@ body {
     padding: 0.45rem 0.55rem;
   }
 
-  /* Mobile radar bar, three rows: play controls + full clock; slider;
-     legend + model pill; atmosphere pill + height selector. Every control is
-     a 44×44 tap target. DOM order (pill first) is kept for the tab order; the
-     grid only places it visually. */
+  /* Mobile radar bar: play controls; legend + model pill; atmosphere;
+     cloud-cover pill + band. Every control is a 44×44 tap target. */
   .rain-radar-chrome-overlay--map-first {
     border-radius: 0.65rem;
     max-height: min(62vh, 16rem);
@@ -277,7 +275,8 @@ body {
     grid-template-areas:
       "controls controls"
       "legend toggle"
-      "atmosphere atmosphere";
+      "atmosphere atmosphere"
+      "clouds clouds";
     align-items: center;
     column-gap: 0.5rem;
     row-gap: 0.15rem;
@@ -320,12 +319,18 @@ body {
     min-width: 0;
   }
 
+  .rain-radar-chrome-overlay--map-first > .cloud-layer--map-first {
+    grid-area: clouds;
+    min-width: 0;
+  }
+
   /* No model pill (e.g. not rendered): the legend takes the whole row. */
   .rain-radar-chrome-overlay--map-first:not(:has(.model-layer--map-first)) {
     grid-template-areas:
       "controls controls"
       "legend legend"
-      "atmosphere atmosphere";
+      "atmosphere atmosphere"
+      "clouds clouds";
   }
 
   /* Legenda open: both scales (rain + °C) stay in the bar, above the sheet
@@ -350,6 +355,7 @@ body {
     grid-template-areas:
       "controls controls"
       "atmosphere atmosphere"
+      "clouds clouds"
       "toggle toggle"
       "legend legend";
   }
@@ -1523,5 +1529,63 @@ body {
 }
 
 .rain-radar-chrome-overlay--map-first .atmosphere-layer--map-first {
+  flex: 1 1 auto;
+}
+
+
+.cloud-layer-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.cloud-layer-toggle__check {
+  display: none;
+  font-weight: 700;
+}
+
+.cloud-layer-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.cloud-layer-toggle[aria-pressed="true"] .cloud-layer-toggle__check {
+  display: inline;
+}
+
+.cloud-band-select {
+  max-width: 11.5rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+@media (max-width: 1023px) {
+  .cloud-layer--map-first .cloud-layer-toggle,
+  .cloud-layer--map-first .cloud-band-select {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    font-size: 0.75rem;
+  }
+
+  .cloud-layer--map-first .cloud-band-select {
+    max-width: min(11.5rem, 52vw);
+  }
+}
+
+.rain-radar-chrome-overlay--map-first .cloud-layer--map-first {
   flex: 1 1 auto;
 }
