@@ -1,4 +1,4 @@
-import type { ExpressionSpecification, GeoJSONSource, Map as MaplibreMap } from "maplibre-gl";
+import type { GeoJSONSource, Map as MaplibreMap } from "maplibre-gl";
 
 import { WARNING_COLORS } from "@/lib/warnings/constants";
 import type { WarningView } from "@/lib/warnings/types";
@@ -19,6 +19,7 @@ export function warningsToFeatureCollection(warnings: WarningView[]): GeoJSON.Fe
         id: part.id,
         properties: {
           color: part.color,
+          fill: WARNING_COLORS[part.color],
           warningId: warning.id,
         },
         geometry: part.geometry as GeoJSON.Polygon | GeoJSON.MultiPolygon,
@@ -28,48 +29,53 @@ export function warningsToFeatureCollection(warnings: WarningView[]): GeoJSON.Fe
   return { type: "FeatureCollection", features };
 }
 
-function colorMatch(): ExpressionSpecification {
-  return [
-    "match",
-    ["get", "color"],
-    "red",
-    WARNING_COLORS.red,
-    "orange",
-    WARNING_COLORS.orange,
-    WARNING_COLORS.yellow,
-  ] as ExpressionSpecification;
-}
 
 export function syncWarningOverlay(map: MaplibreMap, warnings: WarningView[]): void {
-  if (!map.isStyleLoaded()) {
-    return;
-  }
   const data = warningsToFeatureCollection(warnings);
   const existing = map.getSource(WARNINGS_SOURCE_ID) as GeoJSONSource | undefined;
   if (existing) {
     existing.setData(data);
-    return;
+  } else {
+    map.addSource(WARNINGS_SOURCE_ID, { type: "geojson", data });
   }
-  map.addSource(WARNINGS_SOURCE_ID, { type: "geojson", data });
-  map.addLayer({
-    id: WARNINGS_FILL_LAYER_ID,
-    type: "fill",
-    source: WARNINGS_SOURCE_ID,
-    paint: {
-      "fill-color": colorMatch(),
-      "fill-opacity": 0.32,
-    },
-  });
-  map.addLayer({
-    id: WARNINGS_LINE_LAYER_ID,
-    type: "line",
-    source: WARNINGS_SOURCE_ID,
-    paint: {
-      "line-color": colorMatch(),
-      "line-width": 1.5,
-      "line-opacity": 0.9,
-    },
-  });
+  if (!map.getLayer(WARNINGS_FILL_LAYER_ID)) {
+    map.addLayer({
+      id: WARNINGS_FILL_LAYER_ID,
+      type: "fill",
+      source: WARNINGS_SOURCE_ID,
+      paint: {
+        "fill-color": ["get", "fill"],
+        "fill-opacity": 0.45,
+      },
+    });
+  }
+  if (!map.getLayer(WARNINGS_LINE_LAYER_ID)) {
+    map.addLayer({
+      id: WARNINGS_LINE_LAYER_ID,
+      type: "line",
+      source: WARNINGS_SOURCE_ID,
+      paint: {
+        "line-color": ["get", "fill"],
+        "line-width": 2,
+        "line-opacity": 0.95,
+      },
+    });
+  }
+  raiseWarningOverlay(map);
+}
+
+/** Keep the warning fill above later overlays such as the radar. */
+export function raiseWarningOverlay(map: MaplibreMap): void {
+  try {
+    if (map.getLayer(WARNINGS_FILL_LAYER_ID)) {
+      map.moveLayer(WARNINGS_FILL_LAYER_ID);
+    }
+    if (map.getLayer(WARNINGS_LINE_LAYER_ID)) {
+      map.moveLayer(WARNINGS_LINE_LAYER_ID);
+    }
+  } catch {
+    // Style not ready.
+  }
 }
 
 export function removeWarningOverlay(map: MaplibreMap): void {

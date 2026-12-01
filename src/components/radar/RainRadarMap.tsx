@@ -96,7 +96,12 @@ import type { AtmosphereSample } from "@/lib/atmosphere/types";
 import { cloudSampleAtLngLat } from "@/lib/clouds/samples";
 import type { CloudSample } from "@/lib/clouds/types";
 import type { WarningView } from "@/lib/warnings/types";
-import { removeWarningOverlay, syncWarningOverlay } from "./warnings-overlay";
+import {
+  raiseWarningOverlay,
+  removeWarningOverlay,
+  syncWarningOverlay,
+  WARNINGS_FILL_LAYER_ID,
+} from "./warnings-overlay";
 
 import {
   mountAtmosphereOverlay,
@@ -704,6 +709,7 @@ function ensureRadarSource(
       // Relief shading stays above the radar so slopes remain readable.
       map.getLayer(HILLSHADE_LAYER_ID) ? HILLSHADE_LAYER_ID : undefined,
     );
+    raiseWarningOverlay(map);
     return map.getSource(RADAR_SOURCE_ID) as MaplibreImageSource;
   } catch {
     return null;
@@ -2065,21 +2071,50 @@ export function RainRadarMap({
     if (!map) {
       return;
     }
+    const features = warnings.reduce(
+      (count, warning) => count + warning.parts.filter((part) => part.geometry).length,
+      0,
+    );
     const apply = () => {
-      syncWarningOverlay(map, warnings);
       if (container) {
-        container.dataset.warnings = warnings.length > 0 ? "on" : "off";
+        container.dataset.warningsStyle = map.isStyleLoaded() ? "yes" : "no";
+      }
+      try {
+        syncWarningOverlay(map, warnings);
+        const ready = Boolean(map.getLayer(WARNINGS_FILL_LAYER_ID)) || features === 0;
+        if (container) {
+          container.dataset.warnings = features > 0 && ready ? "on" : features > 0 ? "pending" : "off";
+          container.dataset.warningsFeatures = String(features);
+          container.dataset.warningsLayer = ready ? "ready" : "missing";
+        }
+        return ready;
+      } catch (error) {
+        if (container) {
+          container.dataset.warningsLayer = "error";
+          const message = error instanceof Error ? error.message : "unknown";
+          container.dataset.warningsError = message.slice(0, 80);
+        }
+        return false;
       }
     };
-    if (map.isStyleLoaded()) {
-      apply();
+    const onStyleData = () => {
+      if (apply()) {
+        map.off("styledata", onStyleData);
+        map.off("load", onStyleData);
+      }
+    };
+    if (!apply()) {
+      map.on("load", onStyleData);
+      map.on("styledata", onStyleData);
     }
-    map.on("load", apply);
     return () => {
-      map.off("load", apply);
+      map.off("load", onStyleData);
+      map.off("styledata", onStyleData);
       removeWarningOverlay(map);
       if (container) {
         delete container.dataset.warnings;
+        delete container.dataset.warningsFeatures;
+        delete container.dataset.warningsLayer;
       }
     };
   }, [mapState, warnings]);
