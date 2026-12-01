@@ -1,8 +1,21 @@
 # KNMI Weer
 
-Persoonlijke, niet-commerciële weerwebapp voor **Nederland**. De app gebruikt het KNMI **HARMONIE-AROME** model via [Open-Meteo](https://open-meteo.com/en/docs/knmi-api), niet het generieke `knmi_seamless`-model. Resolutie: **2 km** (`knmi_harmonie_arome_netherlands`).
+Persoonlijke, niet-commerciële weerwebapp voor **Nederland**. De app gebruikt het KNMI **HARMONIE-AROME** model via [Open-Meteo](https://open-meteo.com/en/docs/knmi-api) (2 km, `knmi_harmonie_arome_netherlands`).
 
 **Geen officieel KNMI-product.** KNMI onderschrijft deze app niet. Gebruik is alleen bedoeld voor persoonlijke, niet-commerciële doeleinden.
+
+## Wat je ziet
+
+De **kaart is het hoofdscherm**: PDOK BRT (grijs) met OSM als fallback, KNMI-regenradar (waarneming en nowcast), stationsmetingen en optionele modellagen.
+
+- **Regenradar** via KNMI WMS: de laatste twee uur (meting) en tot twee uur vooruit (nowcast `radar_forecast_2.0a`), een beeld per vijf minuten, afspelen, Nederlandse mm/u-legenda.
+- **Stations** van het KNMI (EDR): temperatuur- of windchips op de kaart, popover en het paneel **Gemeten**. Wind altijd in Beaufort; bij 0 km/u staat er **Windstil** zonder pijl of richting.
+- **Verwachting (model)**: grof HARMONIE-temperatuurraster, gekoppeld aan de radartijdbalk.
+- **3D**: kantelen en draaien, AHN-terrein (PDOK 3D Tiles) vanaf zoom 9, 3D-gebouwen (PDOK) vanaf zoom 14, hillshade die buiten Nederland uitfadet.
+- **Atmosfeer**: wind en temperatuur op hoogte (NL-model 50–300 m, Europe 925–300 hPa). Staat bij een eerste bezoek **uit**; wie de laag aanzet, houdt die aan.
+- **Bewolking**: lage, middelhoge of hoge bewolking als optionele laag (standaard uit), met %-legenda en tooltip.
+
+Op desktop staan Nu, Gemeten en de 48u-verwachting in een zijpaneel; op mobiel in een uitklapbare sheet. Panelen zijn inklapbaar. Weerpictogrammen staan naast de temperaturen.
 
 ## Ontwikkeling
 
@@ -15,37 +28,35 @@ npm run dev
 
 | Script | Doel |
 |--------|------|
-| `npm run lint` | ESLint |
+| `npx eslint src e2e` | ESLint |
 | `npm run typecheck` | TypeScript (`strict`) |
 | `npm run test` | Vitest unit tests |
-| `npm run test:e2e` | Playwright smoke tests |
+| `npm run test:e2e` | Playwright (375 en 1280) |
 | `npm run build` | Productie-build |
 
 ## Omgevingsvariabelen
 
-Kopieer `.env.example` naar `.env.local` voor lokaal werk (optioneel tot latere PR’s).
+Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit committen of naar de client sturen; de eigenaar zet ze in Vercel.
 
 | Variabele | Beschrijving |
 |-----------|----------------|
-| `KNMI_API_KEY` | **Alleen server-side.** KNMI EDR (stationsmetingen). Eigenaar zet deze in Vercel. Nooit committen. Niet gebruiken voor de regenradar. |
-| `KNMI_WMS_API_KEY` | Optioneel, **alleen server-side.** KNMI WMS voor de regenradar (`https://api.dataplatform.knmi.nl/wms/adaguc-server`). Zonder deze variabele valt de radar terug op de anonieme WMS. Dit is een aparte sleutel, niet `KNMI_API_KEY`. Zet hem in Vercel voor Production en Preview. Nooit committen. |
-| `OPEN_METEO_API_KEY` | Optioneel. Open-Meteo Customer API-sleutel voor de server weather-route (`/api/weather`). |
+| `KNMI_API_KEY` | **Alleen server-side.** KNMI EDR (stationsmetingen). Niet gebruiken voor de regenradar. |
+| `KNMI_WMS_API_KEY` | Optioneel, **alleen server-side.** KNMI WMS voor de regenradar. Zonder deze variabele valt de radar terug op de anonieme WMS. |
+| `OPEN_METEO_API_KEY` | Optioneel. Open-Meteo Customer API-sleutel voor de serverroutes (`/api/weather`, modelraster, atmosfeer, bewolking). |
 
-## Databron
+## Databronnen
 
-- Model: `knmi_harmonie_arome_netherlands` (2 km raster, NL), via Open-Meteo.
-- Dataset: [KNMI HARMONIE-AROME op het KNMI Data Platform](https://dataplatform.knmi.nl/dataset/harmonie-arome-cy43-p1-1-0).
-- API-documentatie: [Open-Meteo KNMI API](https://open-meteo.com/en/docs/knmi-api).
+- **HARMONIE-AROME NL (2 km)** via Open-Meteo: actueel weer, 48u-verwachting, modelraster, atmosfeer op 50–300 m, bewolking. [Documentatie](https://open-meteo.com/en/docs/knmi-api). Dataset: [HARMONIE-AROME op het KNMI Data Platform](https://dataplatform.knmi.nl/dataset/harmonie-arome-cy43-p1-1-0).
+- **HARMONIE-AROME Europe (5,5 km)** via Open-Meteo: atmosfeer op drukvlakken (925–300 hPa).
+- **KNMI EDR**: stationsmetingen (`KNMI_API_KEY`).
+- **KNMI WMS / Adaguc**: regenradar en nowcast (`KNMI_WMS_API_KEY` of anoniem).
+- **PDOK**: BRT-ondergrond, locatiezoek, 3D-terrein (AHN) en 3D-gebouwen.
+- **Mapzen** (hillshade, CC BY) voor reliëf buiten de terreinmesh.
 
-## Roadmap (5 PR’s)
+## Gebouwd in fases
 
-1. **Foundation (deze PR)** — Next.js (App Router), Tailwind, NL-startpagina, footer/bronvermelding, CI (lint, typecheck, unit, e2e).
-2. **Server weather route + cache** — Beveiligde server route, caching, nog geen volledige UI.
-3. **Locatiezoeker (PDOK) + “nu”-weer** — Plaats kiezen, actueel weer tonen.
-4. **48-uurs verwachting + foutstaten** — Uitgebreide forecast en nette error handling.
-5. **Dichtstbijzijnde KNMI-station (EDR API)** — `/api/station`, meetwaarden in de UI; `KNMI_API_KEY` alleen server-side in Vercel.
-
-**Fase 2:** regenradar via KNMI WMS (5-minuten neerslag, animatie).
+- **Fase A** — kaart als hoofdscherm (MapLibre), locatiezoek, Nu/Gemeten/48u in paneel of sheet, regenradar, nowcast, stations, modelraster.
+- **Fase B** — 3D-stand, AHN-terrein, 3D-gebouwen, atmosfeer op hoogte, bewolking.
 
 ## Vercel
 

@@ -48,6 +48,8 @@ describe("buildModelGridUrl", () => {
     expect(url.searchParams.get("models")).toBe(WEATHER_MODEL);
     expect(url.searchParams.get("hourly")).toBe("temperature_2m,weather_code,is_day");
     expect(url.searchParams.get("timeformat")).toBe("unixtime");
+    expect(url.searchParams.get("forecast_hours")).toBe("12");
+    expect(url.searchParams.get("past_hours")).toBe("2");
     expect(url.toString().length).toBeLessThan(4000);
   });
 

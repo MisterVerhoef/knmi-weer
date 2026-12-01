@@ -21,6 +21,9 @@ export const MODEL_GRID_STEP_LAT = 0.2;
 /** Hours of forecast per point, so an older cache entry still covers "now". */
 export const MODEL_GRID_FORECAST_HOURS = 12;
 
+/** Past hours so the grid can follow the radar observation window (~−2 u). */
+export const MODEL_GRID_PAST_HOURS = 2;
+
 /** HARMONIE runs hourly; one upstream request per hour at most. */
 export const MODEL_GRID_CACHE_SECONDS = 3600;
 

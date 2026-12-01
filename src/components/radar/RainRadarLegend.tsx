@@ -63,8 +63,8 @@ function LegendClouds({ compact }: { compact?: boolean }) {
         Bewolking (%)
       </span>
       <div
-        className={`w-full rounded-sm border border-[var(--border)] ${compact ? "h-2.5" : "h-3"}`}
-        style={{ background: gradient }}
+        className={`cloud-cover-scale w-full rounded-sm border border-[var(--border)] ${compact ? "h-2.5" : "h-3"}`}
+        style={{ backgroundImage: gradient }}
         role="img"
         aria-label="Kleurlegenda bewolking van 0 tot 100 procent"
       />
@@ -161,10 +161,11 @@ export function RainRadarLegend({ mapFirst, atmosphereOn, cloudsOn }: RainRadarL
         ) : (
           <div className="flex items-center gap-2">
             <div
-              className="rain-radar-legend-strip h-2 min-w-0 flex-1 rounded-sm border border-[var(--border)]"
+              className="rain-radar-legend-strip h-2 w-14 shrink-0 rounded-sm border border-[var(--border)]"
               style={{ background: gradient }}
               role="img"
               aria-hidden
+              data-testid="rain-radar-legend-strip"
             />
             <button
               type="button"

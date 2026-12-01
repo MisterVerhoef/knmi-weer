@@ -41,6 +41,32 @@ describe("layoutStationMarkers", () => {
     expect(boxes.length).toBeLessThan(items.length);
   });
 
+  it("places a nearby lower-priority chip beside its neighbour instead of hiding it", () => {
+    // Berkhout (44×22) and Wijdenes (56×22) at the default NL overview (~10 px apart).
+    const berkhout: MarkerLayoutItem = {
+      id: "berkhout",
+      x: 386,
+      y: 268,
+      width: 44,
+      height: 22,
+      priority: 300_000,
+    };
+    const wijdenes: MarkerLayoutItem = {
+      id: "wijdenes",
+      x: 396,
+      y: 260,
+      width: 56,
+      height: 22,
+      priority: 200_000,
+    };
+    const result = layoutStationMarkers([berkhout, wijdenes], []);
+    expect(result.get("berkhout")?.visible).toBe(true);
+    expect(result.get("wijdenes")?.visible).toBe(true);
+    expect(
+      boxesOverlap(result.get("berkhout")!.box, result.get("wijdenes")!.box),
+    ).toBe(false);
+  });
+
   it("always shows a pinned (selected) marker", () => {
     const obstacle = { left: 0, top: 0, right: 400, bottom: 400 };
     const result = layoutStationMarkers(
@@ -65,5 +91,41 @@ describe("layoutStationMarkers preferredSpotOnly", () => {
     );
     expect(placements.get("free")).toMatchObject({ visible: true, offsetX: 0, offsetY: 0 });
     expect(placements.get("blocked")?.visible).toBe(false);
+  });
+});
+
+describe("layoutStationMarkers softObstacles", () => {
+  it("moves off a place-name box when a free offset exists", () => {
+    // Same geometry as the hard-obstacle move test, but as a soft obstacle.
+    const name = { left: 30, top: 20, right: 110, bottom: 50 };
+    const result = layoutStationMarkers([item("schiphol", 70, 52)], [], {
+      softObstacles: [name],
+    });
+    const placement = result.get("schiphol")!;
+    expect(placement.visible).toBe(true);
+    expect(placement.offsetX !== 0 || placement.offsetY !== 0).toBe(true);
+    expect(
+      boxesOverlap(placement.box, name),
+    ).toBe(false);
+  });
+
+  it("still shows the station when every offset hits a place name", () => {
+    const cover = { left: 0, top: 0, right: 400, bottom: 400 };
+    const result = layoutStationMarkers(
+      [item("schiphol", 100, 100)],
+      [],
+      { softObstacles: [cover] },
+    );
+    expect(result.get("schiphol")?.visible).toBe(true);
+  });
+
+  it("still hides an unpinned station under a hard obstacle", () => {
+    const cover = { left: 0, top: 0, right: 400, bottom: 400 };
+    const result = layoutStationMarkers(
+      [item("other", 100, 100)],
+      [cover],
+      { softObstacles: [cover] },
+    );
+    expect(result.get("other")?.visible).toBe(false);
   });
 });

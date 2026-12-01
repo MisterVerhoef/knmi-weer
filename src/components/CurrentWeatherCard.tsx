@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 
 import {
-  formatBeaufortLongNl,
   formatIntegerNl,
   formatMmNl,
   formatPercentNl,
   formatUpdatedClock,
+  formatWindForceNl,
+  isWindstil,
   windDirectionToCompass,
 } from "@/lib/weather/format";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
@@ -32,7 +33,8 @@ export function CurrentWeatherCard({
   const { current } = forecast;
   const temp = formatIntegerNl(current.temperature2m);
   const precip = formatMmNl(current.precipitation);
-  const wind = formatBeaufortLongNl(current.windSpeed10m);
+  const wind = formatWindForceNl(current.windSpeed10m);
+  const calm = isWindstil(current.windSpeed10m);
   const compass = windDirectionToCompass(current.windDirection10m);
   const updated = formatUpdatedClock(current.time);
   const weather = describeWeather(current.weatherCode);
@@ -85,13 +87,13 @@ export function CurrentWeatherCard({
           label="Wind"
           value={
             <span className="inline-flex items-center gap-2">
-              <IconWindArrow
-                className="text-[var(--accent)]"
-                directionDeg={current.windDirection10m}
-              />
-              <span>
-                {wind} · {compass}
-              </span>
+              {calm ? null : (
+                <IconWindArrow
+                  className="text-[var(--accent)]"
+                  directionDeg={current.windDirection10m}
+                />
+              )}
+              <span>{calm ? wind : `${wind} · ${compass}`}</span>
             </span>
           }
         />

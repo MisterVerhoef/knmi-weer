@@ -43,7 +43,7 @@ export const MAJOR_PLACE_NAMES: ReadonlyArray<{ name: string; latitude: number; 
 type Point = { x: number; y: number };
 
 /** Approximate on-screen box of a basemap place name (centred on the place). */
-function placeNameBox(name: string, at: Point) {
+export function placeNameScreenBox(name: string, at: Point) {
   const halfWidth = name.length * 3.6 + 4;
   return { left: at.x - halfWidth, right: at.x + halfWidth, top: at.y - 9, bottom: at.y + 9 };
 }
@@ -65,7 +65,7 @@ export function labelHitsPlaceName(
     bottom: labelAt.y,
   };
   return places.some(({ name, at }) => {
-    const box = placeNameBox(name, at);
+    const box = placeNameScreenBox(name, at);
     return label.left < box.right && box.left < label.right && label.top < box.bottom && box.top < label.bottom;
   });
 }

@@ -39,6 +39,11 @@ export type MarkerLayoutOptions = {
   gap?: number;
   /** Only try the preferred spot (no sideways moves), e.g. for a regular grid. */
   preferredSpotOnly?: boolean;
+  /**
+   * Avoided when a free offset exists (e.g. basemap place names), but never
+   * a reason to hide a station. Hard `obstacles` still hide unpinned markers.
+   */
+  softObstacles?: Box[];
 };
 
 export function boxesOverlap(a: Box, b: Box): boolean {
@@ -59,15 +64,26 @@ function candidateOffsets(item: MarkerLayoutItem, gap: number): [number, number]
   const { width: w, height: h } = item;
   const sideY = h / 2; // vertically centred on the point
   const sideX = w / 2 + gap;
+  const farX = w + gap;
+  const farY = h + gap;
   return [
     [0, 0], // above
     [-sideX, sideY], // left
     [sideX, sideY], // right
-    [0, h + gap], // below
+    [0, farY], // below
     [-sideX, 0], // upper left
     [sideX, 0], // upper right
-    [-sideX, h + gap], // lower left
-    [sideX, h + gap], // lower right
+    [-sideX, farY], // lower left
+    [sideX, farY], // lower right
+    // Second ring: sit fully beside a nearby chip (e.g. Wijdenes next to
+    // Berkhout at the default NL overview zoom).
+    [-farX, sideY],
+    [farX, sideY],
+    [-farX, 0],
+    [farX, 0],
+    [0, 2 * farY],
+    [-farX, farY],
+    [farX, farY],
   ];
 }
 
@@ -87,6 +103,7 @@ export function layoutStationMarkers(
   const placed: Box[] = [];
   const result = new Map<string, MarkerPlacement>();
   const blocked = obstacles.map((box) => inflate(box, padding));
+  const softBlocked = (options.softObstacles ?? []).map((box) => inflate(box, padding));
 
   const ordered = [...items].sort((a, b) => {
     if (Boolean(a.pinned) !== Boolean(b.pinned)) {
@@ -103,17 +120,24 @@ export function layoutStationMarkers(
     const offsets: [number, number][] = options.preferredSpotOnly
       ? [[0, 0]]
       : candidateOffsets(item, gap);
-    for (const [offsetX, offsetY] of offsets) {
-      const box = boxAt(item, offsetX, offsetY);
-      const padded = inflate(box, padding);
-      const free =
-        !blocked.some((other) => boxesOverlap(padded, other)) &&
-        !placed.some((other) => boxesOverlap(padded, other));
-      if (free) {
-        chosen = { visible: true, offsetX, offsetY, box };
-        break;
+    const tryOffsets = (avoidSoft: boolean): MarkerPlacement | null => {
+      for (const [offsetX, offsetY] of offsets) {
+        const box = boxAt(item, offsetX, offsetY);
+        const padded = inflate(box, padding);
+        const hitsHard =
+          blocked.some((other) => boxesOverlap(padded, other)) ||
+          placed.some((other) => boxesOverlap(padded, other));
+        if (hitsHard) {
+          continue;
+        }
+        if (avoidSoft && softBlocked.some((other) => boxesOverlap(padded, other))) {
+          continue;
+        }
+        return { visible: true, offsetX, offsetY, box };
       }
-    }
+      return null;
+    };
+    chosen = tryOffsets(true) ?? tryOffsets(false);
     if (!chosen && item.pinned) {
       chosen = { visible: true, offsetX: 0, offsetY: 0, box: boxAt(item, 0, 0) };
     }

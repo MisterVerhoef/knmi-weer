@@ -59,7 +59,7 @@ import {
   MODEL_GRID_STEP_LON,
 } from "@/lib/model-grid/constants";
 import { modelGridLabel, modelGridStride, thinModelGrid } from "@/lib/model-grid/grid";
-import { labelHitsPlaceName, MAJOR_PLACE_NAMES } from "@/lib/model-grid/place-names";
+import { labelHitsPlaceName, MAJOR_PLACE_NAMES, placeNameScreenBox } from "@/lib/model-grid/place-names";
 import type { ModelGridValue } from "@/lib/model-grid/types";
 import {
   describeWeather,
@@ -512,6 +512,96 @@ function panToMarkerIfOutsideView(
     // Keep the current zoom, just centre on the marker (plain re-centre).
     map.easeTo({ center: [longitude, latitude], duration: 400 });
   }
+}
+
+/** How far the search card, radar bar and sheet overlap this map canvas. */
+function chromeInsetsFor(container: HTMLElement): {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+} {
+  const mapRect = container.getBoundingClientRect();
+  const header = document.querySelector("[data-testid='map-search-overlay']");
+  let top = 0;
+  if (header instanceof HTMLElement && header.getClientRects().length > 0) {
+    const box = header.getBoundingClientRect();
+    top = Math.max(0, box.bottom - mapRect.top);
+  }
+  let bottomTop = mapRect.bottom;
+  for (const testid of ["rain-radar-chrome", "weather-bottom-sheet"]) {
+    const el = document.querySelector(`[data-testid='${testid}']`);
+    if (!(el instanceof HTMLElement) || el.getClientRects().length === 0) {
+      continue;
+    }
+    const box = el.getBoundingClientRect();
+    if (box.top < bottomTop && box.bottom > mapRect.top) {
+      bottomTop = box.top;
+    }
+  }
+  return {
+    top: Math.round(top),
+    right: 12,
+    bottom: Math.round(Math.max(0, mapRect.bottom - bottomTop)),
+    left: 12,
+  };
+}
+
+/**
+ * If the place marker is still on the canvas but hidden under the radar bar
+ * or the search card (e.g. after opening the legend on 375), nudge the view
+ * so the pin sits in the remaining map. Does not run when the user has
+ * panned the pin off the canvas.
+ */
+function keepMarkerClearOfChrome(
+  map: MaplibreMap,
+  container: HTMLElement,
+  latitude: number,
+  longitude: number,
+): void {
+  const point = map.project([longitude, latitude]);
+  const width = container.clientWidth;
+  const height = container.clientHeight;
+  if (point.x < 0 || point.x > width || point.y < 0 || point.y > height) {
+    return;
+  }
+  // Fully expanded sheet covers almost the whole map; do not try to fit
+  // the pin into a hole that is too small for MapLibre.
+  const app = document.querySelector(".map-first-app");
+  if (app?.getAttribute("data-sheet-snap") === "expanded") {
+    return;
+  }
+  const insets = chromeInsetsFor(container);
+  const remainingWidth = width - insets.left - insets.right;
+  const remainingHeight = height - insets.top - insets.bottom;
+  if (remainingWidth < 48 || remainingHeight < 48) {
+    return;
+  }
+  const margin = 8;
+  const minX = insets.left + margin;
+  const maxX = width - insets.right - margin;
+  const minY = insets.top + margin;
+  const maxY = height - insets.bottom - margin;
+  let dx = 0;
+  let dy = 0;
+  if (point.x < minX) {
+    dx = point.x - minX;
+  } else if (point.x > maxX) {
+    dx = point.x - maxX;
+  }
+  if (point.y < minY) {
+    dy = point.y - minY;
+  } else if (point.y > maxY) {
+    dy = point.y - maxY;
+  }
+  if (dx === 0 && dy === 0) {
+    return;
+  }
+  // Pan only — keep the zoom, so stations just outside the current view
+  // (e.g. Wijdenes north of Amsterdam) stay on the map.
+  const camera = map.project(map.getCenter());
+  const next = map.unproject([camera.x + dx, camera.y + dy]);
+  map.easeTo({ center: [next.lng, next.lat], duration: 400 });
 }
 
 /**
@@ -1133,7 +1223,12 @@ export function RainRadarMap({
       }
     }
 
-    const placements = layoutStationMarkers(items, [...obstacles, ...modelBoxes]);
+    const placeNameObstacles = MAJOR_PLACE_NAMES.map((place) =>
+      placeNameScreenBox(place.name, map.project([place.longitude, place.latitude])),
+    );
+    const placements = layoutStationMarkers(items, [...obstacles, ...modelBoxes], {
+      softObstacles: placeNameObstacles,
+    });
     for (const [id, placement] of placements) {
       const marker = stationMarkersRef.current.get(id);
       const elements = stationMarkerElsRef.current.get(id);
@@ -1814,6 +1909,28 @@ export function RainRadarMap({
       });
     });
   }, [mapState, layoutEpoch, fitPadding, preferNlFill]);
+
+  useEffect(() => {
+    const map = mapState;
+    const container = containerRef.current;
+    if (!map || !container || !placeNameRef.current) {
+      return;
+    }
+    const sync = () => {
+      keepMarkerClearOfChrome(map, container, latitude, longitude);
+    };
+    const id = window.requestAnimationFrame(sync);
+    const observer = new ResizeObserver(() => sync());
+    observer.observe(container);
+    const chrome = document.querySelector("[data-testid='rain-radar-chrome']");
+    if (chrome) {
+      observer.observe(chrome);
+    }
+    return () => {
+      window.cancelAnimationFrame(id);
+      observer.disconnect();
+    };
+  }, [mapState, layoutEpoch, latitude, longitude, placeName]);
 
   // New station list (or first arrival): update refs and re-sync the markers
   // that are inside the view. Panning/zooming never triggers this.

@@ -7,8 +7,9 @@ import {
   takeNextHours,
 } from "@/lib/weather/hourly";
 import {
-  formatBeaufortLongNl,
-  formatBeaufortNl,
+  formatWindForceNl,
+  formatWindForceShortNl,
+  isWindstil,
   formatIntegerNl,
   formatMmNl,
   formatPercentNl,
@@ -258,12 +259,13 @@ function HourTableRow({
 }) {
   const weather = describeWeather(hour.weatherCode);
   const precip = formatMmNl(hour.precipitation);
-  const bft = formatBeaufortNl(hour.windSpeed10m);
-  const bftLong = formatBeaufortLongNl(hour.windSpeed10m);
+  const calm = isWindstil(hour.windSpeed10m);
+  const bft = formatWindForceShortNl(hour.windSpeed10m);
+  const bftLong = formatWindForceNl(hour.windSpeed10m);
   const compass = windDirectionToCompass(hour.windDirection10m);
   const hasRain = hour.precipitation > 0;
 
-  const windTitle = `${bftLong} · ${compass}`;
+  const windTitle = calm ? "Windstil" : `${bftLong} · ${compass}`;
 
   return (
     <tr className="border-b border-[var(--border)]/70">
@@ -303,22 +305,24 @@ function HourTableRow({
       <td className="py-2 pr-3">
         {panelLayout ? (
           <span className="forecast-panel-wind" title={windTitle}>
-            <IconWindArrow
-              className="shrink-0 text-[var(--accent)]"
-              directionDeg={hour.windDirection10m}
-            />
-            <span className="tabular-nums">
-              {bft}
-            </span>
+            {calm ? null : (
+              <IconWindArrow
+                className="shrink-0 text-[var(--accent)]"
+                directionDeg={hour.windDirection10m}
+              />
+            )}
+            <span className="tabular-nums">{bft}</span>
           </span>
         ) : (
           <span className="inline-flex items-center gap-1.5">
-            <IconWindArrow
-              className="shrink-0 text-[var(--accent)]"
-              directionDeg={hour.windDirection10m}
-            />
+            {calm ? null : (
+              <IconWindArrow
+                className="shrink-0 text-[var(--accent)]"
+                directionDeg={hour.windDirection10m}
+              />
+            )}
             <span className="tabular-nums">
-              {bftLong} · {compass}
+              {calm ? bftLong : `${bftLong} · ${compass}`}
             </span>
           </span>
         )}
@@ -338,7 +342,10 @@ function HourCard({
   const weather = describeWeather(hour.weatherCode);
   const precip = formatMmNl(hour.precipitation);
   const hasRain = hour.precipitation > 0;
-  const windLabel = `${formatBeaufortLongNl(hour.windSpeed10m)} · ${windDirectionToCompass(hour.windDirection10m)}`;
+  const calm = isWindstil(hour.windSpeed10m);
+  const windLabel = calm
+    ? "Windstil"
+    : `${formatWindForceNl(hour.windSpeed10m)} · ${windDirectionToCompass(hour.windDirection10m)}`;
 
   return (
     <article
@@ -365,11 +372,13 @@ function HourCard({
         title={windLabel}
         data-testid="forecast-hour-card-wind"
       >
-        <IconWindArrow
-          className="shrink-0 text-[var(--accent)]"
-          directionDeg={hour.windDirection10m}
-        />
-        <span aria-hidden>{formatBeaufortNl(hour.windSpeed10m)}</span>
+        {calm ? null : (
+          <IconWindArrow
+            className="shrink-0 text-[var(--accent)]"
+            directionDeg={hour.windDirection10m}
+          />
+        )}
+        <span aria-hidden>{formatWindForceShortNl(hour.windSpeed10m)}</span>
         <span className="sr-only">Wind {windLabel}</span>
       </p>
     </article>

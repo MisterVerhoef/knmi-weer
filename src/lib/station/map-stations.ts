@@ -2,10 +2,11 @@ import { STATION_COLLECTION } from "./constants";
 import { haversineDistanceKm } from "./haversine";
 import type { MapStation, StationObservation, StationObservationResponse } from "./types";
 import {
-  formatBeaufortLongNl,
-  formatBeaufortNl,
   formatIntegerNl,
   formatTempIntegerNl,
+  formatWindForceNl,
+  formatWindForceShortNl,
+  isWindstil,
   windArrowTowardsDeg,
 } from "@/lib/weather/format";
 import { weatherConditionText } from "@/lib/weather/weather-code";
@@ -60,7 +61,7 @@ export function stationMarkerLabel(station: MapStation): string {
     }
   }
   if (observation.windSpeed10mKmh !== undefined) {
-    parts.push(`wind ${formatBeaufortLongNl(observation.windSpeed10mKmh)}`);
+    parts.push(`wind ${formatWindForceNl(observation.windSpeed10mKmh)}`);
   }
 
   if (parts.length === 0) {
@@ -177,7 +178,7 @@ export const WIND_ONLY_NOTE = "Dit station meet alleen wind";
 /** Marker wind text, e.g. "Bft 3". */
 export function stationMarkerWindText(observation: StationObservation): string {
   return isNumber(observation.windSpeed10mKmh)
-    ? formatBeaufortNl(observation.windSpeed10mKmh)
+    ? formatWindForceShortNl(observation.windSpeed10mKmh)
     : "";
 }
 
@@ -189,6 +190,9 @@ export function stationMarkerWindText(observation: StationObservation): string {
  */
 export function windArrowRotation(observation: StationObservation): number | null {
   if (!isNumber(observation.windDirectionDeg)) {
+    return null;
+  }
+  if (isNumber(observation.windSpeed10mKmh) && isWindstil(observation.windSpeed10mKmh)) {
     return null;
   }
   return Math.round(windArrowTowardsDeg(observation.windDirectionDeg));

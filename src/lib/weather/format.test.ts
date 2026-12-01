@@ -20,6 +20,10 @@ import {
   beaufortDescriptionNl,
   formatBeaufortLongNl,
   formatBeaufortNl,
+  isWindstil,
+  formatWindForceNl,
+  formatWindForceShortNl,
+  formatModelHourNl,
 } from "./format";
 
 describe("windSpeedToBeaufort", () => {
@@ -162,5 +166,21 @@ describe("Beaufort-weergave", () => {
   it("formatteert kort en lang", () => {
     expect(formatBeaufortNl(25)).toBe("Bft 4");
     expect(formatBeaufortLongNl(25)).toBe("Bft 4 (matig)");
+  });
+
+  it("toont Windstil zonder richting bij 0 km/u", () => {
+    expect(isWindstil(0)).toBe(true);
+    expect(isWindstil(0.4)).toBe(true);
+    expect(isWindstil(1)).toBe(false);
+    expect(formatWindForceNl(0)).toBe("Windstil");
+    expect(formatWindForceShortNl(0.4)).toBe("Windstil");
+    expect(formatWindForceNl(25)).toBe("Bft 4 (matig)");
+    expect(formatWindForceShortNl(25)).toBe("Bft 4");
+  });
+});
+
+describe("formatModelHourNl", () => {
+  it("labelt een modeluur, niet als tijd op de radarbalk", () => {
+    expect(formatModelHourNl("2026-12-01T13:00:00.000Z")).toBe("model 14:00");
   });
 });

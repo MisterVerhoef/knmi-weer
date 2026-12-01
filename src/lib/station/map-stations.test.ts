@@ -217,6 +217,10 @@ describe("wind-only stations", () => {
     expect(stationMarkerWindText(windOnly)).toBe("Bft 3");
     expect(windArrowRotation(windOnly)).toBe(315);
     expect(windArrowRotation({ time: "t", windSpeed10mKmh: 3 })).toBeNull();
+    expect(
+      windArrowRotation({ time: "t", windSpeed10mKmh: 0, windDirectionDeg: 180 }),
+    ).toBeNull();
+    expect(stationMarkerWindText({ time: "t", windSpeed10mKmh: 0 })).toBe("Windstil");
   });
   it("rotates the chip arrow to the 'towards' bearing (225° ZW → 45° NO)", () => {
     expect(
