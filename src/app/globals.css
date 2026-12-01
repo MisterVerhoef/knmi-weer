@@ -14,6 +14,9 @@
   /* Radar timeline: observation tint = accent, forecast tint = amber. */
   --radar-timeline-obs: #0066a1;
   --radar-timeline-forecast: #b45309;
+  --warning-yellow: #F6C51B;
+  --warning-orange: #E87722;
+  --warning-red: #C31F1F;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -30,6 +33,9 @@
     --stale-fg: #e4b85c;
     --radar-timeline-obs: #4da3d9;
     --radar-timeline-forecast: #fbbf24;
+    --warning-yellow: #F6C51B;
+    --warning-orange: #F0923A;
+    --warning-red: #E05656;
   }
 
   /* C1: in dark mode the translucent cloud-cover rgba steps fade into the
@@ -1709,4 +1715,19 @@ body {
 
 .rain-radar-chrome-overlay--map-first .cloud-layer--map-first {
   flex: 1 1 auto;
+}
+
+.weather-warning-badge--yellow {
+  background: var(--warning-yellow);
+  color: #1a2332;
+}
+
+.weather-warning-badge--orange {
+  background: var(--warning-orange);
+  color: #1a1408;
+}
+
+.weather-warning-badge--red {
+  background: var(--warning-red);
+  color: #fff;
 }

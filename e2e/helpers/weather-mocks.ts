@@ -534,6 +534,136 @@ export async function registerCloudsMock(
   });
 }
 
+export const emptyWarningsResponse = {
+  status: "ok" as const,
+  warnings: [],
+  source: {
+    provider: "knmi-public-weather-warnings" as const,
+    retrievedAt: new Date().toISOString(),
+    generatedAt: "2026-12-01T16:00:00Z",
+  },
+};
+
+/** An Actual code-yellow wind warning over Noord-Holland, including Amsterdam. */
+export function mockActiveWarningsResponse() {
+  const onset = "2026-12-01T17:00:00Z";
+  const expires = "2026-12-02T05:00:00Z";
+  return {
+    status: "ok" as const,
+    warnings: [
+      {
+        id: "set-wind-1",
+        type: "warning" as const,
+        phenomenon: "Wind",
+        phenomenonNl: "Windstoten",
+        onset,
+        expires,
+        headline: "Code geel voor windstoten",
+        description: "Vanavond en vannacht zware windstoten in het noordwesten.",
+        detailedDescription: "In Noord-Holland zijn windstoten tot 90 km/u mogelijk.",
+        impact: "Schade aan bomen en voorwerpen mogelijk.",
+        instruction: "Zet losse voorwerpen binnen of vast.",
+        parts: [
+          {
+            id: "part-nh-1",
+            color: "yellow" as const,
+            severity: "Moderate" as const,
+            areaDescription: "Noord-Holland",
+            onset,
+            expires,
+            probabilityRange: "60-90",
+            // Vereenvoudigde vorm van de provincie Noord-Holland (geen rechthoek):
+            // vasteland + Texel als MultiPolygon, [lon, lat], ring gesloten.
+            geometry: {
+              type: "MultiPolygon" as const,
+              coordinates: [
+                [
+                  [
+                    [4.74, 52.97], // Den Helder (kop van Noord-Holland)
+                    [4.71, 52.89],
+                    [4.67, 52.8],
+                    [4.64, 52.66], // Bergen aan Zee
+                    [4.62, 52.55], // Egmond aan Zee
+                    [4.58, 52.5],
+                    [4.56, 52.46], // IJmuiden
+                    [4.51, 52.4], // kust richting Zandvoort
+                    [4.47, 52.36], // kustgrens met Zuid-Holland
+                    [4.6, 52.33], // ten zuiden van Haarlem
+                    [4.75, 52.3], // ten zuiden van Hoofddorp
+                    [4.88, 52.33],
+                    [5.0, 52.35],
+                    [5.05, 52.3], // Amstel / Amsterdam-Rijnkanaal
+                    [5.1, 52.27],
+                    [5.22, 52.15], // ten zuiden van het Gooi (Hilversum valt erin)
+                    [5.3, 52.16],
+                    [5.33, 52.25], // Gooimeer
+                    [5.28, 52.33], // Muiden / westoever IJmeer
+                    [5.15, 52.38], // dwars over het IJmeer (Flevoland valt erbuiten)
+                    [5.25, 52.45], // westoever Markermeer
+                    [5.3, 52.52],
+                    [5.22, 52.58],
+                    [5.12, 52.66], // Hoorn
+                    [5.18, 52.68],
+                    [5.33, 52.69], // uitstulping Enkhuizen
+                    [5.21, 52.77],
+                    [5.1, 52.78], // Medemblik
+                    [5.06, 52.86],
+                    [5.04, 52.93], // Den Oever
+                    [4.95, 52.98],
+                    [4.85, 53.0],
+                    [4.74, 52.97], // ring sluiten
+                  ],
+                ],
+                [
+                  [
+                    [4.72, 53.05], // Texel
+                    [4.78, 53.0],
+                    [4.88, 53.02],
+                    [4.94, 53.08],
+                    [4.9, 53.15],
+                    [4.8, 53.18],
+                    [4.72, 53.15],
+                    [4.69, 53.1],
+                    [4.72, 53.05], // ring sluiten
+                  ],
+                ],
+              ],
+            },
+          },
+        ],
+      },
+    ],
+    source: {
+      provider: "knmi-public-weather-warnings" as const,
+      retrievedAt: new Date().toISOString(),
+      generatedAt: "2026-12-01T16:05:00Z",
+    },
+  };
+}
+
+export const unavailableWarningsResponse = {
+  status: "unavailable" as const,
+  warnings: [],
+  source: {
+    provider: "knmi-public-weather-warnings" as const,
+    retrievedAt: new Date().toISOString(),
+    generatedAt: null,
+  },
+};
+
+export async function registerWarningsMock(
+  page: Page,
+  body: unknown = emptyWarningsResponse,
+) {
+  await page.route("**/api/warnings", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+}
+
 export async function registerBaselineMocks(page: Page) {
   await Promise.all([
     page.route("**/api/locations?q=*", async (route) => {
@@ -579,6 +709,7 @@ export async function registerBaselineMocks(page: Page) {
     registerModelGridMock(page),
     registerAtmosphereMock(page),
     registerCloudsMock(page),
+    registerWarningsMock(page),
     page.route("**/service.pdok.nl/**", async (route) => {
       await route.fulfill({
         status: 200,
@@ -623,8 +754,14 @@ export async function registerTerrainTilesetMock(
   });
 }
 
-export async function openAmsterdamOnMap(page: Page) {
+export async function openAmsterdamOnMap(
+  page: Page,
+  options: { warnings?: unknown } = {},
+) {
   await registerBaselineMocks(page);
+  if (options.warnings !== undefined) {
+    await registerWarningsMock(page, options.warnings);
+  }
   await page.route("**/api/radar/times", async (route) => {
     await route.fulfill({
       status: 200,

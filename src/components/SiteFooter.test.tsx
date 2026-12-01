@@ -7,6 +7,7 @@ import {
   footerMeasurementsText,
   footerRadarText,
   footerSourceText,
+  footerWarningsText,
 } from "./SiteFooter";
 
 describe("SiteFooter", () => {
@@ -16,6 +17,7 @@ describe("SiteFooter", () => {
     expect(footer.textContent).toContain(footerSourceText);
     expect(footer.textContent).toContain(footerMeasurementsText);
     expect(footer.textContent).toContain(footerRadarText);
+    expect(footer.textContent).toContain(footerWarningsText);
     expect(screen.getByTestId("disclaimer").textContent).toContain(
       disclaimerText,
     );

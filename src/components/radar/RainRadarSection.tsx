@@ -43,6 +43,7 @@ import {
   parseCloudsResponse,
 } from "@/lib/clouds/samples";
 import type { CloudSample, CloudsResponse } from "@/lib/clouds/types";
+import type { WarningView } from "@/lib/warnings/types";
 import {
   modelGridHourIndex,
   modelGridSummary,
@@ -77,6 +78,7 @@ type RainRadarSectionProps = {
   selectedStationId?: string | null;
   /** Called with source.retrievedAt after each successful /api/stations fetch. */
   onStationsLoaded?: (data: StationsResponse) => void;
+  warnings?: WarningView[];
 };
 
 type RadarLoadState =
@@ -160,6 +162,7 @@ export function RainRadarSection({
   onStationSelect,
   selectedStationId,
   onStationsLoaded,
+  warnings = [],
 }: RainRadarSectionProps) {
   const [loadState, setLoadState] = useState<RadarLoadState>({ status: "idle" });
   const [index, setIndex] = useState(0);
@@ -1041,6 +1044,7 @@ export function RainRadarSection({
         atmosphereSamples={atmosphereSamples}
         cloudSamples={cloudSamples}
         cloudsOn={cloudsOn}
+        warnings={warnings}
         onModelZoomHiddenChange={setModelZoomHidden}
         selectedStationId={selectedStationId}
         onStationSelect={onStationSelect}
@@ -1066,6 +1070,7 @@ export function RainRadarSection({
         atmosphereSamples={atmosphereSamples}
         cloudSamples={cloudSamples}
         cloudsOn={cloudsOn}
+        warnings={warnings}
         onModelZoomHiddenChange={setModelZoomHidden}
         selectedStationId={selectedStationId}
         onStationSelect={onStationSelect}

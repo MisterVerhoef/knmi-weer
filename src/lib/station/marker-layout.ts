@@ -137,7 +137,35 @@ export function layoutStationMarkers(
       }
       return null;
     };
-    chosen = tryOffsets(true) ?? tryOffsets(false);
+    chosen = tryOffsets(true);
+    if (!chosen) {
+      // Prefer the hard-free offset that overlaps names the least (never hide).
+      let best: MarkerPlacement | null = null;
+      let bestOverlap = Number.POSITIVE_INFINITY;
+      for (const [offsetX, offsetY] of offsets) {
+        const box = boxAt(item, offsetX, offsetY);
+        const padded = inflate(box, padding);
+        const hitsHard =
+          blocked.some((other) => boxesOverlap(padded, other)) ||
+          placed.some((other) => boxesOverlap(padded, other));
+        if (hitsHard) {
+          continue;
+        }
+        let overlap = 0;
+        for (const soft of softBlocked) {
+          const dx = Math.min(padded.right, soft.right) - Math.max(padded.left, soft.left);
+          const dy = Math.min(padded.bottom, soft.bottom) - Math.max(padded.top, soft.top);
+          if (dx > 0 && dy > 0) {
+            overlap += dx * dy;
+          }
+        }
+        if (overlap < bestOverlap) {
+          bestOverlap = overlap;
+          best = { visible: true, offsetX, offsetY, box };
+        }
+      }
+      chosen = best;
+    }
     if (!chosen && item.pinned) {
       chosen = { visible: true, offsetX: 0, offsetY: 0, box: boxAt(item, 0, 0) };
     }

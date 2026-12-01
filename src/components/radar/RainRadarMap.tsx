@@ -95,6 +95,13 @@ import { atmosphereArrowSize } from "@/lib/atmosphere/samples";
 import type { AtmosphereSample } from "@/lib/atmosphere/types";
 import { cloudSampleAtLngLat } from "@/lib/clouds/samples";
 import type { CloudSample } from "@/lib/clouds/types";
+import type { WarningView } from "@/lib/warnings/types";
+import {
+  raiseWarningOverlay,
+  removeWarningOverlay,
+  syncWarningOverlay,
+  WARNINGS_FILL_LAYER_ID,
+} from "./warnings-overlay";
 
 import {
   mountAtmosphereOverlay,
@@ -154,6 +161,8 @@ type RainRadarMapProps = {
   cloudSamples?: CloudSample[];
   /** Cloud layer toggled on (may still have no visible cells when the sky is clear). */
   cloudsOn?: boolean;
+  /** Active public warning areas (empty = none). */
+  warnings?: WarningView[];
 };
 
 /** Same extent the previous map's `RADAR_BOUNDS` covered (KNMI radar composite). */
@@ -700,6 +709,7 @@ function ensureRadarSource(
       // Relief shading stays above the radar so slopes remain readable.
       map.getLayer(HILLSHADE_LAYER_ID) ? HILLSHADE_LAYER_ID : undefined,
     );
+    raiseWarningOverlay(map);
     return map.getSource(RADAR_SOURCE_ID) as MaplibreImageSource;
   } catch {
     return null;
@@ -739,6 +749,7 @@ export function RainRadarMap({
   atmosphereSamples = NO_ATMOSPHERE_SAMPLES,
   cloudSamples = NO_CLOUD_SAMPLES,
   cloudsOn = false,
+  warnings = [],
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
@@ -2053,6 +2064,60 @@ export function RainRadarMap({
       }
     });
   }, [mapState, cloudSamples, cloudsOn, map3d]);
+
+  useEffect(() => {
+    const map = mapState;
+    const container = containerRef.current;
+    if (!map) {
+      return;
+    }
+    const features = warnings.reduce(
+      (count, warning) => count + warning.parts.filter((part) => part.geometry).length,
+      0,
+    );
+    const apply = () => {
+      if (container) {
+        container.dataset.warningsStyle = map.isStyleLoaded() ? "yes" : "no";
+      }
+      try {
+        syncWarningOverlay(map, warnings);
+        const ready = Boolean(map.getLayer(WARNINGS_FILL_LAYER_ID)) || features === 0;
+        if (container) {
+          container.dataset.warnings = features > 0 && ready ? "on" : features > 0 ? "pending" : "off";
+          container.dataset.warningsFeatures = String(features);
+          container.dataset.warningsLayer = ready ? "ready" : "missing";
+        }
+        return ready;
+      } catch (error) {
+        if (container) {
+          container.dataset.warningsLayer = "error";
+          const message = error instanceof Error ? error.message : "unknown";
+          container.dataset.warningsError = message.slice(0, 80);
+        }
+        return false;
+      }
+    };
+    const onStyleData = () => {
+      if (apply()) {
+        map.off("styledata", onStyleData);
+        map.off("load", onStyleData);
+      }
+    };
+    if (!apply()) {
+      map.on("load", onStyleData);
+      map.on("styledata", onStyleData);
+    }
+    return () => {
+      map.off("load", onStyleData);
+      map.off("styledata", onStyleData);
+      removeWarningOverlay(map);
+      if (container) {
+        delete container.dataset.warnings;
+        delete container.dataset.warningsFeatures;
+        delete container.dataset.warningsLayer;
+      }
+    };
+  }, [mapState, warnings]);
 
   // Reflect the selected station on the existing markers (no rebuild).
   // A selection change from outside the map (e.g. "Terug naar dichtstbijzijnde"

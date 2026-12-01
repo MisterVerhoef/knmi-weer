@@ -37,6 +37,8 @@ import {
   nearestMeasuringStation,
   stationToResponse,
 } from "@/lib/station/map-stations";
+import { highestWarningColor } from "./WeatherWarningCard";
+import type { WarningView, WarningsResponse, WarningsStatus } from "@/lib/warnings/types";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
 import { IconChevronUp, IconSearch } from "./icons/ChromeIcons";
@@ -75,6 +77,8 @@ export function WeatherApp() {
   const [stationData, setStationData] =
     useState<StationObservationResponse | null>(null);
   const [stationNotice, setStationNotice] = useState<string | null>(null);
+  const [warningsStatus, setWarningsStatus] = useState<WarningsStatus | null>(null);
+  const [warnings, setWarnings] = useState<WarningView[]>([]);
   const [selectedStation, setSelectedStation] = useState<MapStation | null>(null);
   // The map's /api/stations list (same source as the station markers).
   const [stationsList, setStationsList] = useState<StationsResponse | null>(null);
@@ -289,6 +293,31 @@ export function WeatherApp() {
     }
   }, []);
 
+  const fetchWarnings = useCallback(async () => {
+    try {
+      const response = await fetch("/api/warnings");
+      const body = (await response.json()) as WarningsResponse;
+      if (!response.ok) {
+        setWarningsStatus("unavailable");
+        setWarnings([]);
+        return;
+      }
+      setWarningsStatus(body.status);
+      setWarnings(body.warnings);
+    } catch {
+      setWarningsStatus("unavailable");
+      setWarnings([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchWarnings();
+    const id = window.setInterval(() => {
+      void fetchWarnings();
+    }, 15 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [fetchWarnings]);
+
   useEffect(() => {
     const onOnline = () => {
       if (location && error?.code === "offline") {
@@ -405,6 +434,8 @@ export function WeatherApp() {
         ? () => void fetchWeather(location)
         : undefined,
     onDomainSearchFocus: () => locationSearchRef.current?.focus(),
+    warningsStatus,
+    warnings,
   } as const;
 
   return (
@@ -553,6 +584,7 @@ export function WeatherApp() {
           onStationSelect={setSelectedStation}
           selectedStationId={selectedStation?.id ?? null}
           onStationsLoaded={setStationsList}
+          warnings={warnings}
         />
       </div>
 
@@ -584,7 +616,11 @@ export function WeatherApp() {
           onVisibleHeightChange={setChromeBottomPx}
           peek={
             location && forecast ? (
-              <WeatherPeekBar placeName={location.name} forecast={forecast} />
+              <WeatherPeekBar
+                placeName={location.name}
+                forecast={forecast}
+                warningColor={highestWarningColor(warnings)}
+              />
             ) : (
               <p
                 className="px-4 py-3 text-sm text-[var(--muted)]"

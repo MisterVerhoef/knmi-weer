@@ -44,8 +44,8 @@ type Point = { x: number; y: number };
 
 /** Approximate on-screen box of a basemap place name (centred on the place). */
 export function placeNameScreenBox(name: string, at: Point) {
-  const halfWidth = name.length * 3.6 + 4;
-  return { left: at.x - halfWidth, right: at.x + halfWidth, top: at.y - 9, bottom: at.y + 9 };
+  const halfWidth = name.length * 4.2 + 6;
+  return { left: at.x - halfWidth, right: at.x + halfWidth, top: at.y - 11, bottom: at.y + 11 };
 }
 
 /**
