@@ -283,6 +283,17 @@ body {
     padding: 0.35rem 0.55rem;
   }
 
+  /* Give the layer that shows a select the leftover width, so pill +
+     select stay on one line at 44 px instead of wrapping or shrinking
+     the select below the tap target. */
+  .rain-radar-chrome-overlay--map-first:has(.atmosphere-level-select):not(:has(.cloud-band-select)) {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .rain-radar-chrome-overlay--map-first:has(.cloud-band-select):not(:has(.atmosphere-level-select)) {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
   /* Legend row: 44 px hitboxes, drawn as ~34 px chips (transparent 5 px
      top/bottom border + negative margin), so the bar stays short enough to
      keep the map visible on small phones. */
@@ -1521,12 +1532,48 @@ body {
   }
 
   /* In the shared atmosphere/clouds row each cell is only half the bar
-     wide: the select shrinks next to its pill (text ellipsizes, full
-     labels stay in the opened list) instead of wrapping to a new line,
-     which would make the bar taller again. */
-  .atmosphere-layer--map-first .atmosphere-level-select {
+     wide: keep pill + select on one line (text ellipsizes, full labels
+     stay in the opened list). Wrapping added a second 44 px row and
+     hid too much of the map on 375×667. */
+  .rain-radar-chrome-overlay--map-first .atmosphere-layer--map-first,
+  .rain-radar-chrome-overlay--map-first .cloud-layer--map-first {
+    flex-wrap: nowrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .rain-radar-chrome-overlay--map-first .atmosphere-layer-toggle,
+  .rain-radar-chrome-overlay--map-first .cloud-layer-toggle {
+    flex-shrink: 1;
+    min-width: 2.75rem;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .rain-radar-chrome-overlay--map-first .atmosphere-layer-toggle [data-testid="atmosphere-toggle-label"],
+  .rain-radar-chrome-overlay--map-first .cloud-layer-toggle [data-testid="clouds-toggle-label"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .atmosphere-layer--map-first .atmosphere-level-label,
+  .cloud-layer--map-first .cloud-band-label {
+    display: flex;
     flex: 1 1 0;
-    max-width: min(11.5rem, 52vw);
+    min-width: 2.75rem;
+    width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .atmosphere-layer--map-first .atmosphere-level-select {
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 2.75rem;
+    max-width: 100%;
   }
 }
 
@@ -1584,8 +1631,11 @@ body {
   }
 
   .cloud-layer--map-first .cloud-band-select {
-    flex: 1 1 0;
-    max-width: min(11.5rem, 52vw);
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 2.75rem;
+    max-width: 100%;
   }
 }
 

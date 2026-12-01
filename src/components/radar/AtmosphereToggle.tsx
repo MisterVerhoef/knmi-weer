@@ -50,7 +50,7 @@ export function AtmosphereToggle({
 
   return (
     <div
-      className={`atmosphere-layer flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${mapFirst ? "atmosphere-layer--map-first" : ""}`}
+      className={`atmosphere-layer flex items-center gap-x-2 gap-y-1 text-xs ${mapFirst ? "atmosphere-layer--map-first max-lg:flex-nowrap" : "flex-wrap"}`}
       data-testid="atmosphere-layer"
     >
       <button

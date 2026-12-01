@@ -44,7 +44,7 @@ export function CloudsToggle({
 
   return (
     <div
-      className={`cloud-layer flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${mapFirst ? "cloud-layer--map-first" : ""}`}
+      className={`cloud-layer flex items-center gap-x-2 gap-y-1 text-xs ${mapFirst ? "cloud-layer--map-first max-lg:flex-nowrap" : "flex-wrap"}`}
       data-testid="cloud-layer"
     >
       <button
