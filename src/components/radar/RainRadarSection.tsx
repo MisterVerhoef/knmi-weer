@@ -34,6 +34,16 @@ import {
 } from "@/lib/atmosphere/samples";
 import type { AtmosphereResponse, AtmosphereSample } from "@/lib/atmosphere/types";
 import {
+  DEFAULT_CLOUD_BAND_ID,
+  cloudBandById,
+} from "@/lib/clouds/constants";
+import {
+  cloudsHourIndex,
+  cloudSamplesAt,
+  parseCloudsResponse,
+} from "@/lib/clouds/samples";
+import type { CloudSample, CloudsResponse } from "@/lib/clouds/types";
+import {
   modelGridHourIndex,
   modelGridSummary,
   modelGridValuesAt,
@@ -46,6 +56,7 @@ import { AppAlert } from "../AppAlert";
 import { IconChevronUp } from "../icons/ChromeIcons";
 import { StationDataNotice } from "../StationDataNotice";
 import { AtmosphereToggle, type AtmosphereLayerStatus } from "./AtmosphereToggle";
+import { CloudsToggle, type CloudsLayerStatus } from "./CloudsToggle";
 import { ModelLayerToggle, type ModelLayerStatus } from "./ModelLayerToggle";
 import { RainRadarControls } from "./RainRadarControls";
 import { RainRadarLegend } from "./RainRadarLegend";
@@ -186,6 +197,12 @@ export function RainRadarSection({
   const [atmosphereFailed, setAtmosphereFailed] = useState(false);
   const atmosphereFetchedAtMsRef = useRef(0);
   const atmosphereFetchInFlightRef = useRef(false);
+  const [cloudsOn, setCloudsOn] = usePersistentFlag("knmi-weer:clouds-on", false);
+  const [cloudBandId, setCloudBandId] = useState<string>(DEFAULT_CLOUD_BAND_ID);
+  const [clouds, setClouds] = useState<CloudsResponse | null>(null);
+  const [cloudsFailed, setCloudsFailed] = useState(false);
+  const cloudsFetchedAtMsRef = useRef(0);
+  const cloudsFetchInFlightRef = useRef(false);
 
   const indexRef = useRef(0);
   const playingRef = useRef(false);
@@ -726,6 +743,68 @@ export function RainRadarSection({
     }
   }, []);
 
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem("knmi-weer:clouds-band");
+      if (stored && cloudBandById(stored)) {
+        setCloudBandId(stored);
+      }
+    } catch {
+      // private mode
+    }
+  }, []);
+
+  const fetchClouds = useCallback(async () => {
+    if (cloudsFetchInFlightRef.current) {
+      return;
+    }
+    cloudsFetchInFlightRef.current = true;
+    try {
+      const response = await fetch("/api/clouds");
+      const body: unknown = response.ok ? await response.json().catch(() => null) : null;
+      const parsed = parseCloudsResponse(body);
+      if (parsed) {
+        cloudsFetchedAtMsRef.current = Date.now();
+        setClouds(parsed);
+        setCloudsFailed(false);
+      } else {
+        setCloudsFailed(true);
+      }
+    } catch {
+      setCloudsFailed(true);
+    } finally {
+      cloudsFetchInFlightRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!cloudsOn) {
+      return;
+    }
+    if (document.visibilityState === "hidden") {
+      return;
+    }
+    if (Date.now() - cloudsFetchedAtMsRef.current >= MODEL_GRID_REFRESH_MS || !clouds) {
+      void fetchClouds();
+    }
+  }, [cloudsOn, clouds, fetchClouds]);
+
+  const handleToggleClouds = useCallback(() => {
+    setCloudsOn((value) => !value);
+  }, [setCloudsOn]);
+
+  const handleCloudBandChange = useCallback((next: string) => {
+    if (!cloudBandById(next)) {
+      return;
+    }
+    setCloudBandId(next);
+    try {
+      window.localStorage.setItem("knmi-weer:clouds-band", next);
+    } catch {
+      // private mode
+    }
+  }, []);
+
   const modelHourIndex = modelGrid ? modelGridHourIndex(modelGrid.times, modelNowMs) : -1;
   const modelValidTime = modelGrid && modelHourIndex >= 0 ? modelGrid.times[modelHourIndex] : null;
   const modelHourValues = useMemo(
@@ -786,6 +865,33 @@ export function RainRadarSection({
       validTime={atmosphereValidTime}
       onToggle={handleToggleAtmosphere}
       onLevelChange={handleAtmosphereLevelChange}
+      mapFirst={mapFirst}
+    />
+  );
+
+  const cloudsAtMs = currentTime ? Date.parse(currentTime) : modelNowMs;
+  const cloudsHour =
+    clouds && Number.isFinite(cloudsAtMs) ? cloudsHourIndex(clouds.times, cloudsAtMs) : -1;
+  const cloudsValidTime = clouds && cloudsHour >= 0 ? clouds.times[cloudsHour] : null;
+  const cloudSamples: CloudSample[] =
+    cloudsOn && clouds && cloudsHour >= 0
+      ? cloudSamplesAt(clouds, cloudBandId, cloudsHour)
+      : [];
+  const cloudsStatus: CloudsLayerStatus = !cloudsOn
+    ? "off"
+    : clouds && cloudsHour >= 0
+      ? "ready"
+      : cloudsFailed || (clouds && cloudsHour < 0)
+        ? "unavailable"
+        : "loading";
+  const cloudsToggle = (
+    <CloudsToggle
+      on={cloudsOn}
+      status={cloudsStatus}
+      bandId={cloudBandId}
+      validTime={cloudsValidTime}
+      onToggle={handleToggleClouds}
+      onBandChange={handleCloudBandChange}
       mapFirst={mapFirst}
     />
   );
@@ -929,6 +1035,8 @@ export function RainRadarSection({
         stations={mapStations}
         modelValues={modelValues}
         atmosphereSamples={atmosphereSamples}
+        cloudSamples={cloudSamples}
+        cloudsOn={cloudsOn}
         onModelZoomHiddenChange={setModelZoomHidden}
         selectedStationId={selectedStationId}
         onStationSelect={onStationSelect}
@@ -952,6 +1060,8 @@ export function RainRadarSection({
         stations={mapStations}
         modelValues={modelValues}
         atmosphereSamples={atmosphereSamples}
+        cloudSamples={cloudSamples}
+        cloudsOn={cloudsOn}
         onModelZoomHiddenChange={setModelZoomHidden}
         selectedStationId={selectedStationId}
         onStationSelect={onStationSelect}
@@ -1002,8 +1112,9 @@ export function RainRadarSection({
               >
                 {modelToggle}
                 {atmosphereToggle}
+                {cloudsToggle}
                 {controls}
-                <RainRadarLegend mapFirst atmosphereOn={atmosphereOn} />
+                <RainRadarLegend mapFirst atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
               </div>
             )
           ) : null}
@@ -1040,9 +1151,10 @@ export function RainRadarSection({
         <>
           {mapNode}
           {controls}
-          <RainRadarLegend atmosphereOn={atmosphereOn} />
+          <RainRadarLegend atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
           {modelToggle}
           {atmosphereToggle}
+          {cloudsToggle}
         </>
       ) : null}
     </section>

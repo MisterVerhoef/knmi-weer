@@ -45,11 +45,11 @@ test.describe("B4: atmosfeer op hoogte", () => {
     const toggle = page.getByTestId("atmosphere-toggle");
     const select = page.getByTestId("atmosphere-level");
     await expect(toggle).toBeVisible();
-    await expect(select).toBeVisible();
     if ((await toggle.getAttribute("aria-pressed")) !== "true") {
       await toggle.click();
     }
     await expect(map(page)).toHaveAttribute("data-atmosphere", "on", { timeout: 15_000 });
+    await expect(select).toBeVisible();
 
     const chromeBox = await chrome.boundingBox();
     const toggleBox = await toggle.boundingBox();
@@ -138,6 +138,72 @@ test.describe("B4: atmosfeer op hoogte", () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
+    // The level select disappears with the layer; the pill stays.
+    await expect(page.getByTestId("atmosphere-level")).toBeHidden();
+    await expect(toggle).toBeVisible();
+  });
+
+  test("turning Atmosfeer off removes the arrow overlay from the map, also after collapsing the radar bar", async ({
+    page,
+  }, testInfo) => {
+    await openAmsterdamOnMap(page);
+    const toggle = page.getByTestId("atmosphere-toggle");
+    if ((await toggle.getAttribute("aria-pressed")) !== "true") {
+      await toggle.click();
+    }
+    await expect(map(page)).toHaveAttribute("data-atmosphere", "on", { timeout: 15_000 });
+    await expect(map(page)).toHaveAttribute("data-atmosphere-ready", "true", { timeout: 15_000 });
+    // While on, the deck overlay holder with its canvas sits inside the map.
+    await expect(page.getByTestId("atmosphere-overlay")).toHaveCount(1);
+    await expect(page.getByTestId("atmosphere-overlay").locator("canvas")).toHaveCount(1);
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
+    // Not only the data attribute: the overlay element and its canvas must
+    // be gone from the map (no stale arrow frame left painted).
+    await expect(page.getByTestId("atmosphere-overlay")).toHaveCount(0);
+    await expect(page.getByTestId("atmosphere-overlay").locator("canvas")).toHaveCount(0);
+    await expect(map(page).locator(".maplibregl-ctrl-top-left .deck-widget-container")).toHaveCount(0);
+
+    if (testInfo.project.name === "mobile-chrome") {
+      // Collapse the radar bar to the mini bar and expand it again: the
+      // Atmosfeer layer must stay off and no arrows may come back.
+      const barToggle = page.getByTestId("rain-radar-bar-toggle");
+      await barToggle.click();
+      await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute("data-collapsed", "true");
+      await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
+      await expect(page.getByTestId("atmosphere-overlay")).toHaveCount(0);
+
+      await barToggle.click();
+      await expect(page.getByTestId("rain-radar-chrome")).toHaveAttribute("data-collapsed", "false");
+      await expect(toggle).toHaveAttribute("aria-pressed", "false");
+      await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
+      await expect(page.getByTestId("atmosphere-overlay")).toHaveCount(0);
+      await expect(page.getByTestId("atmosphere-overlay").locator("canvas")).toHaveCount(0);
+      await expect(map(page).locator(".maplibregl-ctrl-top-left .deck-widget-container")).toHaveCount(0);
+    }
+  });
+
+  test.describe("375 px", () => {
+    test.use({ viewport: { width: 375, height: 740 } });
+
+    test("atmosphere off leaves no wind arrows on a 375 map", async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project (375 px)");
+      await openAmsterdamOnMap(page);
+      const toggle = page.getByTestId("atmosphere-toggle");
+      if ((await toggle.getAttribute("aria-pressed")) !== "true") {
+        await toggle.click();
+      }
+      await expect(map(page)).toHaveAttribute("data-atmosphere-ready", "true", { timeout: 15_000 });
+      await expect(page.getByTestId("atmosphere-overlay").locator("canvas")).toHaveCount(1);
+
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-pressed", "false");
+      await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
+      await expect(page.getByTestId("atmosphere-overlay")).toHaveCount(0);
+      await expect(page.getByTestId("atmosphere-overlay").locator("canvas")).toHaveCount(0);
+    });
   });
 
   test("works in 3D and keeps a single model-zoom hint", async ({ page }) => {

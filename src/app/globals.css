@@ -264,24 +264,34 @@ body {
     padding: 0.45rem 0.55rem;
   }
 
-  /* Mobile radar bar, three rows: play controls + full clock; slider;
-     legend + model pill; atmosphere pill + height selector. Every control is
-     a 44×44 tap target. DOM order (pill first) is kept for the tab order; the
-     grid only places it visually. */
+  /* Mobile radar bar: play controls; legend + model pill; atmosphere and
+     cloud-cover pills (with their selects) share one row. Every control is
+     a 44×44 tap target. */
   .rain-radar-chrome-overlay--map-first {
     border-radius: 0.65rem;
     max-height: min(62vh, 16rem);
     overflow: auto;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "controls controls"
       "legend toggle"
-      "atmosphere atmosphere";
+      "atmosphere clouds";
     align-items: center;
     column-gap: 0.5rem;
     row-gap: 0.15rem;
     padding: 0.35rem 0.55rem;
+  }
+
+  /* Give the layer that shows a select the leftover width, so pill +
+     select stay on one line at 44 px instead of wrapping or shrinking
+     the select below the tap target. */
+  .rain-radar-chrome-overlay--map-first:has(.atmosphere-level-select):not(:has(.cloud-band-select)) {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .rain-radar-chrome-overlay--map-first:has(.cloud-band-select):not(:has(.atmosphere-level-select)) {
+    grid-template-columns: max-content minmax(0, 1fr);
   }
 
   /* Legend row: 44 px hitboxes, drawn as ~34 px chips (transparent 5 px
@@ -313,10 +323,16 @@ body {
 
   .rain-radar-chrome-overlay--map-first > .model-layer--map-first {
     grid-area: toggle;
+    justify-self: end;
   }
 
   .rain-radar-chrome-overlay--map-first > .atmosphere-layer--map-first {
     grid-area: atmosphere;
+    min-width: 0;
+  }
+
+  .rain-radar-chrome-overlay--map-first > .cloud-layer--map-first {
+    grid-area: clouds;
     min-width: 0;
   }
 
@@ -325,15 +341,13 @@ body {
     grid-template-areas:
       "controls controls"
       "legend legend"
-      "atmosphere atmosphere";
+      "atmosphere clouds";
   }
 
-  /* Legenda open: both scales (rain + °C) stay in the bar, above the sheet
-     and below the search card. A fixed 17rem cap clipped "Temperatuur op
-     hoogte" under the sheet, and the scrollbar that cap created left an
-     empty grey band across the map (the WebGL canvas cleared behind it).
-     The bar grows with its content and only scrolls if a short screen
-     cannot fit the scales in the gap. */
+  /* Legenda open: layer pills stay on one row, above the sheet and below
+     the search card. Reserve ~5.5rem of map so Amsterdam stays visible,
+     but keep the bar tall enough that rain + temperature (or cloud) scales
+     still fit without scrolling under the sheet. */
   .rain-radar-chrome-overlay--map-first:has(
       [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
     ),
@@ -341,7 +355,7 @@ body {
       [data-testid="rain-radar-legend"] button[aria-expanded="true"]
     ) {
     max-height: calc(
-      100dvh - var(--weather-chrome-bottom, 7rem) - var(--map-header-bottom, 5.5rem) - 0.5rem
+      100dvh - var(--weather-chrome-bottom, 7rem) - var(--map-header-bottom, 5.5rem) - 5.5rem
     );
     overflow-x: hidden;
     overflow-y: auto;
@@ -349,7 +363,7 @@ body {
     align-content: start;
     grid-template-areas:
       "controls controls"
-      "atmosphere atmosphere"
+      "atmosphere clouds"
       "toggle toggle"
       "legend legend";
   }
@@ -1517,11 +1531,114 @@ body {
     font-size: 0.75rem;
   }
 
+  /* In the shared atmosphere/clouds row each cell is only half the bar
+     wide: keep pill + select on one line (text ellipsizes, full labels
+     stay in the opened list). Wrapping added a second 44 px row and
+     hid too much of the map on 375×667. */
+  .rain-radar-chrome-overlay--map-first .atmosphere-layer--map-first,
+  .rain-radar-chrome-overlay--map-first .cloud-layer--map-first {
+    flex-wrap: nowrap;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .rain-radar-chrome-overlay--map-first .atmosphere-layer-toggle,
+  .rain-radar-chrome-overlay--map-first .cloud-layer-toggle {
+    flex-shrink: 1;
+    min-width: 2.75rem;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .rain-radar-chrome-overlay--map-first .atmosphere-layer-toggle [data-testid="atmosphere-toggle-label"],
+  .rain-radar-chrome-overlay--map-first .cloud-layer-toggle [data-testid="clouds-toggle-label"] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+  }
+
+  .atmosphere-layer--map-first .atmosphere-level-label,
+  .cloud-layer--map-first .cloud-band-label {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 2.75rem;
+    width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
   .atmosphere-layer--map-first .atmosphere-level-select {
-    max-width: min(11.5rem, 52vw);
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 2.75rem;
+    max-width: 100%;
   }
 }
 
 .rain-radar-chrome-overlay--map-first .atmosphere-layer--map-first {
+  flex: 1 1 auto;
+}
+
+
+.cloud-layer-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.cloud-layer-toggle__check {
+  display: none;
+  font-weight: 700;
+}
+
+.cloud-layer-toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.cloud-layer-toggle[aria-pressed="true"] .cloud-layer-toggle__check {
+  display: inline;
+}
+
+.cloud-band-select {
+  max-width: 11.5rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+@media (max-width: 1023px) {
+  .cloud-layer--map-first .cloud-layer-toggle,
+  .cloud-layer--map-first .cloud-band-select {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    font-size: 0.75rem;
+  }
+
+  .cloud-layer--map-first .cloud-band-select {
+    flex: 1 1 auto;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 2.75rem;
+    max-width: 100%;
+  }
+}
+
+.rain-radar-chrome-overlay--map-first .cloud-layer--map-first {
   flex: 1 1 auto;
 }

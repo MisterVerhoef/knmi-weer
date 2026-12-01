@@ -69,6 +69,7 @@ import {
 } from "@/lib/weather/weather-code";
 import { isDaylight } from "@/lib/weather/daylight";
 import {
+  formatAmsterdamClock,
   formatOneDecimalNl,
   windDirectionToCompass,
   windSpeedToBeaufort,
@@ -92,13 +93,22 @@ import { Map3dControl } from "./map-3d-control";
 import { MapRecenterControl } from "./map-recenter-control";
 import { atmosphereArrowSize } from "@/lib/atmosphere/samples";
 import type { AtmosphereSample } from "@/lib/atmosphere/types";
+import { cloudSampleAtLngLat } from "@/lib/clouds/samples";
+import type { CloudSample } from "@/lib/clouds/types";
 
 import {
   mountAtmosphereOverlay,
+  removeAtmosphereOverlayDom,
   unmountAtmosphereOverlay,
   updateAtmosphereOverlay,
   type AtmosphereOverlayHandle,
 } from "./atmosphere-overlay";
+import {
+  mountCloudsOverlay,
+  unmountCloudsOverlay,
+  updateCloudsOverlay,
+  type CloudsOverlayHandle,
+} from "./clouds-overlay";
 import {
   mountBuildingsOverlay,
   unmountTerrainOverlay,
@@ -140,6 +150,10 @@ type RainRadarMapProps = {
   onModelZoomHiddenChange?: (hidden: boolean) => void;
   /** Wind/temperature arrows at height for the selected atmosphere level. */
   atmosphereSamples?: AtmosphereSample[];
+  /** Low/mid/high cloud cover cells for the selected band (empty = layer off). */
+  cloudSamples?: CloudSample[];
+  /** Cloud layer toggled on (may still have no visible cells when the sky is clear). */
+  cloudsOn?: boolean;
 };
 
 /** Same extent the previous map's `RADAR_BOUNDS` covered (KNMI radar composite). */
@@ -315,6 +329,7 @@ function stationLayoutPriority(
 /** Stable empty list so effects do not re-run on every render. */
 const NO_MODEL_VALUES: ModelGridValue[] = [];
 const NO_ATMOSPHERE_SAMPLES: AtmosphereSample[] = [];
+const NO_CLOUD_SAMPLES: CloudSample[] = [];
 
 
 /** Extra space around model labels so the grid stays airy. */
@@ -632,6 +647,8 @@ export function RainRadarMap({
   modelValues = NO_MODEL_VALUES,
   onModelZoomHiddenChange,
   atmosphereSamples = NO_ATMOSPHERE_SAMPLES,
+  cloudSamples = NO_CLOUD_SAMPLES,
+  cloudsOn = false,
 }: RainRadarMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MaplibreMap | null>(null);
@@ -644,6 +661,10 @@ export function RainRadarMap({
   const terrainOverlayRef = useRef<TerrainOverlayHandle | null>(null);
   const atmosphereOverlayRef = useRef<AtmosphereOverlayHandle | null>(null);
   const atmosphereWantedRef = useRef(false);
+  /** Monotonic mount id: only the latest mount may keep its handle on the map. */
+  const atmosphereMountSeqRef = useRef(0);
+  const cloudsOverlayRef = useRef<CloudsOverlayHandle | null>(null);
+  const cloudsWantedRef = useRef(false);
   const buildingsWantedRef = useRef(false);
   const buildingsTilesetRef = useRef<BuildingsTileset | null>(null);
   const readyTimerRef = useRef(0);
@@ -712,6 +733,17 @@ export function RainRadarMap({
   } | null>(null);
   const arrowTooltipElRef = useRef<HTMLDivElement | null>(null);
   const [arrowTooltipPos, setArrowTooltipPos] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
+  const cloudSamplesRef = useRef<CloudSample[]>(NO_CLOUD_SAMPLES);
+  const [cloudTooltip, setCloudTooltip] = useState<{
+    sample: CloudSample;
+    x: number;
+    y: number;
+  } | null>(null);
+  const cloudTooltipElRef = useRef<HTMLDivElement | null>(null);
+  const [cloudTooltipPos, setCloudTooltipPos] = useState<{
     left: number;
     top: number;
   } | null>(null);
@@ -963,9 +995,13 @@ export function RainRadarMap({
       if (terrainOverlayRef.current) {
         unmountTerrainOverlay(terrainOverlayRef.current);
         terrainOverlayRef.current = null;
+        atmosphereMountSeqRef.current += 1;
         unmountAtmosphereOverlay(atmosphereOverlayRef.current);
         atmosphereOverlayRef.current = null;
         atmosphereWantedRef.current = false;
+        unmountCloudsOverlay(cloudsOverlayRef.current);
+        cloudsOverlayRef.current = null;
+        cloudsWantedRef.current = false;
       }
       refreshSceneReady(map);
       return;
@@ -1299,31 +1335,63 @@ export function RainRadarMap({
     [],
   );
 
-  /** Hover: show the arrow tooltip while the pointer is over an arrow. */
+  const hitCloudSample = useCallback((point: { x: number; y: number }): CloudSample | null => {
+    const map = mapRef.current;
+    if (!map || cloudSamplesRef.current.length === 0) {
+      return null;
+    }
+    const lngLat = map.unproject([point.x, point.y]);
+    return cloudSampleAtLngLat(cloudSamplesRef.current, lngLat.lng, lngLat.lat);
+  }, []);
+
+  /** Hover: arrow tooltip wins; otherwise a cloud cell tooltip. */
   const handleArrowMouseMove = useCallback(
     (event: MaplibreMouseEvent) => {
-      const sample = hitArrowSample(event.point);
-      setArrowTooltip((prev) => {
-        if (!sample) {
+      const arrow = hitArrowSample(event.point);
+      if (arrow) {
+        setCloudTooltip(null);
+        setArrowTooltip((prev) => {
+          if (
+            prev &&
+            prev.sample.id === arrow.id &&
+            Math.hypot(prev.x - event.point.x, prev.y - event.point.y) < 4
+          ) {
+            return prev;
+          }
+          return { sample: arrow, x: event.point.x, y: event.point.y };
+        });
+        return;
+      }
+      setArrowTooltip(null);
+      const cloud = hitCloudSample(event.point);
+      setCloudTooltip((prev) => {
+        if (!cloud) {
           return null;
         }
         if (
           prev &&
-          prev.sample.id === sample.id &&
+          prev.sample.id === cloud.id &&
           Math.hypot(prev.x - event.point.x, prev.y - event.point.y) < 4
         ) {
           return prev;
         }
-        return { sample, x: event.point.x, y: event.point.y };
+        return { sample: cloud, x: event.point.x, y: event.point.y };
       });
     },
-    [hitArrowSample],
+    [hitArrowSample, hitCloudSample],
   );
 
   /** Keep an open arrow tooltip anchored to its arrow while panning. */
   const handleArrowMapMove = useCallback(() => {
+    const map = mapRef.current;
     setArrowTooltip((prev) => {
-      const map = mapRef.current;
+      if (!prev || !map) {
+        return prev;
+      }
+      const projected = map.project([prev.sample.longitude, prev.sample.latitude]);
+      return { ...prev, x: projected.x, y: projected.y };
+    });
+    setCloudTooltip((prev) => {
       if (!prev || !map) {
         return prev;
       }
@@ -1337,6 +1405,7 @@ export function RainRadarMap({
       closePopover(false);
     }
     setArrowTooltip(null);
+    setCloudTooltip(null);
   }, [closePopover]);
 
   const handleMapClick = useCallback(
@@ -1345,10 +1414,17 @@ export function RainRadarMap({
         closePopover(true);
       }
       // Tap/click: pin the arrow tooltip, or close it on empty map.
-      const sample = hitArrowSample(event.point);
-      setArrowTooltip(sample ? { sample, x: event.point.x, y: event.point.y } : null);
+      const arrow = hitArrowSample(event.point);
+      if (arrow) {
+        setCloudTooltip(null);
+        setArrowTooltip({ sample: arrow, x: event.point.x, y: event.point.y });
+        return;
+      }
+      const cloud = hitCloudSample(event.point);
+      setArrowTooltip(null);
+      setCloudTooltip(cloud ? { sample: cloud, x: event.point.x, y: event.point.y } : null);
     },
-    [closePopover, hitArrowSample],
+    [closePopover, hitArrowSample, hitCloudSample],
   );
 
   useEffect(() => {
@@ -1578,6 +1654,10 @@ export function RainRadarMap({
         map.off("zoomstart", handleZoomStart);
         unmountTerrainOverlay(terrainOverlayRef.current);
         terrainOverlayRef.current = null;
+        unmountAtmosphereOverlay(atmosphereOverlayRef.current);
+        atmosphereOverlayRef.current = null;
+        unmountCloudsOverlay(cloudsOverlayRef.current);
+        cloudsOverlayRef.current = null;
         buildingsWantedRef.current = false;
         buildingsTilesetRef.current = null;
         if (readyTimerRef.current) {
@@ -1768,9 +1848,14 @@ export function RainRadarMap({
       }
     }
     if (!wanted) {
+      // Invalidate any mount still in flight, then tear the overlay down:
+      // remove the control *and* its holder/canvas from the DOM, so no
+      // stale arrow frame can stay painted over the map.
+      atmosphereMountSeqRef.current += 1;
       setArrowTooltip(null);
       unmountAtmosphereOverlay(atmosphereOverlayRef.current);
       atmosphereOverlayRef.current = null;
+      removeAtmosphereOverlayDom(map);
       return;
     }
     if (atmosphereOverlayRef.current) {
@@ -1781,8 +1866,15 @@ export function RainRadarMap({
       });
       return;
     }
+    const seq = ++atmosphereMountSeqRef.current;
     void mountAtmosphereOverlay(map, samples).then((handle) => {
-      if (!atmosphereWantedRef.current || mapRef.current !== map) {
+      if (
+        seq !== atmosphereMountSeqRef.current ||
+        !atmosphereWantedRef.current ||
+        mapRef.current !== map
+      ) {
+        // A newer mount won, the layer was turned off, or the map was
+        // replaced: this handle must not stay on the map.
         unmountAtmosphereOverlay(handle);
         return;
       }
@@ -1792,6 +1884,58 @@ export function RainRadarMap({
       }
     });
   }, [mapState, atmosphereSamples]);
+
+  useEffect(() => {
+    const map = mapState;
+    const container = containerRef.current;
+    if (!map) {
+      return;
+    }
+    const samples = cloudSamples;
+    const layerOn = cloudsOn;
+    const wanted = layerOn && samples.length > 0;
+    cloudsWantedRef.current = wanted;
+    cloudSamplesRef.current = samples;
+    if (container) {
+      container.dataset.clouds = layerOn ? "on" : "off";
+      if (!layerOn) {
+        delete container.dataset.cloudsReady;
+      } else if (!wanted) {
+        // Layer on but no cells yet (loading or clear sky): keep flag, no overlay.
+        container.dataset.cloudsReady = samples.length === 0 && layerOn ? "true" : "";
+        if (!container.dataset.cloudsReady) {
+          delete container.dataset.cloudsReady;
+        }
+      }
+    }
+    if (!wanted) {
+      unmountCloudsOverlay(cloudsOverlayRef.current);
+      cloudsOverlayRef.current = null;
+      setCloudTooltip(null);
+      if (layerOn && containerRef.current) {
+        containerRef.current.dataset.cloudsReady = "true";
+      }
+      return;
+    }
+    if (cloudsOverlayRef.current) {
+      void updateCloudsOverlay(cloudsOverlayRef.current, samples, map3d).then(() => {
+        if (containerRef.current && cloudsWantedRef.current) {
+          containerRef.current.dataset.cloudsReady = "true";
+        }
+      });
+      return;
+    }
+    void mountCloudsOverlay(map, samples, map3d).then((handle) => {
+      if (!cloudsWantedRef.current || mapRef.current !== map) {
+        unmountCloudsOverlay(handle);
+        return;
+      }
+      cloudsOverlayRef.current = handle;
+      if (containerRef.current) {
+        containerRef.current.dataset.cloudsReady = "true";
+      }
+    });
+  }, [mapState, cloudSamples, cloudsOn, map3d]);
 
   // Reflect the selected station on the existing markers (no rebuild).
   // A selection change from outside the map (e.g. "Terug naar dichtstbijzijnde"
@@ -1830,18 +1974,19 @@ export function RainRadarMap({
 
   // Escape also closes the atmosphere arrow tooltip.
   useEffect(() => {
-    if (!arrowTooltip) {
+    if (!arrowTooltip && !cloudTooltip) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
         setArrowTooltip(null);
+        setCloudTooltip(null);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [arrowTooltip]);
+  }, [arrowTooltip, cloudTooltip]);
 
   // Measure + place the arrow tooltip once rendered, kept inside the map.
   useLayoutEffect(() => {
@@ -1865,6 +2010,27 @@ export function RainRadarMap({
     });
   }, [arrowTooltip, arrowTooltipHost]);
 
+  useLayoutEffect(() => {
+    if (!cloudTooltip || !cloudTooltipElRef.current || !containerRef.current) {
+      setCloudTooltipPos(null);
+      return;
+    }
+    const container = containerRef.current;
+    const element = cloudTooltipElRef.current;
+    const width = element.offsetWidth || 180;
+    const height = element.offsetHeight || 80;
+    setCloudTooltipPos({
+      left: Math.min(
+        Math.max(8, cloudTooltip.x + 14),
+        Math.max(8, container.clientWidth - width - 8),
+      ),
+      top: Math.min(
+        Math.max(8, cloudTooltip.y + 16),
+        Math.max(8, container.clientHeight - height - 8),
+      ),
+    });
+  }, [cloudTooltip, arrowTooltipHost]);
+
   const popoverSummary = popoverStation
     ? stationObservationSummary(popoverStation)
     : null;
@@ -1877,6 +2043,7 @@ export function RainRadarMap({
         "h-[min(55vh,22rem)] w-full overflow-hidden rounded-lg border border-[var(--border)]"
       }
       data-testid="rain-radar-map"
+      data-clouds="off"
       id="map-focus-target"
       tabIndex={-1}
       // role="group" (not "img") so the station marker buttons inside the map
@@ -2010,6 +2177,36 @@ export function RainRadarMap({
                   </dd>
                 </div>
               </dl>
+            </div>,
+            arrowTooltipHost,
+          )
+        : null}
+      {cloudTooltip && arrowTooltipHost
+        ? createPortal(
+            <div
+              ref={cloudTooltipElRef}
+              className="atmosphere-tooltip"
+              role="tooltip"
+              data-testid="clouds-tooltip"
+              style={
+                cloudTooltipPos
+                  ? { left: cloudTooltipPos.left, top: cloudTooltipPos.top }
+                  : { left: 0, top: 0, visibility: "hidden" }
+              }
+            >
+              <p className="atmosphere-tooltip__title" data-testid="clouds-tooltip-cover">
+                {cloudTooltip.sample.bandLabel} · {cloudTooltip.sample.coverPct} %
+              </p>
+              {cloudTooltip.sample.validTime ? (
+                <dl className="atmosphere-tooltip__rows">
+                  <div className="atmosphere-tooltip__row">
+                    <dt>Modeluur</dt>
+                    <dd data-testid="clouds-tooltip-hour" className="tabular-nums">
+                      {formatAmsterdamClock(cloudTooltip.sample.validTime)}
+                    </dd>
+                  </div>
+                </dl>
+              ) : null}
             </div>,
             arrowTooltipHost,
           )
