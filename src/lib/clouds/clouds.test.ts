@@ -19,6 +19,7 @@ import {
   buildCloudCoverGradient,
   cloudCellPolygon,
   cloudFillColor,
+  cloudSampleAtLngLat,
   cloudSamplesAt,
   cloudsHourIndex,
   parseCloudsResponse,
@@ -260,5 +261,23 @@ describe("cloudFillColor cover scale readability", () => {
       const [r, g, b, a] = cloudFillColor(stop);
       expect(gradient).toContain(`rgba(${r},${g},${b},${(a / 255).toFixed(3)}) ${stop}%`);
     }
+  });
+});
+
+describe("cloudSampleAtLngLat", () => {
+  it("hits a cell by its longitude/latitude rectangle and prefers the closest centre", () => {
+    const data = mapCloudsPayload(
+      payloadFor([
+        { low: [40, 40], mid: [0, 0], high: [0, 0] },
+        { low: [50, 50], mid: [0, 0], high: [0, 0] },
+      ]),
+      points,
+      "2026-12-01T10:00:00.000Z",
+    );
+    const samples = cloudSamplesAt(data, "low", 0);
+    expect(samples[0].validTime).toBe(data.times[0]);
+    const hit = cloudSampleAtLngLat(samples, points[0].longitude + 0.01, points[0].latitude - 0.01);
+    expect(hit?.id).toBe(`${points[0].id}-low`);
+    expect(cloudSampleAtLngLat(samples, 0, 0)).toBeNull();
   });
 });

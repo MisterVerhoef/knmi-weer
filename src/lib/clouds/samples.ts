@@ -18,7 +18,7 @@ export function cloudsHourIndex(times: string[], atMs: number): number {
  * hairline crack between neighbouring cells. The cells still tile the
  * same coarse grid; only the edges overlap slightly.
  */
-const CLOUD_CELL_OVERLAP = 1.01;
+export const CLOUD_CELL_OVERLAP = 1.01;
 
 export function cloudCellPolygon(
   longitude: number,
@@ -105,9 +105,34 @@ export function cloudSamplesAt(
       bandId: band.id,
       bandLabel: band.longLabel,
       coverPct: Math.round(cover),
+      validTime: data.times[hourIndex],
     });
   }
   return samples;
+}
+
+/** Cell under a map lng/lat, or null. Prefers the closest cell centre. */
+export function cloudSampleAtLngLat(
+  samples: CloudSample[],
+  longitude: number,
+  latitude: number,
+): CloudSample | null {
+  const halfLon = (CLOUDS_STEP_LON / 2) * CLOUD_CELL_OVERLAP;
+  const halfLat = (CLOUDS_STEP_LAT / 2) * CLOUD_CELL_OVERLAP;
+  let best: CloudSample | null = null;
+  let bestDist = Infinity;
+  for (const sample of samples) {
+    const dLon = Math.abs(sample.longitude - longitude);
+    const dLat = Math.abs(sample.latitude - latitude);
+    if (dLon <= halfLon && dLat <= halfLat) {
+      const dist = dLon * dLon + dLat * dLat;
+      if (dist < bestDist) {
+        best = sample;
+        bestDist = dist;
+      }
+    }
+  }
+  return best;
 }
 
 export function parseCloudsResponse(body: unknown): CloudsResponse | null {

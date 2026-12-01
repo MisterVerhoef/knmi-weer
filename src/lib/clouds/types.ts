@@ -41,4 +41,6 @@ export type CloudSample = {
   bandId: CloudBandId;
   bandLabel: string;
   coverPct: number;
+  /** ISO time of the selected model hour, for the tooltip clock. */
+  validTime: string;
 };

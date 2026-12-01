@@ -69,6 +69,7 @@ import {
 } from "@/lib/weather/weather-code";
 import { isDaylight } from "@/lib/weather/daylight";
 import {
+  formatAmsterdamClock,
   formatOneDecimalNl,
   windDirectionToCompass,
   windSpeedToBeaufort,
@@ -92,6 +93,7 @@ import { Map3dControl } from "./map-3d-control";
 import { MapRecenterControl } from "./map-recenter-control";
 import { atmosphereArrowSize } from "@/lib/atmosphere/samples";
 import type { AtmosphereSample } from "@/lib/atmosphere/types";
+import { cloudSampleAtLngLat } from "@/lib/clouds/samples";
 import type { CloudSample } from "@/lib/clouds/types";
 
 import {
@@ -731,6 +733,17 @@ export function RainRadarMap({
     left: number;
     top: number;
   } | null>(null);
+  const cloudSamplesRef = useRef<CloudSample[]>(NO_CLOUD_SAMPLES);
+  const [cloudTooltip, setCloudTooltip] = useState<{
+    sample: CloudSample;
+    x: number;
+    y: number;
+  } | null>(null);
+  const cloudTooltipElRef = useRef<HTMLDivElement | null>(null);
+  const [cloudTooltipPos, setCloudTooltipPos] = useState<{
+    left: number;
+    top: number;
+  } | null>(null);
 
   useEffect(() => {
     fitPaddingRef.current = fitPadding;
@@ -1318,31 +1331,63 @@ export function RainRadarMap({
     [],
   );
 
-  /** Hover: show the arrow tooltip while the pointer is over an arrow. */
+  const hitCloudSample = useCallback((point: { x: number; y: number }): CloudSample | null => {
+    const map = mapRef.current;
+    if (!map || cloudSamplesRef.current.length === 0) {
+      return null;
+    }
+    const lngLat = map.unproject([point.x, point.y]);
+    return cloudSampleAtLngLat(cloudSamplesRef.current, lngLat.lng, lngLat.lat);
+  }, []);
+
+  /** Hover: arrow tooltip wins; otherwise a cloud cell tooltip. */
   const handleArrowMouseMove = useCallback(
     (event: MaplibreMouseEvent) => {
-      const sample = hitArrowSample(event.point);
-      setArrowTooltip((prev) => {
-        if (!sample) {
+      const arrow = hitArrowSample(event.point);
+      if (arrow) {
+        setCloudTooltip(null);
+        setArrowTooltip((prev) => {
+          if (
+            prev &&
+            prev.sample.id === arrow.id &&
+            Math.hypot(prev.x - event.point.x, prev.y - event.point.y) < 4
+          ) {
+            return prev;
+          }
+          return { sample: arrow, x: event.point.x, y: event.point.y };
+        });
+        return;
+      }
+      setArrowTooltip(null);
+      const cloud = hitCloudSample(event.point);
+      setCloudTooltip((prev) => {
+        if (!cloud) {
           return null;
         }
         if (
           prev &&
-          prev.sample.id === sample.id &&
+          prev.sample.id === cloud.id &&
           Math.hypot(prev.x - event.point.x, prev.y - event.point.y) < 4
         ) {
           return prev;
         }
-        return { sample, x: event.point.x, y: event.point.y };
+        return { sample: cloud, x: event.point.x, y: event.point.y };
       });
     },
-    [hitArrowSample],
+    [hitArrowSample, hitCloudSample],
   );
 
   /** Keep an open arrow tooltip anchored to its arrow while panning. */
   const handleArrowMapMove = useCallback(() => {
+    const map = mapRef.current;
     setArrowTooltip((prev) => {
-      const map = mapRef.current;
+      if (!prev || !map) {
+        return prev;
+      }
+      const projected = map.project([prev.sample.longitude, prev.sample.latitude]);
+      return { ...prev, x: projected.x, y: projected.y };
+    });
+    setCloudTooltip((prev) => {
       if (!prev || !map) {
         return prev;
       }
@@ -1356,6 +1401,7 @@ export function RainRadarMap({
       closePopover(false);
     }
     setArrowTooltip(null);
+    setCloudTooltip(null);
   }, [closePopover]);
 
   const handleMapClick = useCallback(
@@ -1364,10 +1410,17 @@ export function RainRadarMap({
         closePopover(true);
       }
       // Tap/click: pin the arrow tooltip, or close it on empty map.
-      const sample = hitArrowSample(event.point);
-      setArrowTooltip(sample ? { sample, x: event.point.x, y: event.point.y } : null);
+      const arrow = hitArrowSample(event.point);
+      if (arrow) {
+        setCloudTooltip(null);
+        setArrowTooltip({ sample: arrow, x: event.point.x, y: event.point.y });
+        return;
+      }
+      const cloud = hitCloudSample(event.point);
+      setArrowTooltip(null);
+      setCloudTooltip(cloud ? { sample: cloud, x: event.point.x, y: event.point.y } : null);
     },
-    [closePopover, hitArrowSample],
+    [closePopover, hitArrowSample, hitCloudSample],
   );
 
   useEffect(() => {
@@ -1826,6 +1879,7 @@ export function RainRadarMap({
     const layerOn = cloudsOn;
     const wanted = layerOn && samples.length > 0;
     cloudsWantedRef.current = wanted;
+    cloudSamplesRef.current = samples;
     if (container) {
       container.dataset.clouds = layerOn ? "on" : "off";
       if (!layerOn) {
@@ -1841,6 +1895,7 @@ export function RainRadarMap({
     if (!wanted) {
       unmountCloudsOverlay(cloudsOverlayRef.current);
       cloudsOverlayRef.current = null;
+      setCloudTooltip(null);
       if (layerOn && containerRef.current) {
         containerRef.current.dataset.cloudsReady = "true";
       }
@@ -1903,18 +1958,19 @@ export function RainRadarMap({
 
   // Escape also closes the atmosphere arrow tooltip.
   useEffect(() => {
-    if (!arrowTooltip) {
+    if (!arrowTooltip && !cloudTooltip) {
       return;
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.stopPropagation();
         setArrowTooltip(null);
+        setCloudTooltip(null);
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [arrowTooltip]);
+  }, [arrowTooltip, cloudTooltip]);
 
   // Measure + place the arrow tooltip once rendered, kept inside the map.
   useLayoutEffect(() => {
@@ -1937,6 +1993,27 @@ export function RainRadarMap({
       ),
     });
   }, [arrowTooltip, arrowTooltipHost]);
+
+  useLayoutEffect(() => {
+    if (!cloudTooltip || !cloudTooltipElRef.current || !containerRef.current) {
+      setCloudTooltipPos(null);
+      return;
+    }
+    const container = containerRef.current;
+    const element = cloudTooltipElRef.current;
+    const width = element.offsetWidth || 180;
+    const height = element.offsetHeight || 80;
+    setCloudTooltipPos({
+      left: Math.min(
+        Math.max(8, cloudTooltip.x + 14),
+        Math.max(8, container.clientWidth - width - 8),
+      ),
+      top: Math.min(
+        Math.max(8, cloudTooltip.y + 16),
+        Math.max(8, container.clientHeight - height - 8),
+      ),
+    });
+  }, [cloudTooltip, arrowTooltipHost]);
 
   const popoverSummary = popoverStation
     ? stationObservationSummary(popoverStation)
@@ -2084,6 +2161,36 @@ export function RainRadarMap({
                   </dd>
                 </div>
               </dl>
+            </div>,
+            arrowTooltipHost,
+          )
+        : null}
+      {cloudTooltip && arrowTooltipHost
+        ? createPortal(
+            <div
+              ref={cloudTooltipElRef}
+              className="atmosphere-tooltip"
+              role="tooltip"
+              data-testid="clouds-tooltip"
+              style={
+                cloudTooltipPos
+                  ? { left: cloudTooltipPos.left, top: cloudTooltipPos.top }
+                  : { left: 0, top: 0, visibility: "hidden" }
+              }
+            >
+              <p className="atmosphere-tooltip__title" data-testid="clouds-tooltip-cover">
+                {cloudTooltip.sample.bandLabel} · {cloudTooltip.sample.coverPct} %
+              </p>
+              {cloudTooltip.sample.validTime ? (
+                <dl className="atmosphere-tooltip__rows">
+                  <div className="atmosphere-tooltip__row">
+                    <dt>Modeluur</dt>
+                    <dd data-testid="clouds-tooltip-hour" className="tabular-nums">
+                      {formatAmsterdamClock(cloudTooltip.sample.validTime)}
+                    </dd>
+                  </div>
+                </dl>
+              ) : null}
             </div>,
             arrowTooltipHost,
           )

@@ -286,4 +286,45 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     );
     expect(mapGap, "kaart zichtbaar tussen zoekkaart en radarbalk").toBe("rain-radar-map");
   });
+
+  test("hovering or tapping a cell shows cover percent and the model hour", async ({ page }) => {
+    await openAmsterdamOnMap(page);
+    await turnCloudsOn(page);
+    const atmosphereToggle = page.getByTestId("atmosphere-toggle");
+    if ((await atmosphereToggle.getAttribute("aria-pressed")) === "true") {
+      await atmosphereToggle.click();
+    }
+    await expect(map(page)).toHaveAttribute("data-clouds-ready", "true", { timeout: 15_000 });
+
+    const box = await map(page).boundingBox();
+    expect(box).not.toBeNull();
+    const cx = box!.x + box!.width / 2;
+    const cy = box!.y + box!.height / 2;
+    const tip = page.getByTestId("clouds-tooltip");
+
+    let hitX = cx;
+    let hitY = cy;
+    let found = false;
+    scan: for (let dx = -80; dx <= 80; dx += 20) {
+      for (let dy = -80; dy <= 80; dy += 20) {
+        await page.mouse.move(cx + dx, cy + dy);
+        if ((await tip.count()) > 0) {
+          hitX = cx + dx;
+          hitY = cy + dy;
+          found = true;
+          break scan;
+        }
+      }
+    }
+    expect(found, "no cloud cell hit near the map centre").toBe(true);
+    await expect(tip).toBeVisible();
+    await expect(page.getByTestId("clouds-tooltip-cover")).toContainText(/bewolking/i);
+    await expect(page.getByTestId("clouds-tooltip-cover")).toContainText("%");
+    await expect(page.getByTestId("clouds-tooltip-hour")).toBeVisible();
+
+    await page.mouse.click(hitX, hitY);
+    await expect(tip).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(tip).toHaveCount(0);
+  });
 });
