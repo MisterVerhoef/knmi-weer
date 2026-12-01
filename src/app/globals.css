@@ -31,6 +31,17 @@
     --radar-timeline-obs: #4da3d9;
     --radar-timeline-forecast: #fbbf24;
   }
+
+  /* C1: in dark mode the translucent cloud-cover rgba steps fade into the
+     dark legend panel (--card #1a2332). Paint a light, basemap-like underlay
+     (#f4f6f8, the light-mode --background) beneath the legend gradient so the
+     0/25/50/75/100 steps composite exactly as they do on the light basemap.
+     The ramp in cloudFillColor is unchanged and stays identical to the map
+     cells; the swatch's existing 1px border separates the light scale from
+     the dark panel. */
+  .cloud-cover-scale {
+    background-color: #f4f6f8;
+  }
 }
 
 body {

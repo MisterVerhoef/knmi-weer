@@ -63,8 +63,8 @@ function LegendClouds({ compact }: { compact?: boolean }) {
         Bewolking (%)
       </span>
       <div
-        className={`w-full rounded-sm border border-[var(--border)] ${compact ? "h-2.5" : "h-3"}`}
-        style={{ background: gradient }}
+        className={`cloud-cover-scale w-full rounded-sm border border-[var(--border)] ${compact ? "h-2.5" : "h-3"}`}
+        style={{ backgroundImage: gradient }}
         role="img"
         aria-label="Kleurlegenda bewolking van 0 tot 100 procent"
       />
