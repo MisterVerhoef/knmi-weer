@@ -58,6 +58,7 @@ export function AtmosphereToggle({
         className="atmosphere-layer-toggle focus-ring"
         aria-pressed={on}
         aria-describedby="atmosphere-layer-caption"
+        aria-label={hour ? `${ATMOSPHERE_LABEL}, ${hour}` : undefined}
         onClick={onToggle}
         data-testid="atmosphere-toggle"
       >
@@ -66,7 +67,12 @@ export function AtmosphereToggle({
         </span>
         <span data-testid="atmosphere-toggle-label">
           {ATMOSPHERE_LABEL}
-          {hour ? <span className="tabular-nums"> {hour}</span> : null}
+          {hour ? (
+            <span className={`tabular-nums ${mapFirst ? "max-lg:hidden" : ""}`}>
+              {" "}
+              {hour}
+            </span>
+          ) : null}
         </span>
       </button>
       {/* Settings of a layer that is off stay hidden; the pill remains so the

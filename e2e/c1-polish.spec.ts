@@ -87,11 +87,23 @@ test.describe("C1 polish", () => {
       "aria-pressed",
       "true",
     );
-    await expect
-      .poll(() => page.getByTestId("clouds-toggle-label").innerText(), {
-        timeout: 15_000,
-      })
-      .toMatch(/^Bewolking model \d{2}:\d{2}$/);
+    const isNarrow = (page.viewportSize()?.width ?? 1280) < 1024;
+    if (isNarrow) {
+      await expect(page.getByTestId("clouds-toggle")).toHaveAttribute(
+        "aria-label",
+        /Bewolking, model \d{2}:\d{2}/,
+        { timeout: 15_000 },
+      );
+      await expect
+        .poll(() => page.getByTestId("clouds-toggle-label").innerText())
+        .toMatch(/^Bewolking$/);
+    } else {
+      await expect
+        .poll(() => page.getByTestId("clouds-toggle-label").innerText(), {
+          timeout: 15_000,
+        })
+        .toMatch(/^Bewolking model \d{2}:\d{2}$/);
+    }
   });
 
   test("HARMONIE-modelgrid loopt mee met de tijdbalk", async ({ page }) => {

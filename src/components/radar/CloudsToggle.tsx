@@ -59,6 +59,7 @@ export function CloudsToggle({
         className="cloud-layer-toggle focus-ring"
         aria-pressed={on}
         aria-describedby="cloud-layer-caption"
+        aria-label={hour ? `${CLOUDS_LABEL}, ${hour}` : undefined}
         onClick={onToggle}
         data-testid="clouds-toggle"
       >
@@ -67,7 +68,12 @@ export function CloudsToggle({
         </span>
         <span data-testid="clouds-toggle-label">
           {CLOUDS_LABEL}
-          {hour ? <span className="tabular-nums"> {hour}</span> : null}
+          {hour ? (
+            <span className={`tabular-nums ${mapFirst ? "max-lg:hidden" : ""}`}>
+              {" "}
+              {hour}
+            </span>
+          ) : null}
         </span>
       </button>
       {/* Settings of a layer that is off stay hidden; the pill remains so the
