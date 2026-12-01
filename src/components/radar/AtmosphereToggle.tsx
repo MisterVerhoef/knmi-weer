@@ -69,32 +69,35 @@ export function AtmosphereToggle({
           {hour ? <span className="tabular-nums"> {hour}</span> : null}
         </span>
       </button>
-      <label className="atmosphere-level-label">
-        <span className="sr-only">Hoogte of drukvlak</span>
-        <select
-          className="atmosphere-level-select focus-ring"
-          value={levelId}
-          disabled={!on && status !== "ready"}
-          onChange={(event) => onLevelChange(event.target.value)}
-          data-testid="atmosphere-level"
-          aria-label="Hoogte of drukvlak van de atmosfeerlaag"
-        >
-          <optgroup label="NL-model (2 km)">
-            {ATMOSPHERE_HEIGHT_LEVELS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {optionLabel(item)}
-              </option>
-            ))}
-          </optgroup>
-          <optgroup label="5,5 km-model">
-            {ATMOSPHERE_PRESSURE_LEVELS.map((item) => (
-              <option key={item.id} value={item.id}>
-                {optionLabel(item)}
-              </option>
-            ))}
-          </optgroup>
-        </select>
-      </label>
+      {/* Settings of a layer that is off stay hidden; the pill remains so the
+          layer can be turned back on. */}
+      {on ? (
+        <label className="atmosphere-level-label">
+          <span className="sr-only">Hoogte of drukvlak</span>
+          <select
+            className="atmosphere-level-select focus-ring"
+            value={levelId}
+            onChange={(event) => onLevelChange(event.target.value)}
+            data-testid="atmosphere-level"
+            aria-label="Hoogte of drukvlak van de atmosfeerlaag"
+          >
+            <optgroup label="NL-model (2 km)">
+              {ATMOSPHERE_HEIGHT_LEVELS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {optionLabel(item)}
+                </option>
+              ))}
+            </optgroup>
+            <optgroup label="5,5 km-model">
+              {ATMOSPHERE_PRESSURE_LEVELS.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {optionLabel(item)}
+                </option>
+              ))}
+            </optgroup>
+          </select>
+        </label>
+      ) : null}
       <span
         id="atmosphere-layer-caption"
         className={`min-w-0 text-[var(--muted)] ${

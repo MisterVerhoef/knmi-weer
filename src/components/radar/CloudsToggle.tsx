@@ -63,23 +63,26 @@ export function CloudsToggle({
           {hour ? <span className="tabular-nums"> {hour}</span> : null}
         </span>
       </button>
-      <label className="cloud-band-label">
-        <span className="sr-only">Wolklaag</span>
-        <select
-          className="cloud-band-select focus-ring"
-          value={bandId}
-          disabled={!on && status !== "ready"}
-          onChange={(event) => onBandChange(event.target.value)}
-          data-testid="clouds-band"
-          aria-label="Wolklaag: laag, midden of hoog"
-        >
-          {CLOUD_BANDS.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.shortLabel}
-            </option>
-          ))}
-        </select>
-      </label>
+      {/* Settings of a layer that is off stay hidden; the pill remains so the
+          layer can be turned back on. */}
+      {on ? (
+        <label className="cloud-band-label">
+          <span className="sr-only">Wolklaag</span>
+          <select
+            className="cloud-band-select focus-ring"
+            value={bandId}
+            onChange={(event) => onBandChange(event.target.value)}
+            data-testid="clouds-band"
+            aria-label="Wolklaag: laag, midden of hoog"
+          >
+            {CLOUD_BANDS.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.longLabel}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
       <span
         id="cloud-layer-caption"
         className={`min-w-0 text-[var(--muted)] ${

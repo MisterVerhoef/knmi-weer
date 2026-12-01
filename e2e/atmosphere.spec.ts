@@ -45,11 +45,11 @@ test.describe("B4: atmosfeer op hoogte", () => {
     const toggle = page.getByTestId("atmosphere-toggle");
     const select = page.getByTestId("atmosphere-level");
     await expect(toggle).toBeVisible();
-    await expect(select).toBeVisible();
     if ((await toggle.getAttribute("aria-pressed")) !== "true") {
       await toggle.click();
     }
     await expect(map(page)).toHaveAttribute("data-atmosphere", "on", { timeout: 15_000 });
+    await expect(select).toBeVisible();
 
     const chromeBox = await chrome.boundingBox();
     const toggleBox = await toggle.boundingBox();
@@ -138,6 +138,9 @@ test.describe("B4: atmosfeer op hoogte", () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
+    // The level select disappears with the layer; the pill stays.
+    await expect(page.getByTestId("atmosphere-level")).toBeHidden();
+    await expect(toggle).toBeVisible();
   });
 
   test("works in 3D and keeps a single model-zoom hint", async ({ page }) => {

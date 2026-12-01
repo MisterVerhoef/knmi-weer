@@ -57,10 +57,10 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     await expect(page.getByTestId("clouds-caption")).toContainText("Lage bewolking");
 
     const select = page.getByTestId("clouds-band");
-    await expect(select.locator("option:checked")).toHaveText("Laag");
+    await expect(select.locator("option:checked")).toHaveText("Lage bewolking");
     await select.selectOption("high");
     await expect(select).toHaveValue("high");
-    await expect(select.locator("option:checked")).toHaveText("Hoog");
+    await expect(select.locator("option:checked")).toHaveText("Hoge bewolking");
     await expect(page.getByTestId("clouds-caption")).toContainText("Hoge bewolking");
     await expect(map(page)).toHaveAttribute("data-clouds", "on");
   });
@@ -78,11 +78,13 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     const toggle = page.getByTestId("clouds-toggle");
     const select = page.getByTestId("clouds-band");
     await expect(toggle).toBeVisible();
-    await expect(select).toBeVisible();
+    // Settings of a layer that is off are hidden: no band select while off.
+    await expect(select).toBeHidden();
     if ((await toggle.getAttribute("aria-pressed")) !== "true") {
       await toggle.click();
     }
     await expect(map(page)).toHaveAttribute("data-clouds", "on", { timeout: 15_000 });
+    await expect(select).toBeVisible();
 
     const chromeBox = await chrome.boundingBox();
     const toggleBox = await toggle.boundingBox();
@@ -142,6 +144,7 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
 
     await select.selectOption("mid");
     await expect(select).toHaveValue("mid");
+    await expect(select.locator("option:checked")).toHaveText("Middelhoge bewolking");
     await expect(map(page)).toHaveAttribute("data-clouds", "on");
   });
 
@@ -161,6 +164,9 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
     await expect(map(page)).toHaveAttribute("data-clouds", "off");
+    // The band select disappears with the layer; the pill stays.
+    await expect(page.getByTestId("clouds-band")).toBeHidden();
+    await expect(toggle).toBeVisible();
   });
 
   test("works in 2D and 3D", async ({ page }) => {
@@ -194,5 +200,90 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
     await expect(page.getByTestId("clouds-toggle")).toHaveAttribute("aria-pressed", "false");
     await expect(map(page)).toHaveAttribute("data-clouds", "off");
     await expect(page.getByTestId("clouds-legend")).toHaveCount(0);
+  });
+
+  test("mobile 375: bewolking on + atmosfeer off — één rij, geen selects van uitgeschakelde lagen, legenda laat Amsterdam zien", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await openAmsterdamOnMap(page);
+    await expandRadarBarIfNeeded(page);
+
+    // Bewolking aan, atmosfeer uit (atmosfeer staat standaard aan).
+    const cloudsToggle = page.getByTestId("clouds-toggle");
+    if ((await cloudsToggle.getAttribute("aria-pressed")) !== "true") {
+      await cloudsToggle.click();
+    }
+    await expect(cloudsToggle).toHaveAttribute("aria-pressed", "true");
+    await expect(map(page)).toHaveAttribute("data-clouds", "on", { timeout: 15_000 });
+    await expect(map(page)).toHaveAttribute("data-clouds-ready", "true", { timeout: 15_000 });
+    const atmosphereToggle = page.getByTestId("atmosphere-toggle");
+    if ((await atmosphereToggle.getAttribute("aria-pressed")) !== "false") {
+      await atmosphereToggle.click();
+    }
+    await expect(atmosphereToggle).toHaveAttribute("aria-pressed", "false");
+    await expect(map(page)).toHaveAttribute("data-atmosphere", "off");
+
+    // Instellingen van een uitgeschakelde laag zijn verborgen; de pill blijft.
+    await expect(page.getByTestId("atmosphere-level")).toBeHidden();
+    await expect(atmosphereToggle).toBeVisible();
+    const bandSelect = page.getByTestId("clouds-band");
+    await expect(bandSelect).toBeVisible();
+
+    // Beide pills delen één rij in de radarbalk, met 44×44 tap targets.
+    const atmosphereBox = await atmosphereToggle.boundingBox();
+    const cloudsBox = await cloudsToggle.boundingBox();
+    const bandBox = await bandSelect.boundingBox();
+    expect(atmosphereBox).not.toBeNull();
+    expect(cloudsBox).not.toBeNull();
+    expect(bandBox).not.toBeNull();
+    const shareRow =
+      atmosphereBox!.y < cloudsBox!.y + cloudsBox!.height &&
+      cloudsBox!.y < atmosphereBox!.y + atmosphereBox!.height;
+    expect(shareRow, "atmosfeer- en bewolkingspill staan op één rij").toBe(true);
+    for (const [name, box] of [
+      ["atmosphere-toggle", atmosphereBox],
+      ["clouds-toggle", cloudsBox],
+      ["clouds-band", bandBox],
+    ] as const) {
+      expect(box!.width, `${name} width`).toBeGreaterThanOrEqual(44);
+      expect(box!.height, `${name} height`).toBeGreaterThanOrEqual(44);
+    }
+
+    // Legenda open: de zoekkaart (Amsterdam) blijft zichtbaar en de balk
+    // eet maximaal circa de helft van de gap tussen zoekkaart en sheet.
+    await page.getByTestId("rain-radar-legend-toggle").click();
+    await expect(page.getByRole("button", { name: "Sluiten" })).toBeVisible();
+
+    const searchBox = await page.getByTestId("map-search-overlay").boundingBox();
+    const chromeBox = await page.getByTestId("rain-radar-chrome").boundingBox();
+    const sheetBox = await page.getByTestId("weather-bottom-sheet").boundingBox();
+    expect(searchBox).not.toBeNull();
+    expect(chromeBox).not.toBeNull();
+    expect(sheetBox).not.toBeNull();
+
+    // De plaatszoekbalk bovenaan (Amsterdam) is nog steeds zichtbaar.
+    await expect(page.getByTestId("location-search-input")).toBeVisible();
+    await expect(page.getByTestId("location-search-input")).toHaveValue("Amsterdam");
+
+    // De balk zit tussen zoekkaart en bottom sheet, met een zichtbare kaartgap.
+    expect(chromeBox!.y, "balk onder de zoekkaart").toBeGreaterThanOrEqual(
+      searchBox!.y + searchBox!.height - 0.5,
+    );
+    expect(
+      chromeBox!.y + chromeBox!.height,
+      "balk boven de bottom sheet",
+    ).toBeLessThanOrEqual(sheetBox!.y + 2);
+    const mapRoom = chromeBox!.y - (searchBox!.y + searchBox!.height);
+    expect(mapRoom, "zichtbare kaartstrook onder de zoekkaart").toBeGreaterThanOrEqual(48);
+    const mapGap = await page.evaluate(
+      (y) => {
+        const hit = document.elementFromPoint(window.innerWidth / 2, y);
+        return (hit as HTMLElement | null)?.closest("[data-testid]")?.getAttribute("data-testid");
+      },
+      (searchBox!.y + searchBox!.height + chromeBox!.y) / 2,
+    );
+    expect(mapGap, "kaart zichtbaar tussen zoekkaart en radarbalk").toBe("rain-radar-map");
   });
 });
