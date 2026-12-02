@@ -439,7 +439,9 @@ function DailyTableRow({
       className="border-b border-[var(--border)]/70"
       data-testid={`forecast-day-row-${day.date}`}
     >
-      <td className="py-2 pr-3 whitespace-nowrap">{formatForecastDayNl(day.date)}</td>
+      <td className="forecast-day-date py-2 pr-3 whitespace-nowrap">
+        {formatForecastDayNl(day.date)}
+      </td>
       <td className="py-2 pr-3">
         <span
           className="inline-flex justify-center"
@@ -459,7 +461,7 @@ function DailyTableRow({
         </span>
       </td>
       <td
-        className={`py-2 pr-3 tabular-nums whitespace-nowrap ${hasRain ? "font-semibold text-[var(--accent)]" : ""}`}
+        className={`forecast-day-precip py-2 pr-3 tabular-nums whitespace-nowrap ${hasRain ? "font-semibold text-[var(--accent)]" : ""}`}
       >
         {precip}
       </td>
@@ -469,12 +471,6 @@ function DailyTableRow({
           title={calm ? "Windstil" : `${formatWindForceNl(day.windSpeedMax)} · ${compass}`}
           data-testid="forecast-day-wind"
         >
-          {calm ? null : (
-            <IconWindArrow
-              className="hidden shrink-0 text-[var(--accent)] sm:inline"
-              directionDeg={day.windDirectionDominant}
-            />
-          )}
           <span>{windLabel}</span>
         </span>
       </td>

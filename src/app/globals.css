@@ -1740,6 +1740,18 @@ body {
   overflow: visible;
 }
 
+/* C3: day-row date and precipitation stay on one line as well. Inside the
+   side panel the td rule above (white-space: normal) outranks Tailwind's
+   whitespace-nowrap, so the panel-scoped selectors are needed; the plain
+   forecast-48h selectors keep the bottom sheet consistent. */
+.weather-side-panel [data-testid="forecast-table"] .forecast-day-date,
+.weather-side-panel [data-testid="forecast-table"] .forecast-day-precip,
+[data-testid="forecast-48h"] .forecast-day-date,
+[data-testid="forecast-48h"] .forecast-day-precip {
+  white-space: nowrap;
+  overflow: visible;
+}
+
 @media (max-width: 639px) {
   [data-testid="forecast-48h"] .forecast-cloud-col {
     display: none;

@@ -93,5 +93,20 @@ test.describe("C3 doorlopende verwachting (knmi_seamless)", () => {
     expect(minmaxBox.text).toBe("3° / 8°");
     expect(minmaxBox.whiteSpace).toBe("nowrap");
     expect(minmaxBox.lineRects).toBe(1);
+
+    for (const cls of ["forecast-day-date", "forecast-day-precip"]) {
+      const cell = row.locator(`td.${cls}`);
+      await expect(cell).toBeVisible();
+      const cellBox = await cell.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return {
+          whiteSpace: window.getComputedStyle(el).whiteSpace,
+          lineRects: range.getClientRects().length,
+        };
+      });
+      expect(cellBox.whiteSpace).toBe("nowrap");
+      expect(cellBox.lineRects).toBe(1);
+    }
   });
 });
