@@ -4,6 +4,7 @@ import {
   ensureWeatherDetailsVisible,
   openAmsterdamOnMap,
   registerBaselineMocks,
+  visibleWeatherScope,
 } from "./helpers/weather-mocks";
 
 const TOP_KEY = "knmi-weer:top-panel-collapsed";
@@ -257,31 +258,29 @@ test.describe("radar frames load on every visit (data-cache regression)", () => 
   });
 });
 
-test.describe("48h hour cards on mobile show Beaufort", () => {
+test.describe("uurlijkse verwachting op mobiel toont Beaufort", () => {
   test.beforeEach(({ }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile-chrome", "mobile layout only");
   });
 
-  test("each card shows an arrow and 'Bft N' without breaking the strip", async ({ page }) => {
+  test("de doorlopende tabel toont Bft zonder afkappen", async ({ page }) => {
     await openAmsterdamOnMap(page);
     await ensureWeatherDetailsVisible(page);
-    const strip = page.getByTestId("forecast-mobile");
-    await expect(strip).toBeVisible();
-    const wind = strip.getByTestId("forecast-hour-card-wind");
-    await expect(wind.first()).toBeVisible();
-    await expect(wind.first()).toContainText(/^Bft \d+/);
-    await expect(wind.first().locator("svg")).toHaveCount(1);
-    expect(await wind.count()).toBeGreaterThan(10);
-    // One line, inside its 112 px card.
-    const fits = await wind.first().evaluate((el) => {
-      const card = el.closest("article")!.getBoundingClientRect();
+    const scope = visibleWeatherScope(page);
+    await expect(scope.getByTestId("forecast-mobile")).toHaveCount(0);
+    const table = scope.getByTestId("forecast-table");
+    await expect(table).toBeVisible();
+    await expect(table.getByText(/Bft \d/).first()).toBeVisible();
+
+    const dayWind = table.getByTestId("forecast-day-wind").first();
+    await dayWind.scrollIntoViewIfNeeded();
+    await expect(dayWind).toBeVisible();
+    await expect(dayWind).toHaveText(/Bft \d/);
+    const fits = await dayWind.evaluate((el) => {
       const box = el.getBoundingClientRect();
-      return { h: box.height, l: box.left - card.left, r: card.right - box.right, w: box.width, cw: card.width, sw: el.scrollWidth };
+      return { h: box.height, sw: el.scrollWidth, w: el.clientWidth };
     });
-    // One line (icon is 24 px high), inside the card, nothing clipped.
-    expect(fits.h).toBeLessThanOrEqual(28);
-    expect(fits.l).toBeGreaterThanOrEqual(0);
-    expect(fits.r).toBeGreaterThanOrEqual(0);
-    expect(fits.sw).toBeLessThanOrEqual(Math.ceil(fits.w));
+    expect(fits.h).toBeLessThanOrEqual(32);
+    expect(fits.sw).toBeLessThanOrEqual(fits.w + 1);
   });
 });
