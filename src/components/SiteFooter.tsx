@@ -9,6 +9,8 @@ const KNMI_RADAR_DATASET_URL =
 const KNMI_WARNINGS_DATASET_URL =
   "https://dataplatform.knmi.nl/dataset/knmi-public-weather-warnings-1-0";
 const ECMWF_HOME_URL = "https://www.ecmwf.int";
+const OPEN_METEO_ENSEMBLE_URL =
+  "https://open-meteo.com/en/docs/ensemble-api";
 
 type SiteFooterProps = {
   className?: string;
@@ -48,6 +50,15 @@ export function SiteFooter({ className, embedded }: SiteFooterProps = {}) {
           target="_blank"
         >
           ECMWF
+        </a>
+        {" · "}
+        <a
+          href={OPEN_METEO_ENSEMBLE_URL}
+          className="text-[var(--accent)] underline-offset-2 hover:underline"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          ensemble
         </a>
       </p>
       <p
@@ -114,7 +125,7 @@ export function SiteFooter({ className, embedded }: SiteFooterProps = {}) {
 }
 
 export const footerSourceText =
-  "Bron: Open-Meteo · KNMI · ECMWF";
+  "Bron: Open-Meteo · KNMI · ECMWF · ensemble";
 export const footerMeasurementsText =
   "Metingen: KNMI-stations (KNMI Data Platform)";
 export const footerRadarText = "Radar: KNMI";

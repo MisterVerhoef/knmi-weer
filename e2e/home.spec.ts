@@ -24,7 +24,7 @@ test.describe("home", () => {
     await ensureWeatherDetailsVisible(page);
 
     const footer = visibleWeatherScope(page).getByTestId("site-footer");
-    await expect(footer).toContainText("Bron: Open-Meteo · KNMI · ECMWF");
+    await expect(footer).toContainText("Bron: Open-Meteo · KNMI · ECMWF · ensemble");
     await expect(footer).toContainText(
       "Metingen: KNMI-stations (KNMI Data Platform)",
     );

@@ -1,3 +1,4 @@
+import type { EnsembleSpreadResponse } from "@/lib/ensemble/types";
 import type { FORECAST_MODEL, WEATHER_TIMEZONE } from "./constants";
 
 export type WeatherErrorCode =
@@ -57,6 +58,11 @@ export type WeatherForecastResponse = {
     model: typeof FORECAST_MODEL;
     retrievedAt: string;
   };
+  /**
+   * Optional ECMWF ensemble spread for day rows. Absent or
+   * `{ status: "unavailable" }` means: show the forecast without a band.
+   */
+  ensemble?: EnsembleSpreadResponse;
 };
 
 /** Raw Open-Meteo forecast payload (subset we use). */

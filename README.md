@@ -16,7 +16,7 @@ De **kaart is het hoofdscherm**: PDOK BRT (grijs) met OSM als fallback, KNMI-reg
 - **Bewolking**: lage, middelhoge of hoge bewolking als optionele laag (standaard uit), met %-legenda en tooltip.
 - **Waarschuwingen**: officiële KNMI-codes geel, oranje en rood (en mogelijk gevaarlijk weer) in het paneel en als vlak op de kaart, wanneer er een actuele waarschuwing is.
 
-Op desktop staan Nu, Gemeten en de verwachting in een zijpaneel; op mobiel in een uitklapbare sheet. Panelen zijn inklapbaar. Weerpictogrammen staan naast de temperaturen.
+Op desktop staan Nu, Gemeten en de verwachting in een zijpaneel; op mobiel in een uitklapbare sheet. Panelen zijn inklapbaar. Weerpictogrammen staan naast de temperaturen. Bij de dagrijen staat een rustige grijze spreiding: hoe warmer, kouder, natter of droger het ook kan worden, volgens het grovere ECMWF-ensemble.
 
 ## Ontwikkeling
 
@@ -43,7 +43,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 |-----------|----------------|
 | `KNMI_API_KEY` | **Alleen server-side.** KNMI EDR (stationsmetingen). Niet gebruiken voor de regenradar. |
 | `KNMI_WMS_API_KEY` | Optioneel, **alleen server-side.** KNMI WMS voor de regenradar. Zonder deze variabele valt de radar terug op de anonieme WMS. |
-| `OPEN_METEO_API_KEY` | Optioneel. Open-Meteo Customer API-sleutel voor de serverroutes (`/api/weather`, modelraster, atmosfeer, bewolking). |
+| `OPEN_METEO_API_KEY` | Optioneel. Open-Meteo Customer API-sleutel voor de serverroutes (`/api/weather`, modelraster, atmosfeer, bewolking, ensemble). |
 | `KNMI_OPENDATA_API_KEY` | Optioneel, **alleen server-side.** KNMI Open Data voor publiekswaarschuwingen. Los van EDR en WMS. Zonder sleutel blijft de kaart rustig. |
 
 ## Databronnen
@@ -51,6 +51,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 - **HARMONIE-AROME NL (2 km)** via Open-Meteo: actueel weer, de eerste ~2,5 dag van de paneelverwachting, modelraster, atmosfeer op 50–300 m, bewolking. [Documentatie](https://open-meteo.com/en/docs/knmi-api). Dataset: [HARMONIE-AROME op het KNMI Data Platform](https://dataplatform.knmi.nl/dataset/harmonie-arome-cy43-p1-1-0).
 - **HARMONIE-AROME Europe (5,5 km)** via Open-Meteo: atmosfeer op drukvlakken (925–300 hPa).
 - **ECMWF IFS (9 km)** via Open-Meteo `knmi_seamless`: het vervolg van dezelfde verwachting na ongeveer 2,5 dag, als dagrijen tot ongeveer 15 dagen. [Documentatie](https://open-meteo.com/en/docs/knmi-api).
+- **ECMWF IFS 0,25°-ensemble** via de Open-Meteo Ensemble API: spreiding (10e–90e percentiel) bij de dagrijen, alleen server-side en gecached. Geen kaartlaag. [Documentatie](https://open-meteo.com/en/docs/ensemble-api).
 - **KNMI EDR**: stationsmetingen (`KNMI_API_KEY`).
 - **KNMI WMS / Adaguc**: regenradar en nowcast (`KNMI_WMS_API_KEY` of anoniem).
 - **KNMI Open Data**: publiekswaarschuwingen (`KNMI-public-weather-warnings` 1.0, `KNMI_OPENDATA_API_KEY`).
@@ -61,7 +62,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 
 - **Fase A** — kaart als hoofdscherm (MapLibre), locatiezoek, Nu/Gemeten/verwachting in paneel of sheet, regenradar, nowcast, stations, modelraster.
 - **Fase B** — 3D-stand, AHN-terrein, 3D-gebouwen, atmosfeer op hoogte, bewolking.
-- **Fase C** — polijstronde (C1), KNMI-publiekswaarschuwingen (C2) en langere termijn als één doorlopende lijn via `knmi_seamless` (C3).
+- **Fase C** — polijstronde (C1), KNMI-publiekswaarschuwingen (C2), langere termijn als één doorlopende lijn via `knmi_seamless` (C3) en ensemble-spreiding bij de dagrijen (C4).
 
 ## Vercel
 

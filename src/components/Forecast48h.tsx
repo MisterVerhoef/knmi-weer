@@ -17,6 +17,8 @@ import {
   formatTempIntegerNl,
   windDirectionToCompass,
 } from "@/lib/weather/format";
+import { formatEnsembleSpreadLineNl, ENSEMBLE_SPREAD_LABEL_NL } from "@/lib/ensemble/format";
+import type { EnsembleDaySpread } from "@/lib/ensemble/types";
 import {
   MODEL_SWITCH_LABEL_NL,
   dailyFromStart,
@@ -43,6 +45,7 @@ const OPEN_METEO_KNMI_URL = "https://open-meteo.com/en/docs/knmi-api";
 const KNMI_DATASET_URL =
   "https://dataplatform.knmi.nl/dataset/harmonie-arome-cy43-p1-1-0";
 const ECMWF_HOME_URL = "https://www.ecmwf.int";
+const OPEN_METEO_ENSEMBLE_URL = "https://open-meteo.com/en/docs/ensemble-api";
 
 export function Forecast48h({ forecast, layout = "default" }: Forecast48hProps) {
   const dailyStart = forecast.modelSwitchAt
@@ -71,6 +74,14 @@ export function Forecast48h({ forecast, layout = "default" }: Forecast48hProps) 
     [tableHours],
   );
 
+  const ensembleByDate = useMemo(() => {
+    const ensemble = forecast.ensemble;
+    if (!ensemble || ensemble.status !== "ok") {
+      return new Map<string, EnsembleDaySpread>();
+    }
+    return new Map(ensemble.days.map((day) => [day.date, day]));
+  }, [forecast.ensemble]);
+
   const compact = layout === "panel" || dailyRows.length > 0;
 
   if (slice.length === 0 && dailyRows.length === 0) {
@@ -97,6 +108,7 @@ export function Forecast48h({ forecast, layout = "default" }: Forecast48hProps) 
       <ForecastDesktopTable
         dayGroups={dayGroups}
         dailyRows={dailyRows}
+        ensembleByDate={ensembleByDate}
         showAllHours={showAllHours}
         onToggle={() => setShowAllHours((v) => !v)}
         rowCount={tableHours.length}
@@ -136,6 +148,15 @@ function ForecastSourceLine() {
       >
         ECMWF
       </a>
+      {" · "}
+      <a
+        href={OPEN_METEO_ENSEMBLE_URL}
+        className="text-[var(--accent)] underline-offset-2 hover:underline"
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        ensemble
+      </a>
     </p>
   );
 }
@@ -173,6 +194,7 @@ function MotionStrip({
 function ForecastDesktopTable({
   dayGroups,
   dailyRows,
+  ensembleByDate,
   showAllHours,
   onToggle,
   rowCount,
@@ -181,12 +203,14 @@ function ForecastDesktopTable({
 }: {
   dayGroups: ReturnType<typeof groupHourlyByDay>;
   dailyRows: DailyForecast[];
+  ensembleByDate: Map<string, EnsembleDaySpread>;
   showAllHours: boolean;
   onToggle: () => void;
   rowCount: number;
   totalHours: number;
   panelLayout?: boolean;
 }) {
+  const hasSpread = dailyRows.some((day) => ensembleByDate.has(day.date));
   const wrapClass = panelLayout
     ? "mt-6 overflow-x-auto"
     : "mt-6 hidden overflow-x-auto md:block";
@@ -292,10 +316,21 @@ function ForecastDesktopTable({
                     {MODEL_SWITCH_LABEL_NL}
                   </td>
                 </tr>
+                {hasSpread ? (
+                  <tr data-testid="forecast-ensemble-label">
+                    <td
+                      colSpan={6}
+                      className="bg-[var(--background)]/60 px-2 pb-3 pt-0 text-left text-xs text-[var(--muted)]"
+                    >
+                      {ENSEMBLE_SPREAD_LABEL_NL}
+                    </td>
+                  </tr>
+                ) : null}
                 {dailyRows.map((day) => (
                   <DailyTableRow
                     key={day.date}
                     day={day}
+                    spread={ensembleByDate.get(day.date)}
                     panelLayout={panelLayout}
                   />
                 ))}
@@ -420,9 +455,11 @@ function HourTableRow({
 
 function DailyTableRow({
   day,
+  spread,
   panelLayout,
 }: {
   day: DailyForecast;
+  spread?: EnsembleDaySpread;
   panelLayout?: boolean;
 }) {
   const weather = describeWeather(day.weatherCode);
@@ -434,9 +471,12 @@ function DailyTableRow({
   const windLabel = calm ? "Windstil" : `${bft} ${compass}`;
   const minmax = `${formatTempIntegerNl(day.temperatureMin)} / ${formatTempIntegerNl(day.temperatureMax)}`;
 
+  const spreadLine = spread ? formatEnsembleSpreadLineNl(spread) : null;
+
   return (
+    <>
     <tr
-      className="border-b border-[var(--border)]/70"
+      className={spreadLine ? "" : "border-b border-[var(--border)]/70"}
       data-testid={`forecast-day-row-${day.date}`}
     >
       <td className="forecast-day-date py-2 pr-3 whitespace-nowrap">
@@ -478,6 +518,25 @@ function DailyTableRow({
         {panelLayout ? null : "—"}
       </td>
     </tr>
+    {spreadLine ? (
+      <tr
+        className="border-b border-[var(--border)]/70"
+        data-testid={`forecast-day-spread-${day.date}`}
+      >
+        <td
+          colSpan={6}
+          className="forecast-day-spread-cell px-2 pb-2 pt-0 text-left text-[var(--muted)]"
+        >
+          <span
+            className="forecast-day-spread whitespace-nowrap"
+            data-testid={`forecast-day-spread-text-${day.date}`}
+          >
+            {spreadLine}
+          </span>
+        </td>
+      </tr>
+    ) : null}
+    </>
   );
 }
 

@@ -1752,6 +1752,21 @@ body {
   overflow: visible;
 }
 
+/* C4: ensemble spread stays on one muted line under each day row. */
+.weather-side-panel [data-testid="forecast-table"] .forecast-day-spread,
+.weather-side-panel [data-testid="forecast-table"] .forecast-day-spread-cell,
+[data-testid="forecast-48h"] .forecast-day-spread,
+[data-testid="forecast-48h"] .forecast-day-spread-cell {
+  white-space: nowrap;
+  overflow: visible;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+[data-testid="forecast-48h"] .forecast-day-spread {
+  font-size: 0.75em;
+}
+
 @media (max-width: 639px) {
   [data-testid="forecast-48h"] .forecast-cloud-col {
     display: none;

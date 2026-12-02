@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { getEnsembleSpreadSafe } from "@/lib/ensemble/open-meteo";
 import { CACHE_REVALIDATE_SECONDS } from "@/lib/weather/constants";
 import { WeatherUpstreamError } from "@/lib/weather/errors";
 import { getWeatherForecast } from "@/lib/weather/open-meteo";
@@ -28,13 +29,19 @@ export async function GET(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const forecast = await getWeatherForecast(parsed.lat, parsed.lon);
+    const [forecast, ensemble] = await Promise.all([
+      getWeatherForecast(parsed.lat, parsed.lon),
+      getEnsembleSpreadSafe(parsed.lat, parsed.lon),
+    ]);
 
-    return NextResponse.json(forecast, {
-      headers: {
-        "Cache-Control": `public, s-maxage=${CACHE_REVALIDATE_SECONDS}, stale-while-revalidate=600`,
+    return NextResponse.json(
+      { ...forecast, ensemble },
+      {
+        headers: {
+          "Cache-Control": `public, s-maxage=${CACHE_REVALIDATE_SECONDS}, stale-while-revalidate=600`,
+        },
       },
-    });
+    );
   } catch (error) {
     if (error instanceof WeatherUpstreamError) {
       const message =

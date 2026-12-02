@@ -57,6 +57,27 @@ function buildHourly48() {
   return hours;
 }
 
+function buildEnsembleFromDaily(daily: ReturnType<typeof buildDailyFromSwitch>) {
+  return {
+    status: "ok" as const,
+    days: daily.map((day) => ({
+      date: day.date,
+      temperatureLow: day.temperatureMin - 2,
+      temperatureHigh: day.temperatureMax + 3,
+      precipitationChance: day.precipitationSum > 0 ? 80 : 25,
+      precipitationLow: 0,
+      precipitationHigh: day.precipitationSum > 0 ? day.precipitationSum + 2 : 0.4,
+    })),
+    source: {
+      provider: "open-meteo" as const,
+      model: "ecmwf_ifs025" as const,
+      retrievedAt: "2026-11-19T13:00:00.000Z",
+    },
+  };
+}
+
+const mockDaily = buildDailyFromSwitch();
+
 export const mockForecast = {
   location: {
     latitude: 52.37,
@@ -73,13 +94,19 @@ export const mockForecast = {
     weatherCode: 3,
   },
   hourly: buildHourly48(),
-  daily: buildDailyFromSwitch(),
+  daily: mockDaily,
   modelSwitchAt: MODEL_SWITCH_AT,
   source: {
     provider: "open-meteo",
     model: "knmi_seamless",
     retrievedAt: "2026-11-19T13:00:00.000Z",
   },
+  ensemble: buildEnsembleFromDaily(mockDaily),
+};
+
+export const mockForecastWithoutEnsemble = {
+  ...mockForecast,
+  ensemble: { status: "unavailable" as const },
 };
 
 const radarTimesTemplate = {
@@ -690,7 +717,10 @@ export async function registerWarningsMock(
   });
 }
 
-export async function registerBaselineMocks(page: Page) {
+export async function registerBaselineMocks(
+  page: Page,
+  forecast: unknown = mockForecast,
+) {
   await Promise.all([
     page.route("**/api/locations?q=*", async (route) => {
       await route.fulfill({
@@ -703,7 +733,7 @@ export async function registerBaselineMocks(page: Page) {
       await route.fulfill({
         status: 200,
         contentType: "application/json",
-        body: JSON.stringify(mockForecast),
+        body: JSON.stringify(forecast),
       });
     }),
     page.route("**/api/station?*", async (route) => {
@@ -782,9 +812,9 @@ export async function registerTerrainTilesetMock(
 
 export async function openAmsterdamOnMap(
   page: Page,
-  options: { warnings?: unknown } = {},
+  options: { warnings?: unknown; forecast?: unknown } = {},
 ) {
-  await registerBaselineMocks(page);
+  await registerBaselineMocks(page, options.forecast);
   if (options.warnings !== undefined) {
     await registerWarningsMock(page, options.warnings);
   }
