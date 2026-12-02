@@ -160,22 +160,27 @@ export function RainRadarLegend({ mapFirst, atmosphereOn, cloudsOn }: RainRadarL
           </>
         ) : (
           <div className="flex items-center gap-2">
-            <div
-              className="rain-radar-legend-strip h-2 w-14 shrink-0 rounded-sm border border-[var(--border)]"
-              style={{ background: gradient }}
-              role="img"
-              aria-hidden
-              data-testid="rain-radar-legend-strip"
-            />
-            {cloudsOn ? (
+            {/* Bij twee schalen (neerslag + bewolking) staan ze verticaal
+                gestapeld, zodat de rij met de Legenda-knop in de
+                legendacel past zonder over de modelknop te lopen. */}
+            <div className="flex w-14 shrink-0 flex-col gap-1">
               <div
-                className="cloud-cover-scale rain-radar-legend-clouds-strip h-2 w-14 shrink-0 rounded-sm border border-[var(--border)]"
-                style={{ backgroundImage: buildCloudCoverGradient() }}
+                className="rain-radar-legend-strip h-2 w-full shrink-0 rounded-sm border border-[var(--border)]"
+                style={{ background: gradient }}
                 role="img"
-                aria-label="Kleurlegenda bewolking van 0 tot 100 procent"
-                data-testid="rain-radar-legend-clouds-strip"
+                aria-hidden
+                data-testid="rain-radar-legend-strip"
               />
-            ) : null}
+              {cloudsOn ? (
+                <div
+                  className="cloud-cover-scale rain-radar-legend-clouds-strip h-2 w-full shrink-0 rounded-sm border border-[var(--border)]"
+                  style={{ backgroundImage: buildCloudCoverGradient() }}
+                  role="img"
+                  aria-label="Kleurlegenda bewolking van 0 tot 100 procent"
+                  data-testid="rain-radar-legend-clouds-strip"
+                />
+              ) : null}
+            </div>
             <button
               type="button"
               className="focus-ring inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border border-[var(--border)] bg-[var(--background)] px-3 text-xs font-medium"

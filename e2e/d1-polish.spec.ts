@@ -24,6 +24,39 @@ function frostForecast() {
   return forecast;
 }
 
+/** bounding boxes van de gegeven testids mogen elkaar niet overlappen (0-1 px raken mag). */
+async function expectNoOverlap(page: Page, testIds: string[]) {
+  const boxes = await Promise.all(testIds.map((id) => page.getByTestId(id).boundingBox()));
+  for (const [index, box] of boxes.entries()) {
+    expect(box, `${testIds[index]} is zichtbaar`).not.toBeNull();
+  }
+  for (let i = 0; i < boxes.length; i++) {
+    for (let j = i + 1; j < boxes.length; j++) {
+      const a = boxes[i]!;
+      const b = boxes[j]!;
+      const overlapX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+      const overlapY = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+      expect(
+        overlapX <= 1 || overlapY <= 1,
+        `${testIds[i]} overlapt ${testIds[j]} (overlap ${overlapX.toFixed(1)}x${overlapY.toFixed(1)}px)`,
+      ).toBe(true);
+    }
+  }
+}
+
+async function expectCloudsLabelComplete(page: Page) {
+  const label = page.getByTestId("clouds-toggle-label");
+  await expect(label).toBeVisible();
+  const text = (await label.innerText()).trim();
+  if (text !== "Bewolking") {
+    // Kort label toegestaan, maar dan moet de chip een volledige aria-label hebben.
+    const toggleLabel = await page.getByTestId("clouds-toggle").getAttribute("aria-label");
+    expect(toggleLabel ?? "").toContain("Bewolking");
+  } else {
+    expect(text).not.toContain("…");
+  }
+}
+
 async function expandRadarBarIfNeeded(page: Page) {
   const cloudsToggle = page.getByTestId("clouds-toggle");
   if (await cloudsToggle.isVisible()) {
@@ -98,6 +131,15 @@ test.describe("D1 polish", () => {
     const toggle = page.getByTestId("clouds-toggle");
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
 
+    // Laag uit: label compleet en geen overlap in de legendrij.
+    await expectCloudsLabelComplete(page);
+    await expectNoOverlap(page, [
+      "rain-radar-legend-toggle",
+      "model-layer-toggle",
+      "rain-radar-legend-strip",
+      "clouds-toggle",
+    ]);
+
     const before = await Promise.all([chrome.boundingBox(), toggle.boundingBox()]);
     expect(before[0]).not.toBeNull();
     expect(before[1]).not.toBeNull();
@@ -110,6 +152,18 @@ test.describe("D1 polish", () => {
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByTestId("clouds-band")).toBeVisible();
+
+    // Laag aan: label compleet (incl. ✓), bewolkingsschaal zichtbaar en
+    // niets overlapt in de legendrij.
+    await expectCloudsLabelComplete(page);
+    await expect(page.getByTestId("rain-radar-legend-clouds-strip")).toBeVisible();
+    await expectNoOverlap(page, [
+      "rain-radar-legend-toggle",
+      "model-layer-toggle",
+      "rain-radar-legend-strip",
+      "rain-radar-legend-clouds-strip",
+      "clouds-toggle",
+    ]);
 
     const after = await Promise.all([chrome.boundingBox(), toggle.boundingBox()]);
     expect(after[0]).not.toBeNull();

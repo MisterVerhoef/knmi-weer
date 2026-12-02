@@ -296,7 +296,9 @@ body {
       "atmosphere clouds";
     align-items: center;
     column-gap: 0.5rem;
-    row-gap: 0.15rem;
+    /* Row-gap 0.35rem (5.6px) dekt de -5px hitbox-marge van de
+       Legenda-/modelknoppen, zodat hun 44px-box de rij eronder niet raakt. */
+    row-gap: 0.35rem;
     padding: 0.35rem 0.55rem;
   }
 
@@ -1638,6 +1640,21 @@ body {
     text-overflow: ellipsis;
     white-space: nowrap;
     min-width: 0;
+  }
+
+  /* D1: de Bewolking-chip krimpt niet tot "Bew…"; het label blijft
+     compleet en de bandselect links ervan neemt de resterende breedte. */
+  .rain-radar-chrome-overlay--map-first .cloud-layer--map-first .cloud-layer-toggle {
+    flex-shrink: 0;
+    overflow: visible;
+  }
+
+  .rain-radar-chrome-overlay--map-first
+    .cloud-layer--map-first
+    .cloud-layer-toggle
+    [data-testid="clouds-toggle-label"] {
+    overflow: visible;
+    text-overflow: clip;
   }
 
   .atmosphere-layer--map-first .atmosphere-level-label,
