@@ -17,6 +17,7 @@ import {
   type RadarTimelineEntry,
 } from "@/lib/radar/timeline";
 import type { RadarTimesPayload } from "@/lib/radar/wms";
+import { formatSharedTime } from "@/lib/location/persist";
 import { RADAR_BAR_COLLAPSED_KEY } from "@/lib/ui-prefs";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { usePersistentFlag } from "@/lib/use-persistent-flag";
@@ -79,6 +80,10 @@ type RainRadarSectionProps = {
   /** Called with source.retrievedAt after each successful /api/stations fetch. */
   onStationsLoaded?: (data: StationsResponse) => void;
   warnings?: WarningView[];
+  /** Radar time from a shared link (ISO, UTC); applied once when it is on the timeline. */
+  initialTime?: string | null;
+  /** Reports the shown radar time (null = "now"), so the URL can be shared. */
+  onTimeChange?: (time: string | null) => void;
 };
 
 type RadarLoadState =
@@ -163,7 +168,11 @@ export function RainRadarSection({
   selectedStationId,
   onStationsLoaded,
   warnings = [],
+  initialTime = null,
+  onTimeChange,
 }: RainRadarSectionProps) {
+  const [pendingSharedTime, setPendingSharedTime] = useState<string | null>(initialTime);
+  const onTimeChangeRef = useRef(onTimeChange);
   const [loadState, setLoadState] = useState<RadarLoadState>({ status: "idle" });
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -313,6 +322,37 @@ export function RainRadarSection({
   useEffect(() => {
     selectedTimeRef.current = currentTime;
   }, [currentTime]);
+
+  useEffect(() => {
+    onTimeChangeRef.current = onTimeChange;
+  }, [onTimeChange]);
+
+  // A shared link asks for a specific frame: jump to it once it is on the
+  // timeline. When it is not there (aged out of the radar window, or not a
+  // known step) the radar silently stays on "now".
+  useEffect(() => {
+    if (!pendingSharedTime || loadState.status !== "ready" || times.length === 0) {
+      return;
+    }
+    const target = Date.parse(pendingSharedTime);
+    const found = timeline.findIndex((entry) => Date.parse(entry.time) === target);
+    if (found >= 0) {
+      setPlaying(false);
+      setIndex(found);
+      setPendingSharedTime(null);
+    } else if (forecastState.status === "ready" || forecastState.status === "unavailable") {
+      setPendingSharedTime(null);
+    }
+  }, [pendingSharedTime, loadState.status, times.length, timeline, forecastState.status]);
+
+  // Keep the shared URL in step with the frame on screen (not while playing).
+  useEffect(() => {
+    if (pendingSharedTime || playing || !currentEntry) {
+      return;
+    }
+    const onNow = index === nowIndex || nowIndex < 0;
+    onTimeChangeRef.current?.(onNow ? null : formatSharedTime(currentEntry.time));
+  }, [pendingSharedTime, playing, currentEntry, index, nowIndex]);
 
   useEffect(() => {
     playingRef.current = playing;

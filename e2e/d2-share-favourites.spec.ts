@@ -1,0 +1,318 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import {
+  buildRadarForecastTimesMock,
+  mockRecentRadarTimes,
+  registerBaselineMocks,
+} from "./helpers/weather-mocks";
+
+const FAVORITES_KEY = "knmi-weer-favorites-v1";
+const AMSTERDAM_URL = "/?lat=52.37&lon=4.9&naam=Amsterdam";
+
+test.use({ permissions: ["clipboard-read", "clipboard-write"] });
+
+/** Eén vaste set radartijden per test, zodat een 5-minutengrens niets verschuift. */
+async function mockStableRadar(page: Page) {
+  const times = mockRecentRadarTimes();
+  const forecastTimes = buildRadarForecastTimesMock(times.defaultTime);
+  await page.route("**/api/radar/times", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(times) }),
+  );
+  await page.route("**/api/radar/forecast/times", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(forecastTimes),
+    }),
+  );
+  return { times, forecastTimes };
+}
+
+/** Mobiel start gevouwen (de echte standaard): ster en delen staan dan naast de plaatsnaam. */
+async function prepare(page: Page) {
+  await registerBaselineMocks(page);
+  if (isMobile()) {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("knmi-weer:top-panel-collapsed", "1");
+    });
+  }
+}
+
+function isMobile() {
+  return test.info().project.name === "mobile-chrome";
+}
+
+async function openApp(page: Page, url: string) {
+  await prepare(page);
+  const radar = await mockStableRadar(page);
+  await page.goto(url);
+  await expect(page.getByTestId("rain-radar-map")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByTestId("rain-radar-map")).toHaveAttribute("data-radar-frame", "loaded", {
+    timeout: 45_000,
+  });
+  return radar;
+}
+
+function radarClock(page: Page) {
+  // Op mobiel toont de uitgeklapte balk dezelfde <time> als de desktopbalk.
+  return page.locator('[data-testid="rain-radar-clock"], [data-testid="rain-radar-mini-clock"]').first();
+}
+
+/** Zet de focus in het zoekveld (mobiel: via het zoekicoon), zodat de favorieten verschijnen. */
+async function openFavorites(page: Page) {
+  if (isMobile()) {
+    await page.getByTestId("top-panel-search").click();
+  }
+  // Het zoekveld wordt bij het laden eenmalig opnieuw opgebouwd (mobiel -> desktoplayout);
+  // focus daarom opnieuw tot de lijst er staat.
+  await expect(async () => {
+    await page.getByTestId("location-search-input").focus();
+    await expect(page.getByTestId("favorites-list")).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10_000 });
+}
+
+async function expandRadarBarIfNeeded(page: Page) {
+  const slider = page.getByTestId("rain-radar-slider");
+  if (await slider.isVisible()) {
+    return;
+  }
+  await page.getByRole("button", { name: "Radarbalk uitklappen" }).click();
+  await expect(slider).toBeVisible();
+}
+
+function sharedParams(page: Page) {
+  return new URL(page.url()).searchParams;
+}
+
+test.describe("D2: deelbare link", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  test("locatie en radartijd staan in de URL en komen terug in een nieuw venster", async ({
+    page,
+    browser,
+  }) => {
+    const { times } = await openApp(page, AMSTERDAM_URL);
+    await expandRadarBarIfNeeded(page);
+
+    // Op "nu" staat er geen tijd in de URL.
+    await expect.poll(() => sharedParams(page).get("t")).toBeNull();
+
+    // Een eerder radarbeeld kiezen schrijft de tijd in de URL.
+    const target = times.times[times.times.length - 7]!; // 30 min vóór nu
+    const slider = page.getByTestId("rain-radar-slider");
+    await slider.focus();
+    for (let i = 0; i < 6; i += 1) {
+      await page.keyboard.press("ArrowLeft");
+    }
+    const expectedT = new Date(target).toISOString().slice(0, 16) + "Z";
+    await expect.poll(() => sharedParams(page).get("t")).toBe(expectedT);
+    expect(sharedParams(page).get("lat")).toBe("52.37");
+    expect(sharedParams(page).get("lon")).toBe("4.9");
+    expect(sharedParams(page).get("naam")).toBe("Amsterdam");
+
+    // «Deel link» zet precies deze URL op het klembord.
+    await page.getByTestId("share-link").click();
+    await expect(page.getByTestId("share-status")).toHaveText("Link gekopieerd");
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    const copiedUrl = new URL(copied);
+    expect(copiedUrl.origin).toBe(new URL(page.url()).origin);
+    expect(copiedUrl.searchParams.get("t")).toBe(expectedT);
+    expect(copiedUrl.searchParams.get("naam")).toBe("Amsterdam");
+
+    // Nieuw venster zonder opgeslagen gegevens: zelfde plek en zelfde radarbeeld.
+    const context = await browser.newContext({
+      viewport: page.viewportSize() ?? undefined,
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
+    try {
+      const fresh = await context.newPage();
+      await prepare(fresh);
+      await fresh.route("**/api/radar/times", (route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(times) }),
+      );
+      await fresh.route("**/api/radar/forecast/times", (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(buildRadarForecastTimesMock(times.defaultTime)),
+        }),
+      );
+      await fresh.goto(copied);
+      await expect(fresh.getByTestId("rain-radar-map")).toHaveAttribute(
+        "data-radar-frame",
+        "loaded",
+        { timeout: 45_000 },
+      );
+      await expandRadarBarIfNeeded(fresh);
+      await expect(radarClock(fresh)).toHaveAttribute("datetime", target);
+      await expect.poll(() => sharedParams(fresh).get("t")).toBe(expectedT);
+      await expect(fresh.getByTestId("rain-radar-slider")).toHaveAttribute(
+        "aria-valuetext",
+        /.+/,
+      );
+      if (isMobile()) {
+        await expect(fresh.getByTestId("top-panel-place")).toHaveText("Amsterdam");
+      } else {
+        await expect(fresh.getByTestId("location-search-input")).toHaveValue(/Amsterdam/);
+      }
+    } finally {
+      await context.close();
+    }
+  });
+
+  test("een tijd buiten het radarvenster valt terug op nu", async ({ page }) => {
+    const { times } = await openApp(page, `${AMSTERDAM_URL}&t=2020-01-01T00:00Z`);
+    await expandRadarBarIfNeeded(page);
+    await expect(radarClock(page)).toHaveAttribute("datetime", times.defaultTime);
+    await expect.poll(() => sharedParams(page).get("t")).toBeNull();
+    expect(sharedParams(page).get("naam")).toBe("Amsterdam");
+  });
+
+  test("een kapotte tijd of coördinaat breekt de pagina niet", async ({ page }) => {
+    await prepare(page);
+    await mockStableRadar(page);
+    // Buiten het modeldomein: geen plek, wel een rustige startstand.
+    await page.goto("/?lat=40.4&lon=-3.7&naam=Madrid&t=morgen");
+    await expect(page.getByTestId("rain-radar-map")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("weather-app")).toBeVisible();
+    await expect(page.getByText("Madrid")).toHaveCount(0);
+    if (isMobile()) {
+      await expect(page.getByTestId("share-link")).toHaveCount(0);
+    } else {
+      await expect(page.getByTestId("share-link")).toBeDisabled();
+    }
+
+    // Geldige plek met een onleesbare tijd: de plek werkt, de tijd wordt genegeerd.
+    await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam&t=morgen");
+    await expect(page.getByTestId("rain-radar-map")).toHaveAttribute("data-radar-frame", "loaded", {
+      timeout: 45_000,
+    });
+    await expect.poll(() => sharedParams(page).get("t")).toBeNull();
+    expect(sharedParams(page).get("naam")).toBe("Amsterdam");
+  });
+});
+
+test.describe("D2: favorieten", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  test("bewaren, terugroepen, verwijderen en onthouden, alleen in localStorage", async ({ page }) => {
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      if (request.method() !== "GET") {
+        writes.push(`${request.method()} ${request.url()}`);
+      }
+    });
+
+    await openApp(page, AMSTERDAM_URL);
+
+    // Bewaren.
+    const toggle = page.getByTestId("favorite-toggle");
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("share-status")).toHaveText(/Amsterdam bewaard als favoriet/);
+    const stored = await page.evaluate((key) => window.localStorage.getItem(key), FAVORITES_KEY);
+    expect(JSON.parse(stored!)).toEqual([{ latitude: 52.37, longitude: 4.9, name: "Amsterdam" }]);
+
+    // Onthouden na herladen (nieuwe sessie, zelfde apparaat).
+    await page.goto("/");
+    await expect(page.getByTestId("rain-radar-map")).toBeVisible({ timeout: 15_000 });
+    await openFavorites(page);
+    await expect(page.getByTestId("favorite-item")).toHaveCount(1);
+    await expect(page.getByTestId("favorite-select")).toHaveText("Amsterdam");
+
+    // Terugroepen: naar een andere plek gaan en daarna het favoriet gebruiken.
+    await page.goto("/?lat=52.09&lon=5.12&naam=Utrecht");
+    await expect(page.getByTestId("rain-radar-map")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("favorite-toggle")).toHaveAttribute("aria-pressed", "false");
+    await openFavorites(page);
+    await page.getByTestId("favorite-select").click();
+    await expect.poll(() => sharedParams(page).get("naam")).toBe("Amsterdam");
+    expect(sharedParams(page).get("lat")).toBe("52.37");
+    await expect(page.getByTestId("favorites-list")).toHaveCount(0);
+
+    // Verwijderen via de ster en via de lijst.
+    await expect(page.getByTestId("favorite-toggle")).toHaveAttribute("aria-pressed", "true");
+    await openFavorites(page);
+    await page.getByTestId("favorite-remove").click();
+    await expect(page.getByTestId("favorite-item")).toHaveCount(0);
+    if (isMobile()) {
+      // Het zoekpaneel was uitgeklapt om de lijst te openen; terug naar de compacte balk.
+      await page.getByTestId("top-panel-toggle").click();
+    }
+    await expect(page.getByTestId("favorite-toggle")).toHaveAttribute("aria-pressed", "false");
+    expect(
+      JSON.parse((await page.evaluate((key) => window.localStorage.getItem(key), FAVORITES_KEY))!),
+    ).toEqual([]);
+
+    // Opnieuw bewaren en weer weghalen met de ster zelf.
+    await page.getByTestId("favorite-toggle").click();
+    await expect(page.getByTestId("favorite-toggle")).toHaveAttribute("aria-pressed", "true");
+    await page.getByTestId("favorite-toggle").click();
+    await expect(page.getByTestId("favorite-toggle")).toHaveAttribute("aria-pressed", "false");
+
+    // Niets gaat naar een server: geen enkel schrijfverzoek, geen favoriet in een URL naar /api.
+    expect(writes).toEqual([]);
+  });
+
+  test("favorieten worden niet naar onze API gestuurd", async ({ page }) => {
+    const apiUrls: string[] = [];
+    page.on("request", (request) => {
+      const url = request.url();
+      if (url.includes("/api/")) {
+        apiUrls.push(url);
+      }
+    });
+    await openApp(page, AMSTERDAM_URL);
+    await page.getByTestId("favorite-toggle").click();
+    await expect(page.getByTestId("favorite-toggle")).toHaveAttribute("aria-pressed", "true");
+    expect(apiUrls.some((url) => /favor|bewaard/i.test(url))).toBe(false);
+    // Alleen de gekozen coördinaten gaan mee voor het weer; geen lijst met plekken.
+    expect(apiUrls.every((url) => !url.includes("naam="))).toBe(true);
+  });
+
+  test("een kapotte opslag wordt genegeerd", async ({ page }) => {
+    await prepare(page);
+    await mockStableRadar(page);
+    await page.addInitScript((key) => {
+      window.localStorage.setItem(key, "{niet-json");
+    }, FAVORITES_KEY);
+    await page.goto(AMSTERDAM_URL);
+    await expect(page.getByTestId("rain-radar-map")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("favorite-toggle")).toHaveAttribute("aria-pressed", "false");
+    await page.getByTestId("favorite-toggle").click();
+    await expect(page.getByTestId("favorite-toggle")).toHaveAttribute("aria-pressed", "true");
+  });
+});
+
+test.describe("D2: samengeklapte mobiele balk", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  test("ster en delen staan ook in de compacte balk", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile-chrome", "alleen op mobiel");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.addInitScript(() => {
+      window.localStorage.setItem("knmi-weer:top-panel-collapsed", "1");
+    });
+    await openApp(page, AMSTERDAM_URL);
+    const bar = page.getByTestId("top-panel-compact");
+    await expect(bar).toBeVisible();
+    const star = bar.getByTestId("favorite-toggle");
+    const share = bar.getByTestId("share-link");
+    for (const control of [star, share]) {
+      const box = await control.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(43.5);
+      expect(box!.height).toBeGreaterThanOrEqual(43.5);
+    }
+    // De plaatsnaam blijft leesbaar naast de vier knoppen.
+    const place = await page.getByTestId("top-panel-place").boundingBox();
+    expect(place!.width).toBeGreaterThanOrEqual(90);
+
+    await star.click();
+    await expect(star).toHaveAttribute("aria-pressed", "true");
+    await share.click();
+    await expect(page.getByTestId("share-status")).toHaveText("Link gekopieerd");
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    expect(new URL(copied).searchParams.get("naam")).toBe("Amsterdam");
+  });
+});
