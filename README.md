@@ -43,13 +43,14 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 |-----------|----------------|
 | `KNMI_API_KEY` | **Alleen server-side.** KNMI EDR (stationsmetingen). Niet gebruiken voor de regenradar. |
 | `KNMI_WMS_API_KEY` | Optioneel, **alleen server-side.** KNMI WMS voor de regenradar. Zonder deze variabele valt de radar terug op de anonieme WMS. |
-| `OPEN_METEO_API_KEY` | Optioneel. Open-Meteo Customer API-sleutel voor de serverroutes (`/api/weather`, modelraster, atmosfeer, bewolking). |
+| `OPEN_METEO_API_KEY` | Optioneel. Open-Meteo Customer API-sleutel voor de serverroutes (`/api/weather`, modelraster, atmosfeer, bewolking, langere termijn). |
 | `KNMI_OPENDATA_API_KEY` | Optioneel, **alleen server-side.** KNMI Open Data voor publiekswaarschuwingen. Los van EDR en WMS. Zonder sleutel blijft de kaart rustig. |
 
 ## Databronnen
 
 - **HARMONIE-AROME NL (2 km)** via Open-Meteo: actueel weer, 48u-verwachting, modelraster, atmosfeer op 50–300 m, bewolking. [Documentatie](https://open-meteo.com/en/docs/knmi-api). Dataset: [HARMONIE-AROME op het KNMI Data Platform](https://dataplatform.knmi.nl/dataset/harmonie-arome-cy43-p1-1-0).
 - **HARMONIE-AROME Europe (5,5 km)** via Open-Meteo: atmosfeer op drukvlakken (925–300 hPa).
+- **ECMWF IFS (9 km)** via Open-Meteo: dagoverzicht voor de langere termijn (ongeveer dag 3–15), in een apart blok onder de 48u HARMONIE-verwachting. [Documentatie](https://open-meteo.com/en/docs/ecmwf-api).
 - **KNMI EDR**: stationsmetingen (`KNMI_API_KEY`).
 - **KNMI WMS / Adaguc**: regenradar en nowcast (`KNMI_WMS_API_KEY` of anoniem).
 - **KNMI Open Data**: publiekswaarschuwingen (`KNMI-public-weather-warnings` 1.0, `KNMI_OPENDATA_API_KEY`).
@@ -60,7 +61,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 
 - **Fase A** — kaart als hoofdscherm (MapLibre), locatiezoek, Nu/Gemeten/48u in paneel of sheet, regenradar, nowcast, stations, modelraster.
 - **Fase B** — 3D-stand, AHN-terrein, 3D-gebouwen, atmosfeer op hoogte, bewolking.
-- **Fase C** — polijstronde (C1) en KNMI-publiekswaarschuwingen (C2).
+- **Fase C** — polijstronde (C1), KNMI-publiekswaarschuwingen (C2) en langere termijn via ECMWF IFS (C3).
 
 ## Vercel
 

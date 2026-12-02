@@ -8,6 +8,8 @@ const KNMI_RADAR_DATASET_URL =
   "https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0";
 const KNMI_WARNINGS_DATASET_URL =
   "https://dataplatform.knmi.nl/dataset/knmi-public-weather-warnings-1-0";
+const OPEN_METEO_ECMWF_URL = "https://open-meteo.com/en/docs/ecmwf-api";
+const ECMWF_HOME_URL = "https://www.ecmwf.int";
 
 type SiteFooterProps = {
   className?: string;
@@ -94,6 +96,29 @@ export function SiteFooter({ className, embedded }: SiteFooterProps = {}) {
         </a>
       </p>
       <p
+        className={`${embedded ? "mt-2" : "mx-auto mt-2 max-w-2xl"} leading-relaxed`}
+        data-testid="long-range-credit"
+      >
+        Langere termijn:{" "}
+        <a
+          href={OPEN_METEO_ECMWF_URL}
+          className="text-[var(--accent)] underline-offset-2 hover:underline"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          Open-Meteo
+        </a>
+        {" · "}
+        <a
+          href={ECMWF_HOME_URL}
+          className="text-[var(--accent)] underline-offset-2 hover:underline"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          ECMWF IFS (9 km)
+        </a>
+      </p>
+      <p
         className={`${embedded ? "mt-3" : "mx-auto mt-3 max-w-2xl"} font-medium text-[var(--foreground)]`}
         data-testid="disclaimer"
       >
@@ -109,4 +134,6 @@ export const footerMeasurementsText =
   "Metingen: KNMI-stations (KNMI Data Platform)";
 export const footerRadarText = "Radar: KNMI";
 export const footerWarningsText = "Waarschuwingen: KNMI";
+export const footerLongRangeText =
+  "Langere termijn: Open-Meteo · ECMWF IFS (9 km)";
 export const disclaimerText = "Geen officieel KNMI-product";

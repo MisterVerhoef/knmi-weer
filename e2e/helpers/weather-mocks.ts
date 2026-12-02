@@ -651,6 +651,64 @@ export const unavailableWarningsResponse = {
   },
 };
 
+
+export const unavailableLongRangeResponse = {
+  status: "unavailable" as const,
+  location: null,
+  days: [],
+  source: {
+    provider: "open-meteo" as const,
+    model: "ecmwf_ifs" as const,
+    retrievedAt: "2026-12-02T09:00:00.000Z",
+  },
+};
+
+/** Daily ECMWF rows for days 3–15, starting Friday 4 Dec 2026. */
+export function mockActiveLongRangeResponse() {
+  const days = [
+    { date: "2026-12-04", temperatureMin: 3, temperatureMax: 8, precipitationSum: 2.4, windSpeedMax: 28, windDirectionDominant: 225, weatherCode: 61 },
+    { date: "2026-12-05", temperatureMin: 2, temperatureMax: 7, precipitationSum: 0.0, windSpeedMax: 18, windDirectionDominant: 200, weatherCode: 2 },
+    { date: "2026-12-06", temperatureMin: 1, temperatureMax: 6, precipitationSum: 0.6, windSpeedMax: 22, windDirectionDominant: 180, weatherCode: 3 },
+    { date: "2026-12-07", temperatureMin: 0, temperatureMax: 5, precipitationSum: 4.8, windSpeedMax: 36, windDirectionDominant: 247, weatherCode: 81 },
+    { date: "2026-12-08", temperatureMin: -1, temperatureMax: 4, precipitationSum: 0.0, windSpeedMax: 14, windDirectionDominant: 45, weatherCode: 1 },
+    { date: "2026-12-09", temperatureMin: 0, temperatureMax: 6, precipitationSum: 1.1, windSpeedMax: 20, windDirectionDominant: 90, weatherCode: 51 },
+    { date: "2026-12-10", temperatureMin: 2, temperatureMax: 8, precipitationSum: 0.0, windSpeedMax: 16, windDirectionDominant: 135, weatherCode: 2 },
+    { date: "2026-12-11", temperatureMin: 3, temperatureMax: 9, precipitationSum: 3.2, windSpeedMax: 30, windDirectionDominant: 225, weatherCode: 63 },
+    { date: "2026-12-12", temperatureMin: 4, temperatureMax: 10, precipitationSum: 0.2, windSpeedMax: 12, windDirectionDominant: 200, weatherCode: 3 },
+    { date: "2026-12-13", temperatureMin: 2, temperatureMax: 7, precipitationSum: 0.0, windSpeedMax: 10, windDirectionDominant: 270, weatherCode: 1 },
+    { date: "2026-12-14", temperatureMin: 1, temperatureMax: 6, precipitationSum: 5.5, windSpeedMax: 40, windDirectionDominant: 247, weatherCode: 65 },
+    { date: "2026-12-15", temperatureMin: 0, temperatureMax: 5, precipitationSum: 0.8, windSpeedMax: 24, windDirectionDominant: 315, weatherCode: 80 },
+    { date: "2026-12-16", temperatureMin: -2, temperatureMax: 3, precipitationSum: 0.0, windSpeedMax: 8, windDirectionDominant: 0, weatherCode: 0 },
+  ];
+  return {
+    status: "ok" as const,
+    location: {
+      latitude: 52.37,
+      longitude: 4.9,
+      timezone: "Europe/Amsterdam" as const,
+    },
+    days,
+    source: {
+      provider: "open-meteo" as const,
+      model: "ecmwf_ifs" as const,
+      retrievedAt: "2026-12-02T09:00:00.000Z",
+    },
+  };
+}
+
+export async function registerLongRangeMock(
+  page: Page,
+  body: unknown = unavailableLongRangeResponse,
+) {
+  await page.route("**/api/long-range**", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(body),
+    });
+  });
+}
+
 export async function registerWarningsMock(
   page: Page,
   body: unknown = emptyWarningsResponse,
@@ -710,6 +768,7 @@ export async function registerBaselineMocks(page: Page) {
     registerAtmosphereMock(page),
     registerCloudsMock(page),
     registerWarningsMock(page),
+    registerLongRangeMock(page),
     page.route("**/service.pdok.nl/**", async (route) => {
       await route.fulfill({
         status: 200,
@@ -756,11 +815,14 @@ export async function registerTerrainTilesetMock(
 
 export async function openAmsterdamOnMap(
   page: Page,
-  options: { warnings?: unknown } = {},
+  options: { warnings?: unknown; longRange?: unknown } = {},
 ) {
   await registerBaselineMocks(page);
   if (options.warnings !== undefined) {
     await registerWarningsMock(page, options.warnings);
+  }
+  if (options.longRange !== undefined) {
+    await registerLongRangeMock(page, options.longRange);
   }
   await page.route("**/api/radar/times", async (route) => {
     await route.fulfill({
