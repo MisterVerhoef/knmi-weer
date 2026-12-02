@@ -3,21 +3,24 @@ import { unstable_cache } from "next/cache";
 import {
   CACHE_REVALIDATE_SECONDS,
   CURRENT_PARAMS,
+  DAILY_PARAMS,
   FETCH_TIMEOUT_MS,
-  HOURLY_FORECAST_HOURS,
+  FORECAST_DAYS,
+  FORECAST_MODEL,
   HOURLY_PARAMS,
   OPEN_METEO_CUSTOMER_BASE,
   OPEN_METEO_PUBLIC_BASE,
-  WEATHER_MODEL,
   WEATHER_TIMEZONE,
 } from "./constants";
 import { WeatherUpstreamError } from "./errors";
+import { modelSwitchAtFromCurrent } from "./seamless";
 import type {
+  DailyForecast,
   OpenMeteoForecastPayload,
   WeatherConditions,
   WeatherForecastResponse,
 } from "./types";
-import { resolveWeatherCode } from "./weather-code";
+import { resolveDailyWeatherCode, resolveWeatherCode } from "./weather-code";
 
 /** `isDay` only when Open-Meteo sent a valid is_day (0/1). */
 function dayFlag(value: number | null | undefined): { isDay?: boolean } {
@@ -54,11 +57,13 @@ export function buildOpenMeteoUrl(latitude: number, longitude: number): string {
   const params = new URLSearchParams({
     latitude: String(latitude),
     longitude: String(longitude),
-    models: WEATHER_MODEL,
+    models: FORECAST_MODEL,
     timezone: WEATHER_TIMEZONE,
-    forecast_hours: String(HOURLY_FORECAST_HOURS),
+    forecast_days: String(FORECAST_DAYS),
+    wind_speed_unit: "kmh",
     current: CURRENT_PARAMS.join(","),
     hourly: HOURLY_PARAMS.join(","),
+    daily: DAILY_PARAMS.join(","),
   });
 
   if (apiKey) {
@@ -81,24 +86,30 @@ export function mapOpenMeteoPayload(
     throw new WeatherUpstreamError("upstream_error", 502, "Incomplete forecast");
   }
 
-  const sliceCount = Math.min(HOURLY_FORECAST_HOURS, hourly.time.length);
-
   const hourlyRows: WeatherConditions[] = [];
-  for (let i = 0; i < sliceCount; i++) {
-    const precipitation = requireNumber(
-      hourly.precipitation?.[i],
-      "precipitation",
-    );
-    const cloudCover = requireNumber(hourly.cloud_cover?.[i], "cloud_cover");
+  for (let i = 0; i < hourly.time.length; i++) {
+    const temperature = hourly.temperature_2m?.[i];
+    const precipitationRaw = hourly.precipitation?.[i];
+    const windSpeed = hourly.wind_speed_10m?.[i];
+    const windDirection = hourly.wind_direction_10m?.[i];
+    const cloudCoverRaw = hourly.cloud_cover?.[i];
+    if (
+      temperature == null ||
+      precipitationRaw == null ||
+      windSpeed == null ||
+      windDirection == null ||
+      cloudCoverRaw == null
+    ) {
+      continue;
+    }
+    const precipitation = requireNumber(precipitationRaw, "precipitation");
+    const cloudCover = requireNumber(cloudCoverRaw, "cloud_cover");
     hourlyRows.push({
       time: requireString(hourly.time[i], `hourly.time[${i}]`),
-      temperature2m: requireNumber(hourly.temperature_2m?.[i], "temperature_2m"),
+      temperature2m: temperature,
       precipitation,
-      windSpeed10m: requireNumber(hourly.wind_speed_10m?.[i], "wind_speed_10m"),
-      windDirection10m: requireNumber(
-        hourly.wind_direction_10m?.[i],
-        "wind_direction_10m",
-      ),
+      windSpeed10m: windSpeed,
+      windDirection10m: windDirection,
       cloudCover,
       weatherCode: resolveWeatherCode(
         hourly.weather_code?.[i] ?? undefined,
@@ -107,6 +118,43 @@ export function mapOpenMeteoPayload(
       ),
       ...dayFlag(hourly.is_day?.[i]),
     });
+  }
+
+  if (hourlyRows.length === 0) {
+    throw new WeatherUpstreamError("upstream_error", 502, "Incomplete forecast");
+  }
+
+  const dailyRows: DailyForecast[] = [];
+  const daily = payload.daily;
+  if (daily?.time?.length) {
+    for (let i = 0; i < daily.time.length; i++) {
+      const temperatureMax = daily.temperature_2m_max?.[i];
+      const temperatureMin = daily.temperature_2m_min?.[i];
+      const precipitationSum = daily.precipitation_sum?.[i];
+      const windSpeedMax = daily.wind_speed_10m_max?.[i];
+      const windDirectionDominant = daily.wind_direction_10m_dominant?.[i];
+      if (
+        temperatureMax == null ||
+        temperatureMin == null ||
+        precipitationSum == null ||
+        windSpeedMax == null ||
+        windDirectionDominant == null
+      ) {
+        continue;
+      }
+      dailyRows.push({
+        date: requireString(daily.time[i], `daily.time[${i}]`),
+        temperatureMin,
+        temperatureMax,
+        precipitationSum,
+        windSpeedMax,
+        windDirectionDominant,
+        weatherCode: resolveDailyWeatherCode(
+          daily.weather_code?.[i],
+          precipitationSum,
+        ),
+      });
+    }
   }
 
   const currentPrecipitation = requireNumber(
@@ -139,9 +187,11 @@ export function mapOpenMeteoPayload(
       ...dayFlag(current.is_day),
     },
     hourly: hourlyRows,
+    daily: dailyRows,
+    modelSwitchAt: modelSwitchAtFromCurrent(requireString(current.time, "current.time")),
     source: {
       provider: "open-meteo",
-      model: WEATHER_MODEL,
+      model: FORECAST_MODEL,
       retrievedAt,
     },
   };
@@ -200,7 +250,8 @@ export async function getWeatherForecast(
     () => fetchOpenMeteoForecast(latitude, longitude),
     [
       "knmi-weather",
-      WEATHER_MODEL,
+      FORECAST_MODEL,
+      "15d",
       latitude.toFixed(2),
       longitude.toFixed(2),
     ],

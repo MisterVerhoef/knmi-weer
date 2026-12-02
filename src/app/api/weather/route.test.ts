@@ -27,9 +27,11 @@ const mockForecast: WeatherForecastResponse = {
     weatherCode: 3,
   },
   hourly: [],
+  daily: [],
+  modelSwitchAt: "2026-11-22T06:30",
   source: {
     provider: "open-meteo",
-    model: "knmi_harmonie_arome_netherlands",
+    model: "knmi_seamless",
     retrievedAt: "2026-11-19T17:00:00.000Z",
   },
 };

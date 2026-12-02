@@ -1,6 +1,6 @@
 # KNMI Weer
 
-Persoonlijke, niet-commerciële weerwebapp voor **Nederland**. De app gebruikt het KNMI **HARMONIE-AROME** model via [Open-Meteo](https://open-meteo.com/en/docs/knmi-api) (2 km, `knmi_harmonie_arome_netherlands`).
+Persoonlijke, niet-commerciële weerwebapp voor **Nederland**. De verwachting in het paneel gebruikt Open-Meteo `knmi_seamless`: eerst KNMI **HARMONIE-AROME** (2 km, tot ongeveer 2,5 dag) en daarna ECMWF IFS (tot ongeveer 15 dagen). Modellagen op de kaart blijven op HARMONIE (`knmi_harmonie_arome_netherlands`).
 
 **Geen officieel KNMI-product.** KNMI onderschrijft deze app niet. Gebruik is alleen bedoeld voor persoonlijke, niet-commerciële doeleinden.
 
@@ -16,7 +16,7 @@ De **kaart is het hoofdscherm**: PDOK BRT (grijs) met OSM als fallback, KNMI-reg
 - **Bewolking**: lage, middelhoge of hoge bewolking als optionele laag (standaard uit), met %-legenda en tooltip.
 - **Waarschuwingen**: officiële KNMI-codes geel, oranje en rood (en mogelijk gevaarlijk weer) in het paneel en als vlak op de kaart, wanneer er een actuele waarschuwing is.
 
-Op desktop staan Nu, Gemeten en de 48u-verwachting in een zijpaneel; op mobiel in een uitklapbare sheet. Panelen zijn inklapbaar. Weerpictogrammen staan naast de temperaturen.
+Op desktop staan Nu, Gemeten en de verwachting in een zijpaneel; op mobiel in een uitklapbare sheet. Panelen zijn inklapbaar. Weerpictogrammen staan naast de temperaturen.
 
 ## Ontwikkeling
 
@@ -48,8 +48,9 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 
 ## Databronnen
 
-- **HARMONIE-AROME NL (2 km)** via Open-Meteo: actueel weer, 48u-verwachting, modelraster, atmosfeer op 50–300 m, bewolking. [Documentatie](https://open-meteo.com/en/docs/knmi-api). Dataset: [HARMONIE-AROME op het KNMI Data Platform](https://dataplatform.knmi.nl/dataset/harmonie-arome-cy43-p1-1-0).
+- **HARMONIE-AROME NL (2 km)** via Open-Meteo: actueel weer, de eerste ~2,5 dag van de paneelverwachting, modelraster, atmosfeer op 50–300 m, bewolking. [Documentatie](https://open-meteo.com/en/docs/knmi-api). Dataset: [HARMONIE-AROME op het KNMI Data Platform](https://dataplatform.knmi.nl/dataset/harmonie-arome-cy43-p1-1-0).
 - **HARMONIE-AROME Europe (5,5 km)** via Open-Meteo: atmosfeer op drukvlakken (925–300 hPa).
+- **ECMWF IFS (9 km)** via Open-Meteo `knmi_seamless`: het vervolg van dezelfde verwachting na ongeveer 2,5 dag, als dagrijen tot ongeveer 15 dagen. [Documentatie](https://open-meteo.com/en/docs/knmi-api).
 - **KNMI EDR**: stationsmetingen (`KNMI_API_KEY`).
 - **KNMI WMS / Adaguc**: regenradar en nowcast (`KNMI_WMS_API_KEY` of anoniem).
 - **KNMI Open Data**: publiekswaarschuwingen (`KNMI-public-weather-warnings` 1.0, `KNMI_OPENDATA_API_KEY`).
@@ -58,9 +59,9 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 
 ## Gebouwd in fases
 
-- **Fase A** — kaart als hoofdscherm (MapLibre), locatiezoek, Nu/Gemeten/48u in paneel of sheet, regenradar, nowcast, stations, modelraster.
+- **Fase A** — kaart als hoofdscherm (MapLibre), locatiezoek, Nu/Gemeten/verwachting in paneel of sheet, regenradar, nowcast, stations, modelraster.
 - **Fase B** — 3D-stand, AHN-terrein, 3D-gebouwen, atmosfeer op hoogte, bewolking.
-- **Fase C** — polijstronde (C1) en KNMI-publiekswaarschuwingen (C2).
+- **Fase C** — polijstronde (C1), KNMI-publiekswaarschuwingen (C2) en langere termijn als één doorlopende lijn via `knmi_seamless` (C3).
 
 ## Vercel
 

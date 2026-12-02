@@ -15,6 +15,29 @@ function amsterdamDayKey(offsetDays: number): string {
 
 const TODAY = amsterdamDayKey(0);
 const TOMORROW = amsterdamDayKey(1);
+const DAY_AFTER_TOMORROW = amsterdamDayKey(2);
+
+/** Documented 2.5-day switch: current 14:00 + 60 h = day+2 02:00. */
+const MODEL_SWITCH_AT = `${DAY_AFTER_TOMORROW}T02:00`;
+
+function buildDailyFromSwitch() {
+  // Starts on the switch date (02:00 is before noon).
+  const days = [];
+  for (let offset = 2; offset <= 14; offset++) {
+    const date = amsterdamDayKey(offset);
+    const wettest = offset === 7;
+    days.push({
+      date,
+      temperatureMin: 3 - Math.floor((offset - 2) / 3),
+      temperatureMax: 8 - Math.floor((offset - 2) / 4),
+      precipitationSum: wettest ? 4.8 : offset % 3 === 0 ? 1.2 : 0,
+      windSpeedMax: offset === 2 ? 28 : 16 + (offset % 5) * 2,
+      windDirectionDominant: offset === 2 ? 225 : 200 + offset * 10,
+      weatherCode: wettest ? 63 : offset % 3 === 0 ? 61 : 2,
+    });
+  }
+  return days;
+}
 
 function buildHourly48() {
   const hours = [];
@@ -50,9 +73,11 @@ export const mockForecast = {
     weatherCode: 3,
   },
   hourly: buildHourly48(),
+  daily: buildDailyFromSwitch(),
+  modelSwitchAt: MODEL_SWITCH_AT,
   source: {
     provider: "open-meteo",
-    model: "knmi_harmonie_arome_netherlands",
+    model: "knmi_seamless",
     retrievedAt: "2026-11-19T13:00:00.000Z",
   },
 };
@@ -650,6 +675,7 @@ export const unavailableWarningsResponse = {
     generatedAt: null,
   },
 };
+
 
 export async function registerWarningsMock(
   page: Page,

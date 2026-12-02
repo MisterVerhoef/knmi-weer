@@ -24,9 +24,7 @@ test.describe("home", () => {
     await ensureWeatherDetailsVisible(page);
 
     const footer = visibleWeatherScope(page).getByTestId("site-footer");
-    await expect(footer).toContainText(
-      "Bron: KNMI (HARMONIE-AROME, via Open-Meteo)",
-    );
+    await expect(footer).toContainText("Bron: Open-Meteo · KNMI · ECMWF");
     await expect(footer).toContainText(
       "Metingen: KNMI-stations (KNMI Data Platform)",
     );
@@ -34,14 +32,18 @@ test.describe("home", () => {
       "Geen officieel KNMI-product",
     );
 
-    await expect(
-      footer.getByRole("link", { name: /KNMI \(HARMONIE-AROME/i }),
-    ).toHaveAttribute(
+    const sourceLine = footer.locator("p").first();
+    await expect(sourceLine.getByRole("link", { name: "Open-Meteo" })).toHaveAttribute(
+      "href",
+      "https://open-meteo.com/en/docs/knmi-api",
+    );
+    await expect(sourceLine.getByRole("link", { name: "KNMI" })).toHaveAttribute(
       "href",
       "https://dataplatform.knmi.nl/dataset/harmonie-arome-cy43-p1-1-0",
     );
-    await expect(
-      footer.getByRole("link", { name: "Open-Meteo KNMI API" }),
-    ).toHaveAttribute("href", "https://open-meteo.com/en/docs/knmi-api");
+    await expect(sourceLine.getByRole("link", { name: "ECMWF" })).toHaveAttribute(
+      "href",
+      "https://www.ecmwf.int",
+    );
   });
 });

@@ -1,4 +1,4 @@
-import type { WEATHER_MODEL, WEATHER_TIMEZONE } from "./constants";
+import type { FORECAST_MODEL, WEATHER_TIMEZONE } from "./constants";
 
 export type WeatherErrorCode =
   | "invalid_params"
@@ -31,13 +31,30 @@ export type WeatherConditions = {
   isDay?: boolean;
 };
 
+export type DailyForecast = {
+  date: string;
+  temperatureMin: number;
+  temperatureMax: number;
+  precipitationSum: number;
+  windSpeedMax: number;
+  windDirectionDominant: number;
+  weatherCode: number;
+};
+
 export type WeatherForecastResponse = {
   location: WeatherLocation;
   current: WeatherConditions;
   hourly: WeatherConditions[];
+  /** Daily ECMWF (and late HARMONIE) rows; the UI starts after the model switch. */
+  daily: DailyForecast[];
+  /**
+   * Local Europe/Amsterdam ISO time (YYYY-MM-DDTHH:MM) at which knmi_seamless
+   * switches from HARMONIE-AROME to ECMWF IFS: current.time + 2.5 days.
+   */
+  modelSwitchAt: string;
   source: {
     provider: "open-meteo";
-    model: typeof WEATHER_MODEL;
+    model: typeof FORECAST_MODEL;
     retrievedAt: string;
   };
 };
@@ -65,5 +82,14 @@ export type OpenMeteoForecastPayload = {
     cloud_cover?: (number | null)[];
     weather_code?: (number | null)[];
     is_day?: (number | null)[];
+  };
+  daily?: {
+    time?: string[];
+    temperature_2m_max?: (number | null)[];
+    temperature_2m_min?: (number | null)[];
+    precipitation_sum?: (number | null)[];
+    weather_code?: (number | null)[];
+    wind_speed_10m_max?: (number | null)[];
+    wind_direction_10m_dominant?: (number | null)[];
   };
 };

@@ -7,15 +7,27 @@ import {
   takeNextHours,
 } from "@/lib/weather/hourly";
 import {
+  formatForecastDayNl,
   formatWindForceNl,
   formatWindForceShortNl,
   isWindstil,
   formatIntegerNl,
   formatMmNl,
   formatPercentNl,
+  formatTempIntegerNl,
   windDirectionToCompass,
 } from "@/lib/weather/format";
-import type { WeatherConditions, WeatherForecastResponse } from "@/lib/weather/types";
+import {
+  MODEL_SWITCH_LABEL_NL,
+  dailyFromStart,
+  dailyStartDateFromSwitch,
+  hourlyBeforeDailyStart,
+} from "@/lib/weather/seamless";
+import type {
+  DailyForecast,
+  WeatherConditions,
+  WeatherForecastResponse,
+} from "@/lib/weather/types";
 import { describeWeather } from "@/lib/weather/weather-code";
 
 import { ForecastChart } from "./ForecastChart";
@@ -27,10 +39,25 @@ type Forecast48hProps = {
   layout?: "default" | "panel";
 };
 
+const OPEN_METEO_KNMI_URL = "https://open-meteo.com/en/docs/knmi-api";
+const KNMI_DATASET_URL =
+  "https://dataplatform.knmi.nl/dataset/harmonie-arome-cy43-p1-1-0";
+const ECMWF_HOME_URL = "https://www.ecmwf.int";
+
 export function Forecast48h({ forecast, layout = "default" }: Forecast48hProps) {
+  const dailyStart = forecast.modelSwitchAt
+    ? dailyStartDateFromSwitch(forecast.modelSwitchAt)
+    : null;
   const slice = useMemo(
-    () => takeNextHours(forecast.hourly),
-    [forecast.hourly],
+    () =>
+      dailyStart
+        ? hourlyBeforeDailyStart(forecast.hourly, dailyStart)
+        : takeNextHours(forecast.hourly),
+    [forecast.hourly, dailyStart],
+  );
+  const dailyRows = useMemo(
+    () => (dailyStart ? dailyFromStart(forecast.daily ?? [], dailyStart) : []),
+    [forecast.daily, dailyStart],
   );
   const [showAllHours, setShowAllHours] = useState(false);
 
@@ -44,7 +71,9 @@ export function Forecast48h({ forecast, layout = "default" }: Forecast48hProps) 
     [tableHours],
   );
 
-  if (slice.length === 0) {
+  const compact = layout === "panel" || dailyRows.length > 0;
+
+  if (slice.length === 0 && dailyRows.length === 0) {
     return null;
   }
 
@@ -54,26 +83,60 @@ export function Forecast48h({ forecast, layout = "default" }: Forecast48hProps) 
       className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm sm:p-6"
       data-testid="forecast-48h"
     >
-      <h2 id="forecast-48h-heading" className="text-lg font-semibold">
-        Verwachting · 48 uur
+      <h2 id="forecast-48h-heading" data-testid="forecast-48h-heading" className="text-lg font-semibold">
+        Verwachting
       </h2>
 
-      <div className="mt-4">
-        <ForecastChart hourly={forecast.hourly} />
-      </div>
-
-      {layout !== "panel" ? (
-        <ForecastMobile hourly={forecast.hourly} />
+      {slice.length > 0 ? (
+        <div className="mt-4">
+          <ForecastChart hourly={slice} />
+        </div>
       ) : null}
+
+      {compact ? null : <ForecastMobile hourly={slice} />}
       <ForecastDesktopTable
         dayGroups={dayGroups}
+        dailyRows={dailyRows}
         showAllHours={showAllHours}
         onToggle={() => setShowAllHours((v) => !v)}
         rowCount={tableHours.length}
         totalHours={slice.length}
-        panelLayout={layout === "panel"}
+        panelLayout={compact}
       />
     </section>
+  );
+}
+
+function ForecastSourceLine() {
+  return (
+    <p className="mt-4 text-xs text-[var(--muted)]" data-testid="forecast-source">
+      <a
+        href={OPEN_METEO_KNMI_URL}
+        className="text-[var(--accent)] underline-offset-2 hover:underline"
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        Open-Meteo
+      </a>
+      {" · "}
+      <a
+        href={KNMI_DATASET_URL}
+        className="text-[var(--accent)] underline-offset-2 hover:underline"
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        KNMI
+      </a>
+      {" · "}
+      <a
+        href={ECMWF_HOME_URL}
+        className="text-[var(--accent)] underline-offset-2 hover:underline"
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        ECMWF
+      </a>
+    </p>
   );
 }
 
@@ -109,6 +172,7 @@ function MotionStrip({
 
 function ForecastDesktopTable({
   dayGroups,
+  dailyRows,
   showAllHours,
   onToggle,
   rowCount,
@@ -116,6 +180,7 @@ function ForecastDesktopTable({
   panelLayout,
 }: {
   dayGroups: ReturnType<typeof groupHourlyByDay>;
+  dailyRows: DailyForecast[];
   showAllHours: boolean;
   onToggle: () => void;
   rowCount: number;
@@ -150,7 +215,7 @@ function ForecastDesktopTable({
           data-layout={panelLayout ? "panel" : "default"}
         >
           <caption className="sr-only">
-            48-uurs verwachting per uur
+            Verwachting per uur en per dag
           </caption>
           {panelLayout ? (
             <colgroup>
@@ -181,7 +246,7 @@ function ForecastDesktopTable({
                   <th scope="col" className="py-2 font-medium">
                     Wind
                   </th>
-                  <th scope="col" className="py-2 font-medium">
+                  <th scope="col" className="forecast-cloud-col py-2 font-medium">
                     Wolk
                   </th>
                 </>
@@ -202,7 +267,7 @@ function ForecastDesktopTable({
                   <th scope="col" className="py-2 pr-3 font-medium">
                     Wind
                   </th>
-                  <th scope="col" className="py-2 font-medium">
+                  <th scope="col" className="forecast-cloud-col py-2 font-medium">
                     Bewolking
                   </th>
                 </>
@@ -217,10 +282,30 @@ function ForecastDesktopTable({
                 panelLayout={panelLayout}
               />
             ))}
+            {dailyRows.length > 0 ? (
+              <>
+                <tr data-testid="forecast-model-switch">
+                  <td
+                    colSpan={6}
+                    className="bg-[var(--background)]/80 px-2 py-3 text-left text-sm text-[var(--muted)]"
+                  >
+                    {MODEL_SWITCH_LABEL_NL}
+                  </td>
+                </tr>
+                {dailyRows.map((day) => (
+                  <DailyTableRow
+                    key={day.date}
+                    day={day}
+                    panelLayout={panelLayout}
+                  />
+                ))}
+              </>
+            ) : null}
           </tbody>
         </table>
       </div>
       <p className="sr-only">{rowCount} uren weergegeven</p>
+      {dailyRows.length > 0 ? <ForecastSourceLine /> : null}
     </div>
   );
 }
@@ -327,7 +412,71 @@ function HourTableRow({
           </span>
         )}
       </td>
-      <td className="py-2 tabular-nums">{formatPercentNl(hour.cloudCover)}</td>
+      <td className="forecast-cloud-col py-2 tabular-nums">{formatPercentNl(hour.cloudCover)}</td>
+    </tr>
+  );
+}
+
+
+function DailyTableRow({
+  day,
+  panelLayout,
+}: {
+  day: DailyForecast;
+  panelLayout?: boolean;
+}) {
+  const weather = describeWeather(day.weatherCode);
+  const precip = formatMmNl(day.precipitationSum);
+  const hasRain = day.precipitationSum > 0;
+  const calm = isWindstil(day.windSpeedMax);
+  const bft = formatWindForceShortNl(day.windSpeedMax);
+  const compass = windDirectionToCompass(day.windDirectionDominant);
+  const windLabel = calm ? "Windstil" : `${bft} ${compass}`;
+  const minmax = `${formatTempIntegerNl(day.temperatureMin)} / ${formatTempIntegerNl(day.temperatureMax)}`;
+
+  return (
+    <tr
+      className="border-b border-[var(--border)]/70"
+      data-testid={`forecast-day-row-${day.date}`}
+    >
+      <td className="forecast-day-date py-2 pr-3 whitespace-nowrap">
+        {formatForecastDayNl(day.date)}
+      </td>
+      <td className="py-2 pr-3">
+        <span
+          className="inline-flex justify-center"
+          title={weather.label}
+          aria-label={weather.label}
+        >
+          <WeatherConditionIcon
+            kind={weather.icon}
+            isDay
+            className="text-[var(--accent)]"
+          />
+        </span>
+      </td>
+      <td className="py-2 pr-3 font-medium tabular-nums">
+        <span className="forecast-day-minmax whitespace-nowrap" data-testid="forecast-day-minmax">
+          {minmax}
+        </span>
+      </td>
+      <td
+        className={`forecast-day-precip py-2 pr-3 tabular-nums whitespace-nowrap ${hasRain ? "font-semibold text-[var(--accent)]" : ""}`}
+      >
+        {precip}
+      </td>
+      <td className="py-2 pr-3">
+        <span
+          className="forecast-day-wind inline-flex items-center gap-1 whitespace-nowrap tabular-nums"
+          title={calm ? "Windstil" : `${formatWindForceNl(day.windSpeedMax)} · ${compass}`}
+          data-testid="forecast-day-wind"
+        >
+          <span>{windLabel}</span>
+        </span>
+      </td>
+      <td className="forecast-cloud-col py-2 tabular-nums" aria-hidden={panelLayout ? true : undefined}>
+        {panelLayout ? null : "—"}
+      </td>
     </tr>
   );
 }

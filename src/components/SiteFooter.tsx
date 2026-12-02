@@ -8,6 +8,7 @@ const KNMI_RADAR_DATASET_URL =
   "https://dataplatform.knmi.nl/dataset/nl-rdr-data-rtcor-5m-1-0";
 const KNMI_WARNINGS_DATASET_URL =
   "https://dataplatform.knmi.nl/dataset/knmi-public-weather-warnings-1-0";
+const ECMWF_HOME_URL = "https://www.ecmwf.int";
 
 type SiteFooterProps = {
   className?: string;
@@ -23,21 +24,30 @@ export function SiteFooter({ className, embedded }: SiteFooterProps = {}) {
       <p className={`${embedded ? "" : "mx-auto max-w-2xl"} leading-relaxed`.trim()}>
         Bron:{" "}
         <a
-          href={KNMI_DATASET_URL}
-          className="text-[var(--accent)] underline-offset-2 hover:underline"
-          rel="noopener noreferrer"
-          target="_blank"
-        >
-          KNMI (HARMONIE-AROME, via Open-Meteo)
-        </a>
-        {" · "}
-        <a
           href={OPEN_METEO_KNMI_URL}
           className="text-[var(--accent)] underline-offset-2 hover:underline"
           rel="noopener noreferrer"
           target="_blank"
         >
-          Open-Meteo KNMI API
+          Open-Meteo
+        </a>
+        {" · "}
+        <a
+          href={KNMI_DATASET_URL}
+          className="text-[var(--accent)] underline-offset-2 hover:underline"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          KNMI
+        </a>
+        {" · "}
+        <a
+          href={ECMWF_HOME_URL}
+          className="text-[var(--accent)] underline-offset-2 hover:underline"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          ECMWF
         </a>
       </p>
       <p
@@ -104,7 +114,7 @@ export function SiteFooter({ className, embedded }: SiteFooterProps = {}) {
 }
 
 export const footerSourceText =
-  "Bron: KNMI (HARMONIE-AROME, via Open-Meteo)";
+  "Bron: Open-Meteo · KNMI · ECMWF";
 export const footerMeasurementsText =
   "Metingen: KNMI-stations (KNMI Data Platform)";
 export const footerRadarText = "Radar: KNMI";

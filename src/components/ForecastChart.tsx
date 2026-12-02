@@ -17,7 +17,7 @@ const HEIGHT = 168;
 const PAD = { top: 28, right: 12, bottom: 40, left: 34 };
 
 export function ForecastChart({ hourly }: ForecastChartProps) {
-  const slice = useMemo(() => takeNextHours(hourly), [hourly]);
+  const slice = useMemo(() => takeNextHours(hourly, Math.min(hourly.length, 84)), [hourly]);
 
   const chart = useMemo(() => {
     const temps = slice.map((h) => h.temperature2m);
@@ -93,7 +93,7 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
       aria-labelledby="forecast-chart-caption"
     >
       <figcaption id="forecast-chart-caption" className="sr-only">
-        Temperatuurverloop en neerslag voor de komende 48 uur
+        Temperatuurverloop en neerslag voor de komende uren
       </figcaption>
       <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-[var(--muted)]">
         <span className="inline-flex items-center gap-1.5">
@@ -218,7 +218,7 @@ export function ForecastChart({ hourly }: ForecastChartProps) {
       </svg>
 
       <table className="sr-only">
-        <caption>48-uurs temperatuur en neerslag (tekstalternatief)</caption>
+        <caption>Temperatuurverloop en neerslag (tekstalternatief)</caption>
         <thead>
           <tr>
             <th scope="col">Tijd</th>

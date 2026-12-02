@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   describeWeather,
-  resolveWeatherCode,
+  resolveDailyWeatherCode, resolveWeatherCode,
   weatherConditionText,
   weatherGlyphFor,
 } from "./weather-code";
@@ -55,5 +55,23 @@ describe("weatherConditionText", () => {
     expect(weatherConditionText(95)).toBe("onweer");
     expect(weatherConditionText(0, false)).toBe("helder (nacht)");
     expect(weatherConditionText(61, false)).toBe("lichte regen");
+  });
+});
+
+describe("resolveDailyWeatherCode", () => {
+  it("keeps a rain or shower code as-is", () => {
+    expect(resolveDailyWeatherCode(81, 4.8)).toBe(81);
+    expect(resolveDailyWeatherCode(63, 3)).toBe(63);
+  });
+
+  it("upgrades a sunny or cloudy code when the day is wet", () => {
+    expect(resolveDailyWeatherCode(0, 4.8)).toBe(63);
+    expect(resolveDailyWeatherCode(2, 1.2)).toBe(61);
+    expect(resolveDailyWeatherCode(3, 0.6)).toBe(51);
+  });
+
+  it("leaves a dry day with a clear or cloudy icon", () => {
+    expect(resolveDailyWeatherCode(0, 0)).toBe(0);
+    expect(resolveDailyWeatherCode(2, 0.2)).toBe(2);
   });
 });

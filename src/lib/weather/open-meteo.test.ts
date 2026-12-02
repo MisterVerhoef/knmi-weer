@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { WEATHER_MODEL } from "./constants";
+import { FORECAST_MODEL } from "./constants";
 import { WeatherUpstreamError } from "./errors";
 import {
   buildOpenMeteoUrl,
@@ -40,12 +40,17 @@ describe("buildOpenMeteoUrl", () => {
     expect(url.origin + url.pathname).toBe(
       "https://api.open-meteo.com/v1/forecast",
     );
-    expect(url.searchParams.get("models")).toBe(WEATHER_MODEL);
+    expect(url.searchParams.get("models")).toBe(FORECAST_MODEL);
     expect(url.searchParams.get("timezone")).toBe("Europe/Amsterdam");
-    expect(url.searchParams.get("forecast_hours")).toBe("48");
+    expect(url.searchParams.get("forecast_days")).toBe("15");
+    expect(url.searchParams.get("forecast_hours")).toBeNull();
+    expect(url.searchParams.get("daily")).toContain("temperature_2m_min");
+    expect(url.searchParams.get("daily")).toContain("precipitation_sum");
     expect(url.searchParams.get("current")).toContain("temperature_2m");
     expect(url.searchParams.get("hourly")).toContain("cloud_cover");
     expect(url.searchParams.get("current")).toContain("weather_code");
+    expect(url.searchParams.get("current")).not.toContain("time");
+    expect(url.searchParams.get("wind_speed_unit")).toBe("kmh");
   });
 
   it("uses the customer endpoint when OPEN_METEO_API_KEY is set", () => {
@@ -75,9 +80,11 @@ describe("mapOpenMeteoPayload", () => {
     expect(mapped.hourly).toHaveLength(2);
     expect(mapped.hourly[0]?.weatherCode).toBe(3);
     expect(mapped.hourly[1]?.precipitation).toBe(0.3);
+    expect(mapped.daily).toEqual([]);
+    expect(mapped.modelSwitchAt).toBe("2026-11-22T06:30");
     expect(mapped.source).toMatchObject({
       provider: "open-meteo",
-      model: WEATHER_MODEL,
+      model: FORECAST_MODEL,
     });
   });
 
@@ -131,7 +138,7 @@ describe("fetchWeatherForecastForTests", () => {
     expect(result.current.windDirection10m).toBe(162);
     expect(fetchMock).toHaveBeenCalledOnce();
     const requestUrl = String(fetchMock.mock.calls[0]?.[0]);
-    expect(requestUrl).toContain("models=knmi_harmonie_arome_netherlands");
+    expect(requestUrl).toContain("models=knmi_seamless");
   });
 
   it("maps upstream HTTP 429 to rate_limited", async () => {
@@ -172,5 +179,38 @@ describe("fetchWeatherForecastForTests", () => {
     await expect(fetchWeatherForecastForTests(52.37, 4.89)).rejects.toMatchObject(
       { code: "upstream_error", httpStatus: 502 },
     );
+  });
+});
+
+describe("mapOpenMeteoPayload daily rows", () => {
+  it("maps daily values and upgrades a sunny icon on a wet day", () => {
+    const mapped = mapOpenMeteoPayload(
+      {
+        ...samplePayload,
+        daily: {
+          time: ["2026-11-22", "2026-11-23"],
+          temperature_2m_max: [8, 7],
+          temperature_2m_min: [3, 2],
+          precipitation_sum: [4.8, 0],
+          weather_code: [0, 2],
+          wind_speed_10m_max: [28, 16],
+          wind_direction_10m_dominant: [225, 90],
+        },
+      },
+      52.37,
+      4.89,
+      "2026-11-19T17:00:00.000Z",
+    );
+    expect(mapped.daily).toHaveLength(2);
+    expect(mapped.daily[0]).toMatchObject({
+      date: "2026-11-22",
+      temperatureMin: 3,
+      temperatureMax: 8,
+      precipitationSum: 4.8,
+      weatherCode: 63,
+      windSpeedMax: 28,
+      windDirectionDominant: 225,
+    });
+    expect(mapped.daily[1]?.weatherCode).toBe(2);
   });
 });
