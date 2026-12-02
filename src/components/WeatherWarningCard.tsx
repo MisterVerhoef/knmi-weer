@@ -1,5 +1,6 @@
 import { WARNINGS_DATASET_URL } from "@/lib/warnings/constants";
 import {
+  formatWarningIssuedNl,
   formatWarningPeriodNl,
   warningColorLabelNl,
   warningTypeLabelNl,
@@ -45,6 +46,7 @@ export function WeatherWarnings({ status, warnings, location }: WeatherWarningsP
         const covers =
           location != null && warningCoversLocation(warning, location);
         const areas = unique(warning.parts.map((part) => part.areaDescription).filter(Boolean));
+        const issued = warning.issuedAt ? formatWarningIssuedNl(warning.issuedAt) : null;
         return (
           <section
             key={warning.id}
@@ -85,6 +87,14 @@ export function WeatherWarnings({ status, warnings, location }: WeatherWarningsP
             <p className="mt-1 text-sm text-[var(--foreground)]">
               {formatWarningPeriodNl(warning.onset, warning.expires)}
             </p>
+            {issued ? (
+              <p
+                className="mt-0.5 text-sm text-[var(--muted)]"
+                data-testid="weather-warning-issued"
+              >
+                {issued}
+              </p>
+            ) : null}
             {warning.description ? (
               <p className="mt-3 text-sm leading-relaxed text-[var(--foreground)]">
                 {warning.description}

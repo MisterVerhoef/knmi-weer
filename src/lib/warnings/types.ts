@@ -25,6 +25,8 @@ export type WarningView = {
   phenomenonNl: string;
   onset: string;
   expires: string;
+  /** Warning-set `version_dt` from the snapshot; shown as "uitgegeven 15:12". */
+  issuedAt: string | null;
   headline: string;
   description: string;
   detailedDescription: string | null;

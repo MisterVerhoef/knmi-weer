@@ -188,6 +188,7 @@ function parseSet(raw: unknown): WarningView | null {
     phenomenonNl: phenomenonNl(phenomenon),
     onset,
     expires,
+    issuedAt: asString(raw.version_dt),
     headline,
     description: localizedText(texts, "description") ?? "",
     detailedDescription: localizedText(texts, "detailed_description"),

@@ -65,7 +65,7 @@ describe("modelGridValuesAt / labels / summary", () => {
   it("summarises the range for screen readers, clearly as model forecast", () => {
     const summary = modelGridSummary(modelGridValuesAt(grid, 1), "2026-11-24T12:00:00.000Z");
     expect(summary).toBe(
-      "Verwachting (model) voor 13:00: 2° tot 9° in Nederland (HARMONIE, Open-Meteo).",
+      "Verwachting (model) voor 13:00: 2° tot 9° in Nederland (Open-Meteo).",
     );
     expect(modelGridSummary([], "2026-11-24T12:00:00.000Z")).toContain("geen waarden");
   });

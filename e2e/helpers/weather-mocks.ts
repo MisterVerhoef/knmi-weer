@@ -616,6 +616,7 @@ export function mockActiveWarningsResponse() {
         phenomenonNl: "Windstoten",
         onset,
         expires,
+        issuedAt: "2026-12-01T16:00:00Z",
         headline: "Code geel voor windstoten",
         description: "Vanavond en vannacht zware windstoten in het noordwesten.",
         detailedDescription: "In Noord-Holland zijn windstoten tot 90 km/u mogelijk.",

@@ -363,8 +363,9 @@ function isNarrowViewport(): boolean {
 
 /**
  * Model values to show: those in view, thinned to a coarser grid so labels sit
- * far enough apart on every viewport (wider minimum on wide viewports); on a
- * narrow viewport also without labels that would cover a major place name.
+ * far enough apart on every viewport (wider minimum on wide viewports), and
+ * without labels that would cover a major place name (e.g. a 9° chip on
+ * Purmerend).
  */
 function modelValuesForView(map: MaplibreMap, values: ModelGridValue[]): ModelGridValue[] {
   const inView = modelValuesInView(values, stationBoundsOf(map), STATION_VIEW_MARGIN);
@@ -375,18 +376,16 @@ function modelValuesForView(map: MaplibreMap, values: ModelGridValue[]): ModelGr
   const thinned = thinModelGrid(inView, modelGridStrideFor(map, minSpacingPx));
   const pitch = map.getPitch();
   const viewportHeight = map.getContainer().clientHeight;
-  const places = narrow
-    ? MAJOR_PLACE_NAMES.map((place) => ({
-        name: place.name,
-        at: map.project([place.longitude, place.latitude]),
-      }))
-    : [];
+  const places = MAJOR_PLACE_NAMES.map((place) => ({
+    name: place.name,
+    at: map.project([place.longitude, place.latitude]),
+  }));
   return thinned.filter((value) => {
     const at = map.project([value.longitude, value.latitude]);
     if (isDistantPitchedLabel(at.y, viewportHeight, pitch)) {
       return false;
     }
-    return !(narrow && labelHitsPlaceName(at, places));
+    return !labelHitsPlaceName(at, places);
   });
 }
 

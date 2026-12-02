@@ -16,7 +16,7 @@ De **kaart is het hoofdscherm**: PDOK BRT (grijs) met OSM als fallback, KNMI-reg
 - **Bewolking**: lage, middelhoge of hoge bewolking als optionele laag (standaard uit), met %-legenda en tooltip.
 - **Waarschuwingen**: officiële KNMI-codes geel, oranje en rood (en mogelijk gevaarlijk weer) in het paneel en als vlak op de kaart, wanneer er een actuele waarschuwing is.
 
-Op desktop staan Nu, Gemeten en de verwachting in een zijpaneel; op mobiel in een uitklapbare sheet. Panelen zijn inklapbaar. Weerpictogrammen staan naast de temperaturen. Bij de dagrijen staat een rustige grijze spreiding: hoe warmer, kouder, natter of droger het ook kan worden, volgens het grovere ECMWF-ensemble.
+Op desktop staan Nu, Gemeten en de verwachting in een zijpaneel; op mobiel in een uitklapbare sheet. Panelen zijn inklapbaar. Weerpictogrammen staan naast de temperaturen. Bij de dagrijen staat een rustige grijze spreiding: hoe warmer, kouder, natter of droger het ook kan worden, uit tientallen varianten van het grovere model.
 
 ## Ontwikkeling
 
@@ -63,6 +63,7 @@ Kopieer `.env.example` naar `.env.local` voor lokaal werk. Sleutels nooit commit
 - **Fase A** — kaart als hoofdscherm (MapLibre), locatiezoek, Nu/Gemeten/verwachting in paneel of sheet, regenradar, nowcast, stations, modelraster.
 - **Fase B** — 3D-stand, AHN-terrein, 3D-gebouwen, atmosfeer op hoogte, bewolking.
 - **Fase C** — polijstronde (C1), KNMI-publiekswaarschuwingen (C2), langere termijn als één doorlopende lijn via `knmi_seamless` (C3) en ensemble-spreiding bij de dagrijen (C4).
+- **Fase D** — polijstronde (D1): uitgiftetijd bij waarschuwingen, luchtiger arcering, sneeuwicoon bij vorst, één windvorm, mini-legenda voor bewolking, en rustiger kaart- en toelichtingstekst.
 
 ## Vercel
 

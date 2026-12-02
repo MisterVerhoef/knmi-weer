@@ -356,6 +356,14 @@ body {
   .rain-radar-chrome-overlay--map-first > .cloud-layer--map-first {
     grid-area: clouds;
     min-width: 0;
+    width: 100%;
+    justify-content: flex-end;
+    justify-self: stretch;
+  }
+
+  /* Keep the Bewolking chip at the right edge; the band select grows to its left. */
+  .rain-radar-chrome-overlay--map-first > .cloud-layer--map-first .cloud-band-label {
+    order: -1;
   }
 
   /* No model pill (e.g. not rendered): the legend takes the whole row. */
@@ -1735,7 +1743,9 @@ body {
 /* C3 continuous forecast: day-row min/max and wind must stay on one line
    and must not clip the compass (ZW, NO) on 375. */
 [data-testid="forecast-48h"] .forecast-day-minmax,
-[data-testid="forecast-48h"] .forecast-day-wind {
+[data-testid="forecast-48h"] .forecast-day-wind,
+[data-testid="forecast-48h"] .forecast-row-wind,
+[data-testid="forecast-48h"] .forecast-hour-wind {
   white-space: nowrap;
   overflow: visible;
 }

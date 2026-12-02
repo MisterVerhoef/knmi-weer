@@ -93,8 +93,9 @@ test.describe("Verwachting (model) layer", () => {
       .poll(() => page.getByTestId("model-layer-toggle-label").innerText())
       .toMatch(/^Verwachting \(model\) \d{2}:\d{2}$/);
     await expect(page.getByTestId("model-grid-label").first()).toBeAttached({ timeout: 10_000 });
-    await expect(page.getByTestId("model-layer-caption")).toContainText("HARMONIE");
-    await expect(page.getByTestId("model-layer-caption")).toContainText("geen meting");
+    await expect(page.getByTestId("model-layer-caption")).toContainText(
+      "Uurwaarde van het model · geen meting",
+    );
     await expect(page.getByTestId("model-layer-summary")).toContainText(
       /Verwachting \(model\) voor \d{2}:\d{2}: .*° tot .*° in Nederland/,
     );
@@ -133,8 +134,9 @@ test.describe("Verwachting (model) layer", () => {
           .map((id) => id.split("_").map(Number))
           .filter(([lat, lon]) => lat >= 51.9 && lat <= 52.7 && lon >= 4.5 && lon <= 6.0).length,
       );
-    // Mobile shows every second grid point (and skips big place names).
-    expect(overLand).toBeGreaterThanOrEqual(test.info().project.name === "mobile-chrome" ? 4 : 6);
+    // Every viewport skips labels on major place names (e.g. Purmerend);
+    // mobile also thins to every second grid point.
+    expect(overLand).toBeGreaterThanOrEqual(test.info().project.name === "mobile-chrome" ? 4 : 5);
     const label = page.locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)').first();
     await expect(label).toHaveCSS("font-size", "12px");
     // Dark-slate, borderless text with a white halo — not a station chip.

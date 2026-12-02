@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   DRY_ICON_MAX_RAIN_CHANCE_PCT,
   describeWeather,
-  resolveDailyWeatherCode, resolveWeatherCode,
+  resolveDailyWeatherCode,
+  resolveWeatherCode,
+  weatherCodeForFrost,
   weatherConditionText,
   weatherGlyphFor,
 } from "./weather-code";
@@ -99,5 +101,33 @@ describe("resolveDailyWeatherCode", () => {
   it("behaves as before when no rain chance is given", () => {
     expect(resolveDailyWeatherCode(0, 0)).toBe(0);
     expect(resolveDailyWeatherCode(0, 4.8)).toBe(63);
+  });
+});
+
+describe("weatherCodeForFrost", () => {
+  it("turns rain and showers into snow when the temperature is at or below 0°", () => {
+    expect(weatherCodeForFrost(81, 0)).toBe(85);
+    expect(weatherCodeForFrost(63, -2)).toBe(73);
+    expect(weatherCodeForFrost(51, -1)).toBe(71);
+    expect(describeWeather(weatherCodeForFrost(81, -2)).icon).toBe("snow");
+  });
+
+  it("leaves rain alone above freezing, and leaves snow or thunder unchanged", () => {
+    expect(weatherCodeForFrost(81, 1)).toBe(81);
+    expect(weatherCodeForFrost(73, -4)).toBe(73);
+    expect(weatherCodeForFrost(95, -2)).toBe(95);
+  });
+});
+
+describe("resolveDailyWeatherCode frost", () => {
+  it("uses a snow code for a freezing wet day, also when upgrading a dry icon", () => {
+    expect(resolveDailyWeatherCode(81, 4.8, undefined, -2)).toBe(85);
+    expect(resolveDailyWeatherCode(0, 4.8, undefined, 0)).toBe(73);
+    expect(describeWeather(resolveDailyWeatherCode(0, 0, 71, -1)).icon).toBe("snow");
+  });
+
+  it("keeps rain or showers when the day's maximum is above 0°", () => {
+    expect(resolveDailyWeatherCode(81, 4.8, undefined, 6)).toBe(81);
+    expect(resolveDailyWeatherCode(0, 4.8, undefined, 4)).toBe(63);
   });
 });
