@@ -88,6 +88,42 @@ export function resolveWeatherCode(
   return 0;
 }
 
+
+/**
+ * Daily icon from weather_code, upgraded when a "dry" code is paired with
+ * significant precipitation (a wet day must not look sunny).
+ */
+export function resolveDailyWeatherCode(
+  weatherCode: number | null | undefined,
+  precipitationSum: number,
+): number {
+  const code =
+    weatherCode !== null &&
+    weatherCode !== undefined &&
+    Number.isFinite(weatherCode)
+      ? weatherCode
+      : resolveWeatherCode(null, precipitationSum, 0);
+  const icon = codeToIcon(code);
+  const dry =
+    icon === "clear" ||
+    icon === "partly-cloudy" ||
+    icon === "cloudy" ||
+    icon === "fog";
+  if (!dry) {
+    return code;
+  }
+  if (precipitationSum >= 2) {
+    return 63;
+  }
+  if (precipitationSum >= 1) {
+    return 61;
+  }
+  if (precipitationSum >= 0.5) {
+    return 51;
+  }
+  return code;
+}
+
 export function describeWeather(code: number): WeatherDescription {
   const label = WMO_LABELS[code] ?? "Onbekend";
   return {

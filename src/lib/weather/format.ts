@@ -238,3 +238,18 @@ export function formatUpdatedClock(time: string): string {
     return "—";
   }
 }
+
+/** Compact Dutch date for a daily forecast row, e.g. "vr 4 dec". */
+export function formatForecastDayNl(dateKey: string): string {
+  const midday = new Date(`${dateKey}T12:00:00`);
+  if (Number.isNaN(midday.getTime())) {
+    return dateKey;
+  }
+  const formatted = new Intl.DateTimeFormat("nl-NL", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    timeZone: "Europe/Amsterdam",
+  }).format(midday);
+  return formatted.replace(/\./g, "");
+}

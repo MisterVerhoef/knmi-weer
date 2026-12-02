@@ -38,7 +38,6 @@ import {
   stationToResponse,
 } from "@/lib/station/map-stations";
 import { highestWarningColor } from "./WeatherWarningCard";
-import type { LongRangeDay, LongRangeResponse, LongRangeStatus } from "@/lib/long-range/types";
 import type { WarningView, WarningsResponse, WarningsStatus } from "@/lib/warnings/types";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
@@ -79,8 +78,6 @@ export function WeatherApp() {
     useState<StationObservationResponse | null>(null);
   const [stationNotice, setStationNotice] = useState<string | null>(null);
   const [warningsStatus, setWarningsStatus] = useState<WarningsStatus | null>(null);
-  const [longRangeStatus, setLongRangeStatus] = useState<LongRangeStatus | null>(null);
-  const [longRangeDays, setLongRangeDays] = useState<LongRangeDay[]>([]);
   const [warnings, setWarnings] = useState<WarningView[]>([]);
   const [selectedStation, setSelectedStation] = useState<MapStation | null>(null);
   // The map's /api/stations list (same source as the station markers).
@@ -313,23 +310,6 @@ export function WeatherApp() {
     }
   }, []);
 
-  const fetchLongRange = useCallback(async (loc: ChosenLocation) => {
-    try {
-      const params = new URLSearchParams({
-        lat: String(loc.latitude),
-        lon: String(loc.longitude),
-      });
-      const response = await fetch(`/api/long-range?${params}`);
-      const body = (await response.json()) as LongRangeResponse;
-      setLongRangeStatus(body.status);
-      setLongRangeDays(body.days);
-    } catch {
-      setLongRangeStatus("unavailable");
-      setLongRangeDays([]);
-    }
-  }, []);
-
-
   useEffect(() => {
     void fetchWarnings();
     const id = window.setInterval(() => {
@@ -367,8 +347,7 @@ export function WeatherApp() {
     }
     void fetchWeather(location);
     void fetchStation(location);
-    void fetchLongRange(location);
-  }, [location, fetchWeather, fetchStation, fetchLongRange]);
+  }, [location, fetchWeather, fetchStation]);
 
   const handleSelect = (next: {
     name: string;
@@ -387,8 +366,6 @@ export function WeatherApp() {
       setStale(false);
       setStationData(null);
       setStationNotice(null);
-      setLongRangeStatus(null);
-      setLongRangeDays([]);
     }
     applyLocation({
       name: next.name,
@@ -459,8 +436,6 @@ export function WeatherApp() {
     onDomainSearchFocus: () => locationSearchRef.current?.focus(),
     warningsStatus,
     warnings,
-    longRangeStatus,
-    longRangeDays,
   } as const;
 
   return (

@@ -562,7 +562,7 @@ body {
 .weather-side-panel [data-testid="forecast-table"] {
   min-width: 0;
   width: 100%;
-  table-layout: fixed;
+  table-layout: auto;
   font-size: 0.8125rem;
 }
 
@@ -1730,4 +1730,22 @@ body {
 .weather-warning-badge--red {
   background: var(--warning-red);
   color: #fff;
+}
+
+/* C3 continuous forecast: day-row min/max and wind must stay on one line
+   and must not clip the compass (ZW, NO) on 375. */
+[data-testid="forecast-48h"] .forecast-day-minmax,
+[data-testid="forecast-48h"] .forecast-day-wind {
+  white-space: nowrap;
+  overflow: visible;
+}
+
+@media (max-width: 639px) {
+  [data-testid="forecast-48h"] .forecast-cloud-col {
+    display: none;
+  }
+
+  [data-testid="forecast-48h"] [data-testid="forecast-table"] {
+    font-size: 0.75rem;
+  }
 }

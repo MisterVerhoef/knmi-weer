@@ -184,3 +184,18 @@ describe("formatModelHourNl", () => {
     expect(formatModelHourNl("2026-12-01T13:00:00.000Z")).toBe("model 14:00");
   });
 });
+
+import { formatForecastDayNl } from "./format";
+
+describe("formatForecastDayNl", () => {
+  it("formats a compact Dutch date without dots", () => {
+    const label = formatForecastDayNl("2026-12-04");
+    expect(label.toLowerCase()).toContain("4");
+    expect(label.toLowerCase()).toContain("dec");
+    expect(label).not.toContain(".");
+  });
+
+  it("returns the raw key for an invalid date", () => {
+    expect(formatForecastDayNl("niet-een-datum")).toBe("niet-een-datum");
+  });
+});

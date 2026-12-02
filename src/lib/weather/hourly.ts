@@ -143,10 +143,9 @@ export function groupHourlyByDay(
   hourly: WeatherConditions[],
   reference: Date = new Date(),
 ): HourlyDayGroup[] {
-  const slice = takeNextHours(hourly);
   const groups = new Map<string, WeatherConditions[]>();
 
-  for (const hour of slice) {
+  for (const hour of hourly) {
     const key = hourLocalDateKey(hour.time);
     const list = groups.get(key) ?? [];
     list.push(hour);

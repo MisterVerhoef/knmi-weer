@@ -1,13 +1,11 @@
 import type { MapStation, StationObservationResponse } from "@/lib/station/types";
 import { formatDistanceKmNl } from "@/lib/weather/format";
 import type { WarningView, WarningsStatus } from "@/lib/warnings/types";
-import type { LongRangeDay, LongRangeStatus } from "@/lib/long-range/types";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
 
 import { AppAlert } from "../AppAlert";
 import { CurrentWeatherCard } from "../CurrentWeatherCard";
 import { Forecast48h } from "../Forecast48h";
-import { LongRangeForecast } from "../LongRangeForecast";
 import { MeasuredWeatherCard } from "../MeasuredWeatherCard";
 import { StationDataNotice } from "../StationDataNotice";
 import { StaleDataNotice } from "../StaleDataNotice";
@@ -40,8 +38,6 @@ type WeatherDetailsContentProps = {
   forecastLayout?: "default" | "panel";
   warningsStatus?: WarningsStatus | null;
   warnings?: WarningView[];
-  longRangeStatus?: LongRangeStatus | null;
-  longRangeDays?: LongRangeDay[];
 };
 
 export function WeatherDetailsContent({
@@ -61,8 +57,6 @@ export function WeatherDetailsContent({
   forecastLayout = "default",
   warningsStatus = null,
   warnings = [],
-  longRangeStatus = null,
-  longRangeDays = [],
 }: WeatherDetailsContentProps) {
   const showSkeleton = location && loading && !forecast;
   const showContent = location && forecast;
@@ -147,7 +141,6 @@ export function WeatherDetailsContent({
             <StationDataNotice message={stationNotice} />
           ) : null}
           <Forecast48h forecast={forecast} layout={forecastLayout} />
-          <LongRangeForecast status={longRangeStatus} days={longRangeDays} />
         </div>
       ) : null}
 
