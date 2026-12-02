@@ -4,6 +4,7 @@ import {
   buildRadarForecastTimesMock,
   mockRecentRadarTimes,
   registerBaselineMocks,
+  visibleWeatherScope,
 } from "./helpers/weather-mocks";
 
 const FAVORITES_KEY = "knmi-weer-favorites-v1";
@@ -61,7 +62,10 @@ function radarClock(page: Page) {
 /** Zet de focus in het zoekveld (mobiel: via het zoekicoon), zodat de favorieten verschijnen. */
 async function openFavorites(page: Page) {
   if (isMobile()) {
-    await page.getByTestId("top-panel-search").click();
+    const search = page.getByTestId("top-panel-search");
+    if (await search.isVisible()) {
+      await search.click();
+    }
   }
   // Het zoekveld wordt bij het laden eenmalig opnieuw opgebouwd (mobiel -> desktoplayout);
   // focus daarom opnieuw tot de lijst er staat.
@@ -192,6 +196,114 @@ test.describe("D2: deelbare link", () => {
   });
 });
 
+test.describe("D2: gedeeld tijdstip als chip", () => {
+  test.describe.configure({ timeout: 90_000 });
+
+  /** Klok in Europe/Amsterdam, zoals de chip die toont. */
+  function amsterdamClock(iso: string) {
+    return new Intl.DateTimeFormat("nl-NL", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone: "Europe/Amsterdam",
+    }).format(new Date(iso));
+  }
+
+  test("geldige t in het venster: chip met klok en «Naar nu», paneel zegt geen «Nu»", async ({
+    page,
+  }) => {
+    if (isMobile()) {
+      await page.setViewportSize({ width: 375, height: 812 });
+    }
+    await prepare(page);
+    const { times } = await mockStableRadar(page);
+    // 30 minuten vóór de nieuwste observatie: ruim binnen het gemockte venster.
+    const target = times.times[times.times.length - 7]!;
+    const targetT = new Date(target).toISOString().slice(0, 16) + "Z";
+    await page.goto(`${AMSTERDAM_URL}&t=${encodeURIComponent(targetT)}`);
+    await expect(page.getByTestId("rain-radar-map")).toHaveAttribute("data-radar-frame", "loaded", {
+      timeout: 45_000,
+    });
+
+    // De chip is zichtbaar met de klok van het gedeelde moment en «Naar nu».
+    const chip = page.getByTestId("shared-time-chip");
+    await expect(chip).toBeVisible({ timeout: 15_000 });
+    await expect(chip).toContainText("Gedeeld beeld van");
+    await expect(chip).toContainText(amsterdamClock(target));
+    const nowButton = page.getByTestId("shared-time-now");
+    await expect(nowButton).toBeVisible();
+    await expect(nowButton).toHaveText("Naar nu");
+    const buttonBox = await nowButton.boundingBox();
+    expect(buttonBox!.width).toBeGreaterThanOrEqual(44);
+    expect(buttonBox!.height).toBeGreaterThanOrEqual(44);
+
+    // Op 375 px mag de compacte bovenbalk niet overstromen of meewikkelen.
+    if (isMobile()) {
+      const bar = await page.getByTestId("top-panel-compact").boundingBox();
+      expect(bar!.width).toBeLessThanOrEqual(375);
+      expect(bar!.height).toBeLessThan(64);
+    }
+
+    // De radar staat op het gedeelde moment en de URL houdt t vast.
+    await expandRadarBarIfNeeded(page);
+    await expect(radarClock(page)).toHaveAttribute("datetime", target);
+    await expect.poll(() => sharedParams(page).get("t")).toBe(targetT);
+
+    // Het detailpaneel claimt geen «Nu» zolang de chip er is. Op mobiel is de
+    // sheet-body alleen gemount als de sheet open is (dan is de radarchrome
+    // dicht, dus daarna weer inklappen vóór «Naar nu»).
+    const sheet = page.getByTestId("weather-bottom-sheet");
+    if (isMobile()) {
+      await sheet.getByTestId("weather-sheet-expand").click();
+      await expect(sheet).toHaveAttribute("data-sheet-snap", "expanded");
+    }
+    const card = visibleWeatherScope(page).getByTestId("current-weather-card");
+    const heading = card.locator("#current-weather-heading");
+    await expect(heading).toHaveText("Gedeeld beeld · Amsterdam");
+    await expect(card).not.toContainText("Nu ·");
+    if (isMobile()) {
+      await sheet.getByTestId("weather-sheet-expand").click();
+      await expect(sheet).toHaveAttribute("data-sheet-snap", "peek");
+      await expect(chip).toBeVisible();
+    }
+
+    // «Naar nu» zet de radar op het nieuwste beeld, verbergt de chip en
+    // haalt t uit de URL.
+    await nowButton.click();
+    await expect(page.getByTestId("shared-time-chip")).toHaveCount(0);
+    await expect(radarClock(page)).toHaveAttribute("datetime", times.defaultTime);
+    await expect.poll(() => sharedParams(page).get("t")).toBeNull();
+    if (isMobile()) {
+      await sheet.getByTestId("weather-sheet-expand").click();
+      await expect(sheet).toHaveAttribute("data-sheet-snap", "expanded");
+    }
+    await expect(heading).toHaveText("Nu · Amsterdam");
+  });
+
+  test("t buiten het venster: melding, kaart geladen, radar op nu, t weg", async ({ page }) => {
+    await prepare(page);
+    const { times } = await mockStableRadar(page);
+    await page.goto(`${AMSTERDAM_URL}&t=2020-01-01T00:00Z`);
+    await expect(page.getByTestId("rain-radar-map")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("rain-radar-map")).toHaveAttribute("data-radar-frame", "loaded", {
+      timeout: 45_000,
+    });
+
+    // De kaart is niet leeg en er is geen chip, wel een korte uitleg.
+    await expect(page.getByTestId("shared-time-expired")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("shared-time-expired")).toContainText(
+      "Dit tijdstip valt niet meer in het radarvenster",
+    );
+    await expect(page.getByTestId("shared-time-chip")).toHaveCount(0);
+
+    // De klok staat op "nu" (de nieuwste observatie) en t is uit de URL.
+    await expandRadarBarIfNeeded(page);
+    await expect(radarClock(page)).toHaveAttribute("datetime", times.defaultTime);
+    await expect.poll(() => sharedParams(page).get("t")).toBeNull();
+    expect(sharedParams(page).get("naam")).toBe("Amsterdam");
+  });
+});
+
 test.describe("D2: favorieten", () => {
   test.describe.configure({ timeout: 90_000 });
 
@@ -253,6 +365,48 @@ test.describe("D2: favorieten", () => {
 
     // Niets gaat naar een server: geen enkel schrijfverzoek, geen favoriet in een URL naar /api.
     expect(writes).toEqual([]);
+  });
+
+  test("verwijder-× is 44×44 met toegankelijke naam en «Ongedaan maken» herstelt", async ({
+    page,
+  }) => {
+    await openApp(page, AMSTERDAM_URL);
+
+    // Bewaar Amsterdam als favoriet.
+    await page.getByTestId("favorite-toggle").click();
+    await expect(page.getByTestId("favorite-toggle")).toHaveAttribute("aria-pressed", "true");
+
+    await openFavorites(page);
+
+    // De verwijderknop is zichtbaar, heeft een 44×44 klikvlak en een naam.
+    const remove = page.getByTestId("favorite-remove");
+    await expect(remove).toBeVisible();
+    await expect(remove).toHaveAccessibleName(/Verwijder .+ uit favorieten/);
+    const box = await remove.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+
+    // Verwijderen haalt de plek uit de lijst én localStorage en toont de melding.
+    await remove.click();
+    await expect(page.getByTestId("favorite-item")).toHaveCount(0);
+    expect(
+      JSON.parse((await page.evaluate((key) => window.localStorage.getItem(key), FAVORITES_KEY))!),
+    ).toEqual([]);
+    const toast = page.getByTestId("favorite-removed-toast");
+    await expect(toast).toBeVisible();
+    await expect(toast).toContainText("Amsterdam verwijderd · Ongedaan maken");
+
+    // «Ongedaan maken» herstelt de lijst en localStorage.
+    await page.getByTestId("favorite-undo").click();
+    await expect(toast).toHaveCount(0);
+    // De toast hangt buiten het zoekveld; focus kan wegzakken, daarom de lijst opnieuw openen.
+    await openFavorites(page);
+    await expect(page.getByTestId("favorite-item")).toHaveCount(1);
+    await expect(page.getByTestId("favorite-select")).toHaveText("Amsterdam");
+    expect(
+      JSON.parse((await page.evaluate((key) => window.localStorage.getItem(key), FAVORITES_KEY))!),
+    ).toEqual([{ latitude: 52.37, longitude: 4.9, name: "Amsterdam" }]);
   });
 
   test("favorieten worden niet naar onze API gestuurd", async ({ page }) => {

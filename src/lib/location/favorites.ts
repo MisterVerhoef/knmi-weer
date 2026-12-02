@@ -37,6 +37,19 @@ export function removeFavorite(
   return favorites.filter((item) => coordKey(item) !== key);
 }
 
+/**
+ * Moves a place to the front (most recently used on top); adds it at the
+ * front when missing. Used when a place is saved, selected or restored
+ * after undo. Never exceeds MAX_FAVORITES.
+ */
+export function touchFavorite(
+  favorites: readonly FavoritePlace[],
+  place: FavoritePlace,
+): FavoritePlace[] {
+  const rest = removeFavorite(favorites, place);
+  return [place, ...rest].slice(0, MAX_FAVORITES);
+}
+
 /** Tolerant parse of the stored JSON: drops invalid entries and duplicates. */
 export function parseFavorites(raw: string | null): FavoritePlace[] {
   if (!raw) {

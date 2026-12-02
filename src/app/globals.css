@@ -244,6 +244,47 @@ body {
   bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
+/* D2: chip voor een gedeeld radarbeeld («t» in de URL), als eerste rij in
+   de radarchrome. Kleuren via de bestaande thema-variabelen, dus zichtbaar in
+   licht en donker. */
+.shared-time-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.shared-time-chip__label {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* «Naar nu»: minstens 44×44 tikdoel, ook op 375 px breed. */
+.shared-time-chip__now {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 @media (max-width: 1023px) {
   .map-first-search-stack {
     top: 0.5rem;
@@ -374,6 +415,52 @@ body {
       "controls controls"
       "legend legend"
       "atmosphere clouds";
+  }
+
+  /* D2: gedeelde tijd actief — de chip krijgt een eigen eerste rij, zodat de
+     bedieningsrij en de compacte bovenbalk niet meeschuiven of overstromen. */
+  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared {
+    grid-template-areas:
+      "chip chip"
+      "controls controls"
+      "legend toggle"
+      "atmosphere clouds";
+  }
+
+  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared:not(:has(.model-layer--map-first)) {
+    grid-template-areas:
+      "chip chip"
+      "controls controls"
+      "legend legend"
+      "atmosphere clouds";
+  }
+
+  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared:has(
+      [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
+    ),
+  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared:has(
+      [data-testid="rain-radar-legend"] button[aria-expanded="true"]
+    ) {
+    grid-template-areas:
+      "chip chip"
+      "controls controls"
+      "atmosphere clouds"
+      "toggle toggle"
+      "legend legend";
+  }
+
+  .rain-radar-chrome-overlay--map-first > .shared-time-chip {
+    grid-area: chip;
+  }
+
+  /* Ingeklapte mini-balk: de chip staat op een eigen volle rij boven de
+     playknop, klok en uitklapknop (in plaats van de balk te laten overstromen). */
+  .rain-radar-chrome-overlay--mini.rain-radar-chrome-overlay--shared {
+    flex-wrap: wrap;
+  }
+
+  .rain-radar-chrome-overlay--mini.rain-radar-chrome-overlay--shared > .shared-time-chip {
+    flex-basis: 100%;
   }
 
   /* Legenda open: layer pills stay on one row, above the sheet and below
@@ -1825,11 +1912,4 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 0.35rem;
-}
-
-.map-first-share-status {
-  margin: 0;
-  padding: 0 0.25rem;
-  font-size: 0.8125rem;
-  color: var(--foreground);
 }

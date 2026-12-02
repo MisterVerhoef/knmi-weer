@@ -6,6 +6,7 @@ import {
   isFavorite,
   parseFavorites,
   removeFavorite,
+  touchFavorite,
 } from "./favorites";
 
 const amsterdam = { latitude: 52.37, longitude: 4.9, name: "Amsterdam" };
@@ -33,6 +34,37 @@ describe("favorites", () => {
       list = addFavorite(list, { latitude: 50 + i * 0.1, longitude: 5, name: `Plek ${i}` });
     }
     expect(list).toHaveLength(MAX_FAVORITES);
+  });
+
+  it("touchFavorite keeps one fixed order with the last used place on top", () => {
+    let list = addFavorite(addFavorite([], amsterdam), utrecht);
+    expect(list.map((item) => item.name)).toEqual(["Amsterdam", "Utrecht"]);
+
+    // Using a place moves it to the front without duplicating it.
+    list = touchFavorite(list, utrecht);
+    expect(list.map((item) => item.name)).toEqual(["Utrecht", "Amsterdam"]);
+    list = touchFavorite(list, utrecht);
+    expect(list).toHaveLength(2);
+
+    // A new place is added on top.
+    const denHaag = { latitude: 52.08, longitude: 4.3, name: "Den Haag" };
+    list = touchFavorite(list, denHaag);
+    expect(list.map((item) => item.name)).toEqual(["Den Haag", "Utrecht", "Amsterdam"]);
+
+    // Undo of a removal restores the same coordinates and name.
+    list = removeFavorite(list, denHaag);
+    list = touchFavorite(list, denHaag);
+    expect(list[0]).toEqual(denHaag);
+  });
+
+  it("touchFavorite never exceeds the cap", () => {
+    let list = [] as ReturnType<typeof addFavorite>;
+    for (let i = 0; i < MAX_FAVORITES; i += 1) {
+      list = addFavorite(list, { latitude: 50 + i * 0.1, longitude: 5, name: `Plek ${i}` });
+    }
+    list = touchFavorite(list, amsterdam);
+    expect(list).toHaveLength(MAX_FAVORITES);
+    expect(list[0]).toEqual(amsterdam);
   });
 
   it("reads stored JSON tolerantly", () => {

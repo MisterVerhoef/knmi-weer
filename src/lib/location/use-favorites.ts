@@ -5,10 +5,10 @@ import { useCallback, useEffect, useState } from "react";
 import {
   FAVORITES_KEY,
   MAX_FAVORITES,
-  addFavorite,
   isFavorite,
   readFavorites,
   removeFavorite,
+  touchFavorite,
   writeFavorites,
   type FavoritePlace,
 } from "./favorites";
@@ -45,7 +45,7 @@ export function useFavorites() {
       setFavorites(current);
       return "full";
     }
-    const next = addFavorite(current, place);
+    const next = touchFavorite(current, place);
     writeFavorites(next);
     setFavorites(next);
     return "added";
@@ -57,5 +57,15 @@ export function useFavorites() {
     setFavorites(next);
   }, []);
 
-  return { favorites, toggle, remove };
+  /**
+   * Marks a place as last used (front of the list) and persists it. Also
+   * restores a removed place after undo: same coordinates and name.
+   */
+  const touch = useCallback((place: FavoritePlace) => {
+    const next = touchFavorite(readFavorites(), place);
+    writeFavorites(next);
+    setFavorites(next);
+  }, []);
+
+  return { favorites, toggle, remove, touch };
 }

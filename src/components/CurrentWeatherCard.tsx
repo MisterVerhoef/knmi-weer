@@ -24,11 +24,14 @@ import { WeatherCardBadge } from "./WeatherCardBadge";
 type CurrentWeatherCardProps = {
   placeName: string;
   forecast: WeatherForecastResponse;
+  /** Shared radar moment («t») on screen; the card is not «Nu» then. */
+  sharedMoment?: string | null;
 };
 
 export function CurrentWeatherCard({
   placeName,
   forecast,
+  sharedMoment = null,
 }: CurrentWeatherCardProps) {
   const { current } = forecast;
   const temp = formatIntegerNl(current.temperature2m);
@@ -50,7 +53,7 @@ export function CurrentWeatherCard({
           id="current-weather-heading"
           className="text-lg font-semibold text-[var(--foreground)]"
         >
-          Nu · {placeName}
+          {sharedMoment ? `Gedeeld beeld · ${placeName}` : `Nu · ${placeName}`}
         </h2>
         <WeatherCardBadge>Verwachting (model)</WeatherCardBadge>
       </div>

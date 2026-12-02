@@ -11,6 +11,7 @@ import { radarBlobHasPrecipitation } from "@/lib/radar/frame-precipitation";
 import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
 import {
   buildRadarTimeline,
+  findSharedTimeIndex,
   nowIndexOf,
   parseForecastTimesPayload,
   type RadarForecastTimeline,
@@ -64,6 +65,7 @@ import { RainRadarControls } from "./RainRadarControls";
 import { RainRadarLegend } from "./RainRadarLegend";
 import { RainRadarMap } from "./RainRadarMap";
 import { RainRadarMiniBar } from "./RainRadarMiniBar";
+import { SharedTimeChip } from "./SharedTimeChip";
 
 type RainRadarSectionProps = {
   latitude: number;
@@ -84,6 +86,10 @@ type RainRadarSectionProps = {
   initialTime?: string | null;
   /** Reports the shown radar time (null = "now"), so the URL can be shared. */
   onTimeChange?: (time: string | null) => void;
+  /** Called when a shared time is valid but no longer on the radar timeline. */
+  onSharedTimeExpired?: () => void;
+  /** The shared moment currently being viewed (null = not in a shared-link session). */
+  onSharedViewChange?: (time: string | null) => void;
 };
 
 type RadarLoadState =
@@ -170,9 +176,15 @@ export function RainRadarSection({
   warnings = [],
   initialTime = null,
   onTimeChange,
+  onSharedTimeExpired,
+  onSharedViewChange,
 }: RainRadarSectionProps) {
   const [pendingSharedTime, setPendingSharedTime] = useState<string | null>(initialTime);
+  /** True only after a shared «t» was found on the timeline, until «Naar nu» or "nu". */
+  const [sharedViewActive, setSharedViewActive] = useState(false);
   const onTimeChangeRef = useRef(onTimeChange);
+  const onSharedTimeExpiredRef = useRef(onSharedTimeExpired);
+  const onSharedViewChangeRef = useRef(onSharedViewChange);
   const [loadState, setLoadState] = useState<RadarLoadState>({ status: "idle" });
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -327,20 +339,30 @@ export function RainRadarSection({
     onTimeChangeRef.current = onTimeChange;
   }, [onTimeChange]);
 
+  useEffect(() => {
+    onSharedTimeExpiredRef.current = onSharedTimeExpired;
+  }, [onSharedTimeExpired]);
+
+  useEffect(() => {
+    onSharedViewChangeRef.current = onSharedViewChange;
+  }, [onSharedViewChange]);
+
   // A shared link asks for a specific frame: jump to it once it is on the
   // timeline. When it is not there (aged out of the radar window, or not a
-  // known step) the radar silently stays on "now".
+  // known step) the radar stays on "now" and the caller is told why.
   useEffect(() => {
     if (!pendingSharedTime || loadState.status !== "ready" || times.length === 0) {
       return;
     }
-    const target = Date.parse(pendingSharedTime);
-    const found = timeline.findIndex((entry) => Date.parse(entry.time) === target);
+    const found = findSharedTimeIndex(timeline, pendingSharedTime);
     if (found >= 0) {
       setPlaying(false);
       setIndex(found);
+      setSharedViewActive(true);
       setPendingSharedTime(null);
     } else if (forecastState.status === "ready" || forecastState.status === "unavailable") {
+      onSharedTimeExpiredRef.current?.();
+      setSharedViewActive(false);
       setPendingSharedTime(null);
     }
   }, [pendingSharedTime, loadState.status, times.length, timeline, forecastState.status]);
@@ -991,6 +1013,37 @@ export function RainRadarSection({
 
   const radarBarCollapsible = Boolean(mapFirst) && !isDesktopLayout;
   const radarBarCollapsed = radarBarCollapsible && radarBarCollapsedPref;
+
+  // Chip only for a shared link, not when the user simply scrubs the slider.
+  const sharedMomentActive =
+    sharedViewActive &&
+    loadState.status === "ready" &&
+    times.length > 0 &&
+    currentEntry !== null &&
+    nowIndex >= 0 &&
+    index !== nowIndex;
+  const handleJumpToNow = useCallback(() => {
+    setPlaying(false);
+    setSharedViewActive(false);
+    setIndex(nowIndex >= 0 ? nowIndex : Math.max(0, timeline.length - 1));
+  }, [nowIndex, timeline.length]);
+
+  useEffect(() => {
+    if (sharedViewActive && nowIndex >= 0 && index === nowIndex) {
+      setSharedViewActive(false);
+    }
+  }, [sharedViewActive, index, nowIndex]);
+
+  useEffect(() => {
+    onSharedViewChangeRef.current?.(
+      sharedMomentActive && currentEntry ? currentEntry.time : null,
+    );
+  }, [sharedMomentActive, currentEntry]);
+  const sharedChip =
+    sharedMomentActive && currentEntry ? (
+      <SharedTimeChip time={currentEntry.time} onJumpToNow={handleJumpToNow} />
+    ) : null;
+  const sharedChromeClass = sharedChip ? "rain-radar-chrome-overlay--shared" : "";
   const radarBarToggle = radarBarCollapsible ? (
     <button
       type="button"
@@ -1136,10 +1189,11 @@ export function RainRadarSection({
             radarBarCollapsed ? (
               <div
                 id="rain-radar-chrome"
-                className="rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first rain-radar-chrome-overlay--mini"
+                className={`rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first rain-radar-chrome-overlay--mini ${sharedChromeClass}`}
                 data-testid="rain-radar-chrome"
                 data-collapsed="true"
               >
+                {sharedChip}
                 <RainRadarMiniBar
                   entry={timeline[index] ?? null}
                   playing={playing}
@@ -1155,10 +1209,11 @@ export function RainRadarSection({
             ) : (
               <div
                 id="rain-radar-chrome"
-                className="rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first"
+                className={`rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first ${sharedChromeClass}`}
                 data-testid="rain-radar-chrome"
                 data-collapsed={radarBarCollapsible ? "false" : undefined}
               >
+                {sharedChip}
                 {modelToggle}
                 {atmosphereToggle}
                 {cloudsToggle}
