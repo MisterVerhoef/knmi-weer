@@ -1,5 +1,19 @@
 import { formatAmsterdamClock } from "@/lib/weather/format";
 
+/** Whole minutes a radar frame instant is behind now (0 for invalid times). */
+export function radarFrameAgeMinutes(
+  frameIsoUtc: string,
+  now: Date = new Date(),
+): number {
+  const observed = new Date(frameIsoUtc);
+  if (Number.isNaN(observed.getTime())) {
+    return 0;
+  }
+
+  const ageMs = Math.max(0, now.getTime() - observed.getTime());
+  return Math.floor(ageMs / 60_000);
+}
+
 /** Relative age label for a radar frame instant (Europe/Amsterdam display context). */
 export function formatRadarFrameAgeNl(
   frameIsoUtc: string,
@@ -10,8 +24,7 @@ export function formatRadarFrameAgeNl(
     return "—";
   }
 
-  const ageMs = Math.max(0, now.getTime() - observed.getTime());
-  const ageMinutes = Math.floor(ageMs / 60_000);
+  const ageMinutes = radarFrameAgeMinutes(frameIsoUtc, now);
 
   if (ageMinutes < 5) {
     return "nu";

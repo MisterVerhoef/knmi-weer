@@ -44,7 +44,7 @@ import { highestWarningColor } from "./WeatherWarningCard";
 import type { WarningView, WarningsResponse, WarningsStatus } from "@/lib/warnings/types";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
-import { IconChevronUp, IconSearch } from "./icons/ChromeIcons";
+import { IconChevronUp, IconClose, IconSearch } from "./icons/ChromeIcons";
 import { GeolocationAlert } from "./GeolocationAlert";
 import { Toast } from "./Toast";
 import { GeolocationButton } from "./GeolocationButton";
@@ -708,15 +708,26 @@ export function WeatherApp() {
               </>
             )}
             {sharedTimeExpired ? (
-              <p
+              <div
                 role="status"
                 aria-live="polite"
-                className="rounded-lg border border-[var(--border)] bg-[var(--background)]/80 px-3 py-2 text-sm text-[var(--muted)]"
+                className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--background)]/80 py-1 pl-3 pr-1 text-sm text-[var(--muted)]"
                 data-testid="shared-time-expired"
               >
-                Dit tijdstip valt niet meer in het radarvenster. Je ziet nu het
-                actuele beeld.
-              </p>
+                <p className="min-w-0 flex-1">
+                  Dit tijdstip valt niet meer in het radarvenster. Je ziet nu het
+                  actuele beeld.
+                </p>
+                <button
+                  type="button"
+                  className="focus-ring inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-[var(--muted)]"
+                  onClick={() => setSharedTimeExpired(false)}
+                  aria-label="Melding sluiten"
+                  data-testid="shared-time-expired-close"
+                >
+                  <IconClose />
+                </button>
+              </div>
             ) : null}
             <div
               id="map-first-notices-root"

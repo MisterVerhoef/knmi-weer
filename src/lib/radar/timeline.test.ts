@@ -7,6 +7,7 @@ import {
   formatTimelineAriaValuetext,
   formatTimelineLabel,
   formatTimelineLabelCompact,
+  formatTimelineLabelCompactShort,
   nowIndexOf,
   parseForecastTimesPayload,
   timelineSplitPercent,
@@ -236,6 +237,34 @@ describe("formatTimelineLabelCompact", () => {
   it("toont +minuten voor de verwachting", () => {
     expect(
       formatTimelineLabelCompact(
+        { time: "2026-11-20T11:00:00Z", phase: "forecast", leadMinutes: 25, reference: "2026-11-20T10:35:00Z" },
+        now,
+      ),
+    ).toBe("12:00 · +25 min");
+  });
+});
+
+describe("formatTimelineLabelCompactShort", () => {
+  const now = new Date("2026-11-20T10:35:00.000Z");
+  it("toont de leeftijd met Unicode minteken voor oudere waarnemingen", () => {
+    expect(
+      formatTimelineLabelCompactShort(
+        { time: "2026-11-20T10:21:00Z", phase: "observation", leadMinutes: null, reference: null },
+        now,
+      ),
+    ).toBe("11:21 · −14 min");
+  });
+  it("toont 'nu' voor een waarneming jonger dan 5 minuten", () => {
+    expect(
+      formatTimelineLabelCompactShort(
+        { time: "2026-11-20T10:32:00Z", phase: "observation", leadMinutes: null, reference: null },
+        now,
+      ),
+    ).toBe("11:32 · nu");
+  });
+  it("toont +minuten voor de verwachting", () => {
+    expect(
+      formatTimelineLabelCompactShort(
         { time: "2026-11-20T11:00:00Z", phase: "forecast", leadMinutes: 25, reference: "2026-11-20T10:35:00Z" },
         now,
       ),

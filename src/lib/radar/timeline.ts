@@ -1,7 +1,11 @@
 import { formatAmsterdamClock } from "@/lib/weather/format";
 
 import { forecastLeadMinutes } from "./forecast";
-import { formatRadarFrameAgeNl, formatRadarFrameClockWithAge } from "./format";
+import {
+  formatRadarFrameAgeNl,
+  formatRadarFrameClockWithAge,
+  radarFrameAgeMinutes,
+} from "./format";
 
 export type RadarTimelineEntry = {
   /** Valid time of the frame (ISO8601 UTC, Z suffix). */
@@ -119,6 +123,26 @@ export function formatTimelineLabelCompact(
     return `${clock} · +${entry.leadMinutes ?? 0} min`;
   }
   return `${clock} · ${formatRadarFrameAgeNl(entry.time, now)}`;
+}
+
+/**
+ * Extra-short clock for the narrowest phones (≤375 px): "15:40 · −14 min"
+ * (Unicode minus), "15:52 · nu" or "16:05 · +25 min". Only used below 376 px;
+ * the accessible text keeps the full «min geleden» wording.
+ */
+export function formatTimelineLabelCompactShort(
+  entry: RadarTimelineEntry,
+  now: Date = new Date(),
+): string {
+  const clock = formatAmsterdamClock(entry.time);
+  if (entry.phase === "forecast") {
+    return `${clock} · +${entry.leadMinutes ?? 0} min`;
+  }
+  const ageMinutes = radarFrameAgeMinutes(entry.time, now);
+  if (ageMinutes < 5) {
+    return `${clock} · nu`;
+  }
+  return `${clock} · −${ageMinutes} min`;
 }
 
 /** Accessible valuetext for the timeline slider. */

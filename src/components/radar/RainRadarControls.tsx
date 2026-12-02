@@ -6,6 +6,7 @@ import {
   formatTimelineAriaValuetext,
   formatTimelineLabel,
   formatTimelineLabelCompact,
+  formatTimelineLabelCompactShort,
   timelineSplitPercent,
   type RadarTimelineEntry,
 } from "@/lib/radar/timeline";
@@ -67,6 +68,9 @@ export function RainRadarControls({
   const currentEntry = timeline[index] ?? null;
   const clockLabel = currentEntry ? formatTimelineLabel(currentEntry, now) : "—";
   const clockLabelCompact = currentEntry ? formatTimelineLabelCompact(currentEntry, now) : "—";
+  const clockLabelCompactShort = currentEntry
+    ? formatTimelineLabelCompactShort(currentEntry, now)
+    : "—";
   const maxIndex = Math.max(0, timeline.length - 1);
   const hasForecast = nowIndex >= 0 && nowIndex < timeline.length - 1;
   const splitPercent = timelineSplitPercent(nowIndex, timeline.length);
@@ -145,7 +149,8 @@ export function RainRadarControls({
             <>
               <span className="max-lg:hidden">{clockLabel}</span>
               <span className="lg:hidden" aria-hidden data-testid="rain-radar-clock-compact">
-                {clockLabelCompact}
+                <span className="radar-clock-compact-long">{clockLabelCompact}</span>
+                <span className="radar-clock-compact-short">{clockLabelCompactShort}</span>
               </span>
               <span className="sr-only lg:hidden">{clockLabel}</span>
             </>

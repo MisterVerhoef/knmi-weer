@@ -1906,6 +1906,21 @@ body {
   }
 }
 
+
+/* 375 px: shorter visual clock so it does not run under the collapse button.
+   Accessible text stays the full «min geleden» wording. */
+.radar-clock-compact-short {
+  display: none;
+}
+@media (max-width: 375px) {
+  .radar-clock-compact-long {
+    display: none;
+  }
+  .radar-clock-compact-short {
+    display: inline;
+  }
+}
+
 /* ---------- D2: favorieten en deelbare link ---------- */
 
 .map-first-place-actions {

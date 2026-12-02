@@ -249,6 +249,21 @@ test.describe("D2: gedeeld tijdstip als chip", () => {
     await expect(radarClock(page)).toHaveAttribute("datetime", target);
     await expect.poll(() => sharedParams(page).get("t")).toBe(targetT);
 
+    // Op 375 px is de compacte klok zichtbaar, niet afgekapt en vrij van de inklapknop.
+    if (isMobile()) {
+      const compact = page.getByTestId("rain-radar-clock-compact");
+      await expect(compact).toBeVisible();
+      const toggle = page.getByTestId("rain-radar-bar-toggle");
+      await expect(toggle).toBeVisible();
+      const clockBox = await compact.boundingBox();
+      const toggleBox = await toggle.boundingBox();
+      expect(clockBox!.x + clockBox!.width).toBeLessThanOrEqual(toggleBox!.x);
+      const fits = await page
+        .getByTestId("rain-radar-clock")
+        .evaluate((element) => element.scrollWidth <= element.clientWidth + 1);
+      expect(fits).toBe(true);
+    }
+
     // Het detailpaneel claimt geen «Nu» zolang de chip er is. Op mobiel is de
     // sheet-body alleen gemount als de sheet open is (dan is de radarchrome
     // dicht, dus daarna weer inklappen vóór «Naar nu»).
@@ -281,6 +296,9 @@ test.describe("D2: gedeeld tijdstip als chip", () => {
   });
 
   test("t buiten het venster: melding, kaart geladen, radar op nu, t weg", async ({ page }) => {
+    if (isMobile()) {
+      await page.setViewportSize({ width: 375, height: 812 });
+    }
     await prepare(page);
     const { times } = await mockStableRadar(page);
     await page.goto(`${AMSTERDAM_URL}&t=2020-01-01T00:00Z`);
@@ -295,6 +313,18 @@ test.describe("D2: gedeeld tijdstip als chip", () => {
       "Dit tijdstip valt niet meer in het radarvenster",
     );
     await expect(page.getByTestId("shared-time-chip")).toHaveCount(0);
+
+    // Op 375 px kan de melding met een 44×44 knop worden gesloten.
+    if (isMobile()) {
+      const close = page.getByTestId("shared-time-expired-close");
+      await expect(close).toBeVisible();
+      await expect(close).toHaveAccessibleName("Melding sluiten");
+      const closeBox = await close.boundingBox();
+      expect(closeBox!.width).toBeGreaterThanOrEqual(44);
+      expect(closeBox!.height).toBeGreaterThanOrEqual(44);
+      await close.click();
+      await expect(page.getByTestId("shared-time-expired")).toHaveCount(0);
+    }
 
     // De klok staat op "nu" (de nieuwste observatie) en t is uit de URL.
     await expandRadarBarIfNeeded(page);

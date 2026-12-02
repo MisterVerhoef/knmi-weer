@@ -38,6 +38,15 @@ export function IconTrash({ className }: IconProps) {
   );
 }
 
+/** Cross for closing a notice or panel. */
+export function IconClose({ className }: IconProps) {
+  return (
+    <svg aria-hidden className={className ?? "h-5 w-5"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+      <path d="M6 6l12 12M18 6L6 18" />
+    </svg>
+  );
+}
+
 export function IconShare({ className }: IconProps) {
   return (
     <svg aria-hidden className={className ?? "h-5 w-5"} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
