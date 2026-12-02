@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { openAmsterdamOnMap, registerBaselineMocks } from "./helpers/weather-mocks";
 
-/** Radar ~15 min behind, so the clock reads "HH:MM · −15 min". */
+/** Radar ~15 min behind, so the clock reads "HH:MM · 15 min geleden". */
 function laggingRadarTimes() {
   const slotMs = 5 * 60 * 1000;
   const newestMs = Math.floor(Date.now() / slotMs) * slotMs - 15 * 60 * 1000;
@@ -51,7 +51,7 @@ test.describe("mobile radar bar (390 px)", () => {
     await expect(clock).toBeVisible({ timeout: 30_000 });
     const compact = page.getByTestId("rain-radar-clock-compact");
     await expect(compact).toBeVisible();
-    await expect.poll(() => compact.innerText()).toMatch(/^\d{2}:\d{2} · \u2212\d+ min$/);
+    await expect.poll(() => compact.innerText()).toMatch(/^\d{2}:\d{2} · \d+ min geleden$/);
     const fits = await clock.evaluate((element) => element.scrollWidth <= element.clientWidth + 1);
     const clockBox = await compact.boundingBox();
     const chromeBox = await page.getByTestId("rain-radar-chrome").boundingBox();
