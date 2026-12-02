@@ -189,16 +189,25 @@ test.describe("D1 polish", () => {
     await expect(head).not.toContainText(/regen/i);
     const windHeader = head.locator("th").filter({ hasText: /^wind$/i });
     await expect(windHeader).toBeVisible();
-    const [precipBox, windBox] = await Promise.all([
-      precipHeader.boundingBox(),
-      windHeader.boundingBox(),
-    ]);
-    expect(precipBox).not.toBeNull();
-    expect(windBox).not.toBeNull();
+    const precipMetrics = await precipHeader.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const ink = range.getBoundingClientRect();
+      return {
+        fitsOnOneLine: el.scrollWidth <= el.clientWidth + 1 && ink.height <= 22,
+        right: ink.right,
+      };
+    });
+    const windLeft = await windHeader.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().left;
+    });
+    expect(precipMetrics.fitsOnOneLine, "Neerslag past op één regel").toBe(true);
     expect(
-      precipBox!.x + precipBox!.width,
-      "Neerslag en Wind mogen niet tegen elkaar of over elkaar lopen",
-    ).toBeLessThanOrEqual(windBox!.x - 2);
+      windLeft - precipMetrics.right,
+      "de tekst van Neerslag en Wind mag niet overlappen",
+    ).toBeGreaterThanOrEqual(2);
   });
 
   test("toelichting gebruikt geen restjargon", async ({ page }) => {
