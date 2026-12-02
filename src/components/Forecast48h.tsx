@@ -244,12 +244,12 @@ function ForecastDesktopTable({
           </caption>
           {panelLayout ? (
             <colgroup>
-              <col className="w-[17%]" />
-              <col className="w-[12%]" />
-              <col className="w-[14%]" />
               <col className="w-[16%]" />
+              <col className="w-[11%]" />
+              <col className="w-[13%]" />
+              <col className="w-[22%]" />
               <col className="w-[20%]" />
-              <col className="w-[21%]" />
+              <col className="w-[18%]" />
             </colgroup>
           ) : null}
           <thead>

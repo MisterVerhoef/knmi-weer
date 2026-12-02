@@ -1774,14 +1774,22 @@ body {
 }
 
 /* D1: de neerslagkolomkop («Neerslag») moet in de panel-layout op 375 en 1280
-   op één regel passen. Iets strakkere letterspatiëring dan de tracking-wide
-   van de thead houdt de kop binnen de 16%-kolom; de side-panel-scoped selector
-   is nodig omdat de th-regel hierboven (white-space: normal) anders wint. */
+   op één regel passen, met ruimte tot de windkolom. De side-panel-scoped
+   selector is nodig omdat de th-regel (white-space: normal) anders wint. */
 .weather-side-panel [data-testid="forecast-table"] .forecast-precip-col,
 [data-testid="forecast-48h"] .forecast-precip-col {
   white-space: nowrap;
   overflow: visible;
-  letter-spacing: 0.01em;
+  letter-spacing: 0;
+  padding-right: 0.35rem;
+}
+
+@media (max-width: 1023px) {
+  .weather-side-panel [data-testid="forecast-table"] .forecast-precip-col,
+  [data-testid="forecast-48h"] .forecast-precip-col {
+    font-size: 0.6875rem;
+    letter-spacing: 0;
+  }
 }
 
 /* C4: ensemble spread stays on one muted line under each day row. */

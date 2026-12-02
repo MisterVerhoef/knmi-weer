@@ -187,6 +187,18 @@ test.describe("D1 polish", () => {
     await expect(precipHeader).toHaveCount(1);
     await expect(precipHeader).toHaveText("Neerslag");
     await expect(head).not.toContainText(/regen/i);
+    const windHeader = head.locator("th").filter({ hasText: /^wind$/i });
+    await expect(windHeader).toBeVisible();
+    const [precipBox, windBox] = await Promise.all([
+      precipHeader.boundingBox(),
+      windHeader.boundingBox(),
+    ]);
+    expect(precipBox).not.toBeNull();
+    expect(windBox).not.toBeNull();
+    expect(
+      precipBox!.x + precipBox!.width,
+      "Neerslag en Wind mogen niet tegen elkaar of over elkaar lopen",
+    ).toBeLessThanOrEqual(windBox!.x - 2);
   });
 
   test("toelichting gebruikt geen restjargon", async ({ page }) => {
