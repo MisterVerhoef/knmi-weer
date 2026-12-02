@@ -14,7 +14,7 @@ import type { DailyForecast, WeatherConditions } from "./types";
 export const MODEL_SWITCH_LABEL_NL =
   "Vanaf hier: ECMWF-model, grover dan de uren hierboven";
 
-export const FORECAST_SOURCE_LINE_NL = "Open-Meteo · KNMI · ECMWF";
+export const FORECAST_SOURCE_LINE_NL = "Open-Meteo · KNMI · ECMWF · ensemble";
 
 /** Add whole hours to a timezone-less local ISO time (YYYY-MM-DDTHH:MM). */
 export function addHoursToLocalIso(localIso: string, hours: number): string {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  DRY_ICON_MAX_RAIN_CHANCE_PCT,
   describeWeather,
   resolveDailyWeatherCode, resolveWeatherCode,
   weatherConditionText,
@@ -73,5 +74,30 @@ describe("resolveDailyWeatherCode", () => {
   it("leaves a dry day with a clear or cloudy icon", () => {
     expect(resolveDailyWeatherCode(0, 0)).toBe(0);
     expect(resolveDailyWeatherCode(2, 0.2)).toBe(2);
+  });
+
+  it("upgrades a dry-looking icon to showers when the ensemble rain chance is >= 50%", () => {
+    // Real-data case: 0,0 mm day row with a 71% ensemble rain chance.
+    expect(resolveDailyWeatherCode(0, 0, 71)).toBe(80);
+    expect(resolveDailyWeatherCode(2, 0, DRY_ICON_MAX_RAIN_CHANCE_PCT)).toBe(80);
+    expect(resolveDailyWeatherCode(1, 0, 50)).toBe(80);
+    expect(describeWeather(resolveDailyWeatherCode(0, 0, 71)).icon).toBe("showers");
+  });
+
+  it("keeps a dry-looking icon below the 50% rain chance", () => {
+    expect(resolveDailyWeatherCode(0, 0, DRY_ICON_MAX_RAIN_CHANCE_PCT - 1)).toBe(0);
+    expect(resolveDailyWeatherCode(2, 0, 0)).toBe(2);
+  });
+
+  it("leaves already-wet icons alone regardless of rain chance", () => {
+    expect(resolveDailyWeatherCode(63, 0, 95)).toBe(63);
+    expect(resolveDailyWeatherCode(81, 0, 50)).toBe(81);
+    expect(resolveDailyWeatherCode(95, 0, 80)).toBe(95);
+    expect(resolveDailyWeatherCode(3, 0, 80)).toBe(3);
+  });
+
+  it("behaves as before when no rain chance is given", () => {
+    expect(resolveDailyWeatherCode(0, 0)).toBe(0);
+    expect(resolveDailyWeatherCode(0, 4.8)).toBe(63);
   });
 });

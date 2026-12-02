@@ -49,10 +49,11 @@ test.describe("C3 doorlopende verwachting (knmi_seamless)", () => {
 
     const source = scope.getByTestId("forecast-source");
     await source.scrollIntoViewIfNeeded();
-    await expect(source).toHaveText("Open-Meteo · KNMI · ECMWF");
+    await expect(source).toHaveText("Open-Meteo · KNMI · ECMWF · ensemble");
     await expect(source.getByRole("link", { name: "Open-Meteo" })).toBeVisible();
     await expect(source.getByRole("link", { name: "KNMI" })).toBeVisible();
     await expect(source.getByRole("link", { name: "ECMWF" })).toBeVisible();
+    await expect(source.getByRole("link", { name: "ensemble" })).toBeVisible();
 
     expect(longRangeHits, "geen losse /api/long-range-aanvraag").toEqual([]);
   });

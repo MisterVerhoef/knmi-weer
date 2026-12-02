@@ -24,6 +24,7 @@ import {
   formatWindForceNl,
   formatWindForceShortNl,
   formatModelHourNl,
+  formatTempIntegerNl,
 } from "./format";
 
 describe("windSpeedToBeaufort", () => {
@@ -110,6 +111,31 @@ describe("nl-NL number formatting", () => {
 
   it("formats pressure", () => {
     expect(formatPressureHpaNl(1013.2)).toBe("1.013,2 hPa");
+  });
+
+  it("never shows a minus sign on rounded zero (Math.round(-0.4) is -0)", () => {
+    expect(formatIntegerNl(-0.2)).toBe("0");
+    expect(formatIntegerNl(-0.4)).toBe("0");
+    expect(formatIntegerNl(-0)).toBe("0");
+    expect(formatOneDecimalNl(-0.04)).toBe("0,0");
+  });
+});
+
+describe("formatTempIntegerNl", () => {
+  it("formats integer degrees", () => {
+    expect(formatTempIntegerNl(11.4)).toBe("11°");
+    expect(formatTempIntegerNl(-2.2)).toBe("-2°");
+  });
+
+  it("never shows \"-0°\" for values that round to zero", () => {
+    expect(formatTempIntegerNl(-0.4)).toBe("0°");
+    expect(formatTempIntegerNl(-0)).toBe("0°");
+  });
+
+  it("formats a min/max day-row string without \"-0°\"", () => {
+    expect(
+      `${formatTempIntegerNl(-2.2)} / ${formatTempIntegerNl(-0.2)}`,
+    ).toBe("-2° / 0°");
   });
 });
 

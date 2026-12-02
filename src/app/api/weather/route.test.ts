@@ -6,6 +6,11 @@ vi.mock("@/lib/weather/open-meteo", () => ({
   getWeatherForecast: vi.fn(),
 }));
 
+vi.mock("@/lib/ensemble/open-meteo", () => ({
+  getEnsembleSpreadSafe: vi.fn(),
+}));
+
+import { getEnsembleSpreadSafe } from "@/lib/ensemble/open-meteo";
 import { WeatherUpstreamError } from "@/lib/weather/errors";
 import { getWeatherForecast } from "@/lib/weather/open-meteo";
 
@@ -36,9 +41,30 @@ const mockForecast: WeatherForecastResponse = {
   },
 };
 
+const mockEnsembleOk = {
+  status: "ok" as const,
+  days: [
+    {
+      date: "2026-11-22",
+      temperatureLow: 1,
+      temperatureHigh: 9,
+      precipitationChance: 40,
+      precipitationLow: 0,
+      precipitationHigh: 1.2,
+    },
+  ],
+  source: {
+    provider: "open-meteo" as const,
+    model: "ecmwf_ifs025" as const,
+    retrievedAt: "2026-11-19T17:00:00.000Z",
+  },
+};
+
 describe("GET /api/weather", () => {
   beforeEach(() => {
     vi.mocked(getWeatherForecast).mockReset();
+    vi.mocked(getEnsembleSpreadSafe).mockReset();
+    vi.mocked(getEnsembleSpreadSafe).mockResolvedValue(mockEnsembleOk);
   });
 
   it("returns 400 for invalid query parameters", async () => {
@@ -70,7 +96,25 @@ describe("GET /api/weather", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toContain("s-maxage=3600");
-    await expect(response.json()).resolves.toEqual(mockForecast);
+    await expect(response.json()).resolves.toEqual({
+      ...mockForecast,
+      ensemble: mockEnsembleOk,
+    });
+  });
+
+  it("keeps the forecast when the ensemble call is unavailable", async () => {
+    vi.mocked(getWeatherForecast).mockResolvedValue(mockForecast);
+    vi.mocked(getEnsembleSpreadSafe).mockResolvedValue({ status: "unavailable" });
+
+    const response = await GET(
+      new Request("http://localhost/api/weather?lat=52.37&lon=4.89"),
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      ...mockForecast,
+      ensemble: { status: "unavailable" },
+    });
   });
 
   it("maps upstream failures to structured errors", async () => {
