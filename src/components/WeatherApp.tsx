@@ -10,6 +10,7 @@ import {
   type CSSProperties,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { createPortal } from "react-dom";
 
 import { mapFitPaddingForLayout } from "@/lib/radar/map-fit-padding";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -18,7 +19,9 @@ import { TOP_PANEL_COLLAPSED_KEY } from "@/lib/ui-prefs";
 
 import {
   buildLocationSearchParams,
+  buildShareUrl,
   parseLocationFromSearchParams,
+  parseSharedTimeFromSearchParams,
   readSavedLocation,
   writeSavedLocation,
   type ChosenLocation,
@@ -41,10 +44,18 @@ import { highestWarningColor } from "./WeatherWarningCard";
 import type { WarningView, WarningsResponse, WarningsStatus } from "@/lib/warnings/types";
 import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/types";
 
-import { IconChevronUp, IconSearch } from "./icons/ChromeIcons";
+import { IconChevronUp, IconClose, IconSearch } from "./icons/ChromeIcons";
 import { GeolocationAlert } from "./GeolocationAlert";
+import { Toast } from "./Toast";
 import { GeolocationButton } from "./GeolocationButton";
 import { LocationSearch } from "./LocationSearch";
+import {
+  FavoriteToggleButton,
+  PlaceActions,
+  ShareLinkButton,
+} from "./PlaceActions";
+import { useFavorites } from "@/lib/location/use-favorites";
+import type { FavoritePlace } from "@/lib/location/favorites";
 import {
   WeatherBottomSheet,
   type BottomSheetSnap,
@@ -67,6 +78,31 @@ export function WeatherApp() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [location, setLocation] = useState<ChosenLocation | null>(null);
+  // Radar time from a shared link («t»), applied once by the radar; afterwards
+  // the radar reports the time it shows so the URL always matches the view.
+  const [initialSharedTime] = useState(() =>
+    parseSharedTimeFromSearchParams(searchParams),
+  );
+  const sharedTimeRef = useRef<string | null>(initialSharedTime);
+  // The shared radar moment currently on screen (null = the "nu" frame): the
+  // chip is shown and the detail panel must not claim «Nu» while set.
+  const [sharedMoment, setSharedMoment] = useState<string | null>(null);
+  // A shared time that is valid but no longer in the radar window: the radar
+  // falls back to "now" and a short explanation is shown.
+  const [sharedTimeExpired, setSharedTimeExpired] = useState(false);
+  const locationRef = useRef<ChosenLocation | null>(null);
+  // Fixed overlay toast (never inside the search stack, so the compact bar
+  // height cannot change); hidden again after 3 s.
+  const [shareStatus, setShareStatus] = useState<{
+    message: string;
+    withCheckmark: boolean;
+  } | null>(null);
+  const {
+    favorites,
+    toggle: toggleFavorite,
+    remove: removeFavorite,
+    touch: touchFavorite,
+  } = useFavorites();
   const [forecast, setForecast] = useState<WeatherForecastResponse | null>(
     null,
   );
@@ -190,12 +226,78 @@ export function WeatherApp() {
   const applyLocation = useCallback(
     (next: ChosenLocation) => {
       setLocation(next);
+      locationRef.current = next;
       writeSavedLocation(next);
-      const params = buildLocationSearchParams(next);
+      const params = buildLocationSearchParams(next, sharedTimeRef.current);
       router.replace(`/?${params.toString()}`, { scroll: false });
     },
     [router],
   );
+
+  const handleRadarTimeChange = useCallback((time: string | null) => {
+    if (sharedTimeRef.current === time) {
+      return;
+    }
+    sharedTimeRef.current = time;
+    const current = locationRef.current;
+    if (!current) {
+      return;
+    }
+    const params = buildLocationSearchParams(current, time);
+    window.history.replaceState(null, "", `/?${params.toString()}`);
+  }, []);
+
+  useEffect(() => {
+    if (!shareStatus) {
+      return;
+    }
+    const id = window.setTimeout(() => setShareStatus(null), 3000);
+    return () => window.clearTimeout(id);
+  }, [shareStatus]);
+
+  const handleShare = useCallback(async () => {
+    const current = locationRef.current;
+    if (!current) {
+      return;
+    }
+    const url = buildShareUrl(window.location.origin, current, sharedTimeRef.current);
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: `Weer in ${current.name}`, url });
+        return;
+      } catch (shareError) {
+        if (shareError instanceof DOMException && shareError.name === "AbortError") {
+          return;
+        }
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareStatus({ message: "Link gekopieerd", withCheckmark: true });
+    } catch {
+      setShareStatus({
+        message: "Kopiëren lukte niet. Kopieer de link uit de adresbalk.",
+        withCheckmark: false,
+      });
+    }
+  }, []);
+
+  const handleToggleFavorite = useCallback(() => {
+    const current = locationRef.current;
+    if (!current) {
+      return;
+    }
+    const result = toggleFavorite(current);
+    setShareStatus({
+      message:
+        result === "added"
+          ? `${current.name} bewaard als favoriet`
+          : result === "removed"
+            ? `${current.name} verwijderd uit favorieten`
+            : "Je kunt maximaal 20 favorieten bewaren",
+      withCheckmark: false,
+    });
+  }, [toggleFavorite]);
 
   const fetchWeather = useCallback(async (loc: ChosenLocation) => {
     setLoading(true);
@@ -374,6 +476,16 @@ export function WeatherApp() {
     });
   };
 
+  const handleSelectFavorite = (place: FavoritePlace) => {
+    // Most recently used favourite goes to the top of the list.
+    touchFavorite(place);
+    handleSelect({
+      name: place.name,
+      latitude: place.latitude,
+      longitude: place.longitude,
+    });
+  };
+
   const handleGeoResult = (
     result:
       | { ok: true; name: string; latitude: number; longitude: number }
@@ -436,7 +548,17 @@ export function WeatherApp() {
     onDomainSearchFocus: () => locationSearchRef.current?.focus(),
     warningsStatus,
     warnings,
+    sharedMoment,
   } as const;
+
+  const placeActions = (
+    <PlaceActions
+      location={location}
+      favorites={favorites}
+      onToggleFavorite={handleToggleFavorite}
+      onShare={() => void handleShare()}
+    />
+  );
 
   return (
     <div
@@ -491,6 +613,10 @@ export function WeatherApp() {
                   disabled={loading}
                   selectedPlaceName={location?.name ?? null}
                   inputRef={locationSearchRef}
+                  favorites={favorites}
+                  onSelectFavorite={handleSelectFavorite}
+                  onRemoveFavorite={removeFavorite}
+                  onUndoRemoveFavorite={touchFavorite}
                 />
                 <div className="map-first-search-geo flex flex-col gap-2">
                   <GeolocationButton
@@ -500,6 +626,7 @@ export function WeatherApp() {
                   />
                   <GeolocationAlert message={geoError} />
                 </div>
+                {placeActions}
               </>
             ) : topPanelCollapsed && location ? (
               <>
@@ -507,6 +634,17 @@ export function WeatherApp() {
                   <p className="map-first-compact-bar__place" data-testid="top-panel-place">
                     {location.name}
                   </p>
+                  <FavoriteToggleButton
+                    location={location}
+                    favorites={favorites}
+                    onToggle={handleToggleFavorite}
+                    variant="icon"
+                  />
+                  <ShareLinkButton
+                    disabled={!location}
+                    onShare={() => void handleShare()}
+                    variant="icon"
+                  />
                   <button
                     type="button"
                     className="map-first-chrome-icon-button focus-ring"
@@ -538,6 +676,10 @@ export function WeatherApp() {
                     disabled={loading}
                     selectedPlaceName={location?.name ?? null}
                     inputRef={locationSearchRef}
+                    favorites={favorites}
+                    onSelectFavorite={handleSelectFavorite}
+                    onRemoveFavorite={removeFavorite}
+                    onUndoRemoveFavorite={touchFavorite}
                   />
                   <GeolocationButton
                     disabled={loading}
@@ -565,6 +707,28 @@ export function WeatherApp() {
                 <GeolocationAlert message={geoError} />
               </>
             )}
+            {sharedTimeExpired ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="flex items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--background)]/80 py-1 pl-3 pr-1 text-sm text-[var(--muted)]"
+                data-testid="shared-time-expired"
+              >
+                <p className="min-w-0 flex-1">
+                  Dit tijdstip valt niet meer in het radarvenster. Je ziet nu het
+                  actuele beeld.
+                </p>
+                <button
+                  type="button"
+                  className="focus-ring inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md text-[var(--muted)]"
+                  onClick={() => setSharedTimeExpired(false)}
+                  aria-label="Melding sluiten"
+                  data-testid="shared-time-expired-close"
+                >
+                  <IconClose />
+                </button>
+              </div>
+            ) : null}
             <div
               id="map-first-notices-root"
               className="map-first-notices-root"
@@ -585,6 +749,10 @@ export function WeatherApp() {
           selectedStationId={selectedStation?.id ?? null}
           onStationsLoaded={setStationsList}
           warnings={warnings}
+          initialTime={initialSharedTime}
+          onTimeChange={handleRadarTimeChange}
+          onSharedTimeExpired={() => setSharedTimeExpired(true)}
+          onSharedViewChange={setSharedMoment}
         />
       </div>
 
@@ -634,6 +802,17 @@ export function WeatherApp() {
           <WeatherDetailsContent {...weatherDetailsProps} />
         </WeatherBottomSheet>
       ) : null}
+
+      {shareStatus
+        ? createPortal(
+            <Toast
+              message={shareStatus.message}
+              withCheckmark={shareStatus.withCheckmark}
+              testId="share-status"
+            />,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

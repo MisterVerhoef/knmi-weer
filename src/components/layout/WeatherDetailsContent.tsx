@@ -38,6 +38,8 @@ type WeatherDetailsContentProps = {
   forecastLayout?: "default" | "panel";
   warningsStatus?: WarningsStatus | null;
   warnings?: WarningView[];
+  /** Shared radar moment («t») on screen; the card is not «Nu» then. */
+  sharedMoment?: string | null;
 };
 
 export function WeatherDetailsContent({
@@ -57,6 +59,7 @@ export function WeatherDetailsContent({
   forecastLayout = "default",
   warningsStatus = null,
   warnings = [],
+  sharedMoment = null,
 }: WeatherDetailsContentProps) {
   const showSkeleton = location && loading && !forecast;
   const showContent = location && forecast;
@@ -110,7 +113,11 @@ export function WeatherDetailsContent({
             warnings={warnings}
             location={location}
           />
-          <CurrentWeatherCard placeName={location.name} forecast={forecast} />
+          <CurrentWeatherCard
+            placeName={location.name}
+            forecast={forecast}
+            sharedMoment={sharedMoment}
+          />
           {showSelectedStationNote && selectedStation && location ? (
             <div
               className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[var(--border)] bg-[var(--background)]/80 px-3 py-2 text-sm"

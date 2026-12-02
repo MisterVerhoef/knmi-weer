@@ -38,6 +38,10 @@ type RainRadarLazyProps = {
   selectedStationId?: string | null;
   onStationsLoaded?: (data: StationsResponse) => void;
   warnings?: WarningView[];
+  initialTime?: string | null;
+  onTimeChange?: (time: string | null) => void;
+  onSharedTimeExpired?: () => void;
+  onSharedViewChange?: (time: string | null) => void;
 };
 
 export function RainRadarLazy({
@@ -52,6 +56,10 @@ export function RainRadarLazy({
   selectedStationId,
   onStationsLoaded,
   warnings = [],
+  initialTime,
+  onTimeChange,
+  onSharedTimeExpired,
+  onSharedViewChange,
 }: RainRadarLazyProps) {
   return (
     <RainRadarSection
@@ -66,6 +74,10 @@ export function RainRadarLazy({
       selectedStationId={selectedStationId}
       onStationsLoaded={onStationsLoaded}
       warnings={warnings}
+      initialTime={initialTime}
+      onTimeChange={onTimeChange}
+      onSharedTimeExpired={onSharedTimeExpired}
+      onSharedViewChange={onSharedViewChange}
     />
   );
 }

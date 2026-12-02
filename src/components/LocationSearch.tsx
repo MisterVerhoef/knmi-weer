@@ -8,13 +8,18 @@ import {
   useState,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 
+import type { FavoritePlace } from "@/lib/location/favorites";
 import type {
   LocationLookupResponse,
   LocationSuggestResponse,
 } from "@/lib/locations/types";
+import { IconTrash } from "./icons/ChromeIcons";
+import { Toast } from "./Toast";
 
 const DEBOUNCE_MS = 300;
+const UNDO_TOAST_MS = 6000;
 
 type LocationSearchProps = {
   onSelect: (location: {
@@ -26,6 +31,12 @@ type LocationSearchProps = {
   /** Prefill when a place is chosen or URL contains naam. */
   selectedPlaceName?: string | null;
   inputRef?: RefObject<HTMLInputElement | null>;
+  /** Saved places (this device only): shown while the field is focused and not being edited. */
+  favorites?: readonly FavoritePlace[];
+  onSelectFavorite?: (place: FavoritePlace) => void;
+  onRemoveFavorite?: (place: FavoritePlace) => void;
+  /** Restores a removed place (same coordinates and name), e.g. via the undo toast. */
+  onUndoRemoveFavorite?: (place: FavoritePlace) => void;
 };
 
 export function LocationSearch({
@@ -33,6 +44,10 @@ export function LocationSearch({
   disabled,
   selectedPlaceName,
   inputRef,
+  favorites = [],
+  onSelectFavorite,
+  onRemoveFavorite,
+  onUndoRemoveFavorite,
 }: LocationSearchProps) {
   const inputId = useId();
   const listboxId = useId();
@@ -46,7 +61,11 @@ export function LocationSearch({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [status, setStatus] = useState<string | null>(null);
   const [lastFetchedQuery, setLastFetchedQuery] = useState<string | null>(null);
+  const [focusWithin, setFocusWithin] = useState(false);
+  const [favoritesDismissed, setFavoritesDismissed] = useState(false);
+  const [removedFavorite, setRemovedFavorite] = useState<FavoritePlace | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const undoToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const suppressListUntilEditRef = useRef(false);
   /**
@@ -60,6 +79,38 @@ export function LocationSearch({
     setOpen(false);
     setActiveIndex(-1);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (undoToastTimerRef.current) {
+        clearTimeout(undoToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleRemoveFavorite = useCallback(
+    (place: FavoritePlace) => {
+      onRemoveFavorite?.(place);
+      setRemovedFavorite(place);
+      if (undoToastTimerRef.current) {
+        clearTimeout(undoToastTimerRef.current);
+      }
+      undoToastTimerRef.current = setTimeout(() => setRemovedFavorite(null), UNDO_TOAST_MS);
+    },
+    [onRemoveFavorite],
+  );
+
+  const handleUndoRemoveFavorite = useCallback(() => {
+    if (undoToastTimerRef.current) {
+      clearTimeout(undoToastTimerRef.current);
+    }
+    setRemovedFavorite((place) => {
+      if (place) {
+        onUndoRemoveFavorite?.(place);
+      }
+      return null;
+    });
+  }, [onUndoRemoveFavorite]);
 
   useEffect(() => {
     if (selectedPlaceName) {
@@ -189,6 +240,7 @@ export function LocationSearch({
     if (!open || suggestions.length === 0) {
       if (e.key === "Escape") {
         closeList();
+        setFavoritesDismissed(true);
       }
       return;
     }
@@ -208,6 +260,14 @@ export function LocationSearch({
     }
   };
 
+  const trimmedQuery = query.trim();
+  // Also with zero favourites the popover opens on focus, with empty-state copy.
+  const showFavorites =
+    focusWithin &&
+    !favoritesDismissed &&
+    !(open && suggestions.length > 0) &&
+    (trimmedQuery === "" || trimmedQuery === prefilledQueryRef.current);
+
   const showNoResults =
     !fetching &&
     lastFetchedQuery !== null &&
@@ -216,7 +276,16 @@ export function LocationSearch({
     suggestions.length === 0;
 
   return (
-    <div ref={containerRef} className="relative w-full">
+    <div
+      ref={containerRef}
+      className="relative w-full"
+      onFocus={() => setFocusWithin(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setFocusWithin(false);
+        }
+      }}
+    >
       <label htmlFor={inputId} className="sr-only">
         Zoek een plaats in Nederland
       </label>
@@ -241,6 +310,7 @@ export function LocationSearch({
           setQuery(e.target.value);
         }}
         onFocus={() => {
+          setFavoritesDismissed(false);
           if (
             !suppressListUntilEditRef.current &&
             suggestions.length > 0 &&
@@ -267,6 +337,73 @@ export function LocationSearch({
           Geen plaats gevonden voor &lsquo;{query.trim()}&rsquo;
         </p>
       ) : null}
+
+      {showFavorites ? (
+        <div
+          role="group"
+          aria-label="Favorieten"
+          className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-[var(--border)] bg-[var(--card)] py-1 shadow-lg"
+          data-testid="favorites-list"
+        >
+          {favorites.length === 0 ? (
+            <p
+              className="px-4 py-3 text-sm text-[var(--muted)]"
+              data-testid="favorites-empty"
+            >
+              Nog geen favorieten. Kies een plek en tik op de ster.
+            </p>
+          ) : (
+            <>
+              <p className="px-4 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-[var(--muted)]">
+                Favorieten
+              </p>
+              <ul>
+                {favorites.map((place) => (
+                  <li
+                    key={`${place.latitude},${place.longitude}`}
+                    className="flex items-stretch"
+                    data-testid="favorite-item"
+                  >
+                    <button
+                      type="button"
+                      className="focus-ring min-h-11 min-w-0 flex-1 truncate px-4 text-left text-sm font-medium hover:bg-[var(--background)]"
+                      onClick={() => {
+                        setFavoritesDismissed(true);
+                        onSelectFavorite?.(place);
+                      }}
+                      data-testid="favorite-select"
+                    >
+                      {place.name}
+                    </button>
+                    <button
+                      type="button"
+                      className="focus-ring flex min-h-[2.75rem] min-w-[2.75rem] shrink-0 items-center justify-center text-[var(--muted)] hover:bg-[var(--error-bg)] hover:text-[var(--error-border)]"
+                      onClick={() => handleRemoveFavorite(place)}
+                      aria-label={`Verwijder ${place.name} uit favorieten`}
+                      data-testid="favorite-remove"
+                    >
+                      <IconTrash className="h-5 w-5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      ) : null}
+
+      {removedFavorite
+        ? createPortal(
+            <Toast
+              message={`${removedFavorite.name} verwijderd`}
+              actionLabel="Ongedaan maken"
+              onAction={handleUndoRemoveFavorite}
+              testId="favorite-removed-toast"
+              actionTestId="favorite-undo"
+            />,
+            document.body,
+          )
+        : null}
 
       {open && suggestions.length > 0 ? (
         <ul

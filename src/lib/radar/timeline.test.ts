@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import { buildForecastTimes } from "./forecast";
 import {
   buildRadarTimeline,
+  findSharedTimeIndex,
   formatTimelineAriaValuetext,
   formatTimelineLabel,
   formatTimelineLabelCompact,
+  formatTimelineLabelCompactShort,
   nowIndexOf,
   parseForecastTimesPayload,
   timelineSplitPercent,
@@ -216,13 +218,13 @@ describe("parseForecastTimesPayload", () => {
 
 describe("formatTimelineLabelCompact", () => {
   const now = new Date("2026-11-20T10:35:00.000Z");
-  it("toont −minuten voor oudere waarnemingen", () => {
+  it("toont de relatieve tekst voor oudere waarnemingen", () => {
     expect(
       formatTimelineLabelCompact(
         { time: "2026-11-20T10:21:00Z", phase: "observation", leadMinutes: null, reference: null },
         now,
       ),
-    ).toBe("11:21 · \u221214 min");
+    ).toBe("11:21 · 14 min geleden");
   });
   it("toont 'nu' voor een verse waarneming", () => {
     expect(
@@ -239,5 +241,54 @@ describe("formatTimelineLabelCompact", () => {
         now,
       ),
     ).toBe("12:00 · +25 min");
+  });
+});
+
+describe("formatTimelineLabelCompactShort", () => {
+  const now = new Date("2026-11-20T10:35:00.000Z");
+  it("toont de leeftijd met Unicode minteken voor oudere waarnemingen", () => {
+    expect(
+      formatTimelineLabelCompactShort(
+        { time: "2026-11-20T10:21:00Z", phase: "observation", leadMinutes: null, reference: null },
+        now,
+      ),
+    ).toBe("11:21 · −14 min");
+  });
+  it("toont 'nu' voor een waarneming jonger dan 5 minuten", () => {
+    expect(
+      formatTimelineLabelCompactShort(
+        { time: "2026-11-20T10:32:00Z", phase: "observation", leadMinutes: null, reference: null },
+        now,
+      ),
+    ).toBe("11:32 · nu");
+  });
+  it("toont +minuten voor de verwachting", () => {
+    expect(
+      formatTimelineLabelCompactShort(
+        { time: "2026-11-20T11:00:00Z", phase: "forecast", leadMinutes: 25, reference: "2026-11-20T10:35:00Z" },
+        now,
+      ),
+    ).toBe("12:00 · +25 min");
+  });
+});
+
+describe("findSharedTimeIndex", () => {
+  const timeline = buildRadarTimeline(OBSERVATIONS, FORECAST);
+
+  it("vindt een observatietijd uit een gedeelde link", () => {
+    expect(findSharedTimeIndex(timeline, "2026-11-20T09:55:00Z")).toBe(1);
+  });
+
+  it("vindt een forecasttijd uit een gedeelde link", () => {
+    const forecastTime = timeline[timeline.length - 1]!.time;
+    expect(findSharedTimeIndex(timeline, forecastTime)).toBe(timeline.length - 1);
+  });
+
+  it("geeft -1 voor een tijd buiten het radarvenster", () => {
+    expect(findSharedTimeIndex(timeline, "2020-01-01T00:00Z")).toBe(-1);
+  });
+
+  it("geeft -1 voor een onleesbare tijd", () => {
+    expect(findSharedTimeIndex(timeline, "morgen")).toBe(-1);
   });
 });

@@ -1,7 +1,11 @@
 import { formatAmsterdamClock } from "@/lib/weather/format";
 
 import { forecastLeadMinutes } from "./forecast";
-import { formatRadarFrameClockWithAge } from "./format";
+import {
+  formatRadarFrameAgeNl,
+  formatRadarFrameClockWithAge,
+  radarFrameAgeMinutes,
+} from "./format";
 
 export type RadarTimelineEntry = {
   /** Valid time of the frame (ISO8601 UTC, Z suffix). */
@@ -68,6 +72,21 @@ export function buildRadarTimeline(
   return entries;
 }
 
+/**
+ * Index of the timeline entry matching a shared time («t» in the URL);
+ * -1 when the moment is not on the timeline (aged out or unknown step).
+ */
+export function findSharedTimeIndex(
+  timeline: RadarTimelineEntry[],
+  isoTime: string,
+): number {
+  const target = Date.parse(isoTime);
+  if (Number.isNaN(target)) {
+    return -1;
+  }
+  return timeline.findIndex((entry) => Date.parse(entry.time) === target);
+}
+
 /** Index of the last observation entry (-1 when there are none). */
 export function nowIndexOf(timeline: RadarTimelineEntry[]): number {
   let index = -1;
@@ -91,8 +110,9 @@ export function formatTimelineLabel(
 }
 
 /**
- * Short clock for the narrow mobile radar bar: "15:40 · −14 min",
- * "15:52 · nu" or "16:05 · +25 min". The full label stays the accessible text.
+ * Short clock for the narrow mobile radar bar: "15:40 · 14 min geleden",
+ * "15:52 · nu" or "16:05 · +25 min". Observations use the same relative
+ * phrase as the desktop label; the full label stays the accessible text.
  */
 export function formatTimelineLabelCompact(
   entry: RadarTimelineEntry,
@@ -102,12 +122,27 @@ export function formatTimelineLabelCompact(
   if (entry.phase === "forecast") {
     return `${clock} · +${entry.leadMinutes ?? 0} min`;
   }
-  const observed = new Date(entry.time).getTime();
-  if (Number.isNaN(observed)) {
-    return clock;
+  return `${clock} · ${formatRadarFrameAgeNl(entry.time, now)}`;
+}
+
+/**
+ * Extra-short clock for the narrowest phones (≤375 px): "15:40 · −14 min"
+ * (Unicode minus), "15:52 · nu" or "16:05 · +25 min". Only used below 376 px;
+ * the accessible text keeps the full «min geleden» wording.
+ */
+export function formatTimelineLabelCompactShort(
+  entry: RadarTimelineEntry,
+  now: Date = new Date(),
+): string {
+  const clock = formatAmsterdamClock(entry.time);
+  if (entry.phase === "forecast") {
+    return `${clock} · +${entry.leadMinutes ?? 0} min`;
   }
-  const ageMinutes = Math.floor(Math.max(0, now.getTime() - observed) / 60_000);
-  return ageMinutes < 5 ? `${clock} · nu` : `${clock} · \u2212${ageMinutes} min`;
+  const ageMinutes = radarFrameAgeMinutes(entry.time, now);
+  if (ageMinutes < 5) {
+    return `${clock} · nu`;
+  }
+  return `${clock} · −${ageMinutes} min`;
 }
 
 /** Accessible valuetext for the timeline slider. */
