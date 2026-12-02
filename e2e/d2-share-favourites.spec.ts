@@ -116,7 +116,7 @@ test.describe("D2: deelbare link", () => {
 
     // «Deel link» zet precies deze URL op het klembord.
     await page.getByTestId("share-link").click();
-    await expect(page.getByTestId("share-status")).toHaveText("Link gekopieerd");
+    await expect(page.getByTestId("share-status")).toHaveText(/✓\s*Link gekopieerd/);
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     const copiedUrl = new URL(copied);
     expect(copiedUrl.origin).toBe(new URL(page.url()).origin);
@@ -437,6 +437,16 @@ test.describe("D2: favorieten", () => {
     await page.getByTestId("favorite-toggle").click();
     await expect(page.getByTestId("favorite-toggle")).toHaveAttribute("aria-pressed", "true");
   });
+
+  test("een lege favorietenlijst toont een korte uitleg", async ({ page }) => {
+    await openApp(page, AMSTERDAM_URL);
+    await openFavorites(page);
+    await expect(page.getByTestId("favorites-list")).toBeVisible();
+    await expect(page.getByTestId("favorites-empty")).toHaveText(
+      "Nog geen favorieten. Kies een plek en tik op de ster.",
+    );
+    await expect(page.getByTestId("favorite-item")).toHaveCount(0);
+  });
 });
 
 test.describe("D2: samengeklapte mobiele balk", () => {
@@ -464,9 +474,15 @@ test.describe("D2: samengeklapte mobiele balk", () => {
 
     await star.click();
     await expect(star).toHaveAttribute("aria-pressed", "true");
+    const heightBeforeShare = (await bar.boundingBox())!.height;
     await share.click();
-    await expect(page.getByTestId("share-status")).toHaveText("Link gekopieerd");
+    await expect(page.getByTestId("share-status")).toHaveText(/✓\s*Link gekopieerd/);
+    const heightAfterShare = (await bar.boundingBox())!.height;
+    expect(heightAfterShare).toBeLessThanOrEqual(heightBeforeShare + 1);
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     expect(new URL(copied).searchParams.get("naam")).toBe("Amsterdam");
+    // De toast verdwijnt na ongeveer 3 seconden, zonder de balk te veranderen.
+    await expect(page.getByTestId("share-status")).toHaveCount(0, { timeout: 4500 });
+    expect((await bar.boundingBox())!.height).toBeLessThanOrEqual(heightBeforeShare + 1);
   });
 });
