@@ -66,7 +66,13 @@ function buildEnsembleFromDaily(daily: ReturnType<typeof buildDailyFromSwitch>) 
       temperatureHigh: day.temperatureMax + 3,
       precipitationChance: day.precipitationSum > 0 ? 80 : 25,
       precipitationLow: 0,
-      precipitationHigh: day.precipitationSum > 0 ? day.precipitationSum + 2 : 0.4,
+      // Wettest day: high bound below the main 4.8 mm so e2e can check widening.
+      precipitationHigh:
+        day.precipitationSum === 4.8
+          ? 3
+          : day.precipitationSum > 0
+            ? day.precipitationSum + 2
+            : 0.4,
     })),
     source: {
       provider: "open-meteo" as const,

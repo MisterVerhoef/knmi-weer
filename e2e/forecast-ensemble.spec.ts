@@ -9,7 +9,7 @@ import {
 } from "./helpers/weather-mocks";
 
 const SPREAD_LABEL =
-  "De grijze spreiding laat zien hoe warmer, kouder, natter of droger het ook kan worden. Die komt van het grovere ECMWF-ensemble, niet van het korte-termijnmodel.";
+  "De grijze spreiding laat zien hoe warmer, kouder, natter of droger het ook kan worden. Die komt uit tientallen varianten van het grovere model.";
 
 async function openForecast(
   page: import("@playwright/test").Page,
@@ -52,7 +52,7 @@ test.describe("C4 ensemble-spreiding", () => {
     const spread = scope.getByTestId(`forecast-day-spread-${firstDay!.date}`);
     await expect(spread).toBeVisible();
     const spreadText = scope.getByTestId(`forecast-day-spread-text-${firstDay!.date}`);
-    await expect(spreadText).toContainText("kan");
+    await expect(spreadText).toContainText("regen");
     await expect(spreadText).toContainText("%");
     await expect(spreadText).toContainText("mm");
 
@@ -62,6 +62,21 @@ test.describe("C4 ensemble-spreiding", () => {
     await expect(source.getByRole("link", { name: "ensemble" })).toBeVisible();
 
     expect(ensembleClientHits, "geen client-calls naar de Ensemble API").toEqual([]);
+  });
+
+  test("de spreiding dekt de getoonde neerslag, ook als het ensemble lager uitkomt", async ({
+    page,
+  }) => {
+    const { scope } = await openForecast(page);
+    const wettest = mockForecast.daily.find((day) => day.precipitationSum === 4.8);
+    expect(wettest).toBeTruthy();
+    const rawSpread = mockForecast.ensemble.days.find((day) => day.date === wettest!.date);
+    expect(rawSpread?.precipitationHigh).toBeLessThan(4.8);
+
+    const spreadText = scope.getByTestId(`forecast-day-spread-text-${wettest!.date}`);
+    await spreadText.scrollIntoViewIfNeeded();
+    await expect(spreadText).toContainText("4,8 mm");
+    await expect(scope.getByTestId(`forecast-day-row-${wettest!.date}`)).toContainText("4,8 mm");
   });
 
   test("op 1280 en 375 blijft de spreiding op één regel, net als min/max en de windrichting", async ({
@@ -112,7 +127,7 @@ test.describe("C4 ensemble-spreiding", () => {
     expect(spreadBox.whiteSpace).toBe("nowrap");
     expect(spreadBox.lineRects).toBe(1);
     expect(spreadBox.scrollWidth).toBeLessThanOrEqual(spreadBox.clientWidth + 1);
-    expect(spreadBox.text).toMatch(/^kan -?\d+ tot -?\d+° · \d+ % · /);
+    expect(spreadBox.text).toMatch(/^-?\d+ tot -?\d+° · regen \d+ % · /);
   });
 
   test("zonder ensemble blijft de verwachting staan, zonder rode banner of spreiding", async ({

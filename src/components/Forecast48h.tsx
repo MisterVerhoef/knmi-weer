@@ -18,6 +18,7 @@ import {
   windDirectionToCompass,
 } from "@/lib/weather/format";
 import { formatEnsembleSpreadLineNl, ENSEMBLE_SPREAD_LABEL_NL } from "@/lib/ensemble/format";
+import { reconcileEnsembleDay } from "@/lib/ensemble/reconcile";
 import type { EnsembleDaySpread } from "@/lib/ensemble/types";
 import {
   MODEL_SWITCH_LABEL_NL,
@@ -30,7 +31,7 @@ import type {
   WeatherConditions,
   WeatherForecastResponse,
 } from "@/lib/weather/types";
-import { describeWeather } from "@/lib/weather/weather-code";
+import { describeWeather, resolveDailyWeatherCode } from "@/lib/weather/weather-code";
 
 import { ForecastChart } from "./ForecastChart";
 import { IconWindArrow, WeatherConditionIcon } from "./icons/WeatherIcons";
@@ -462,7 +463,13 @@ function DailyTableRow({
   spread?: EnsembleDaySpread;
   panelLayout?: boolean;
 }) {
-  const weather = describeWeather(day.weatherCode);
+  const weatherCode = resolveDailyWeatherCode(
+    day.weatherCode,
+    day.precipitationSum,
+    spread?.precipitationChance,
+  );
+  const weather = describeWeather(weatherCode);
+  const reconciledSpread = spread ? reconcileEnsembleDay(spread, day) : undefined;
   const precip = formatMmNl(day.precipitationSum);
   const hasRain = day.precipitationSum > 0;
   const calm = isWindstil(day.windSpeedMax);
@@ -471,7 +478,7 @@ function DailyTableRow({
   const windLabel = calm ? "Windstil" : `${bft} ${compass}`;
   const minmax = `${formatTempIntegerNl(day.temperatureMin)} / ${formatTempIntegerNl(day.temperatureMax)}`;
 
-  const spreadLine = spread ? formatEnsembleSpreadLineNl(spread) : null;
+  const spreadLine = reconciledSpread ? formatEnsembleSpreadLineNl(reconciledSpread) : null;
 
   return (
     <>

@@ -90,12 +90,22 @@ export function resolveWeatherCode(
 
 
 /**
+ * At or above this ensemble rain chance (percent), a dry-looking day icon
+ * (clear / partly-cloudy) is upgraded to showers: a high rain chance must
+ * not be paired with an unexplained sunny signal.
+ */
+export const DRY_ICON_MAX_RAIN_CHANCE_PCT = 50;
+
+/**
  * Daily icon from weather_code, upgraded when a "dry" code is paired with
- * significant precipitation (a wet day must not look sunny).
+ * significant precipitation (a wet day must not look sunny). When the
+ * ensemble rain chance is given and at least DRY_ICON_MAX_RAIN_CHANCE_PCT,
+ * a clear or partly-cloudy icon is upgraded to showers (80).
  */
 export function resolveDailyWeatherCode(
   weatherCode: number | null | undefined,
   precipitationSum: number,
+  precipitationChance?: number,
 ): number {
   const code =
     weatherCode !== null &&
@@ -120,6 +130,13 @@ export function resolveDailyWeatherCode(
   }
   if (precipitationSum >= 0.5) {
     return 51;
+  }
+  if (
+    precipitationChance !== undefined &&
+    precipitationChance >= DRY_ICON_MAX_RAIN_CHANCE_PCT &&
+    (icon === "clear" || icon === "partly-cloudy")
+  ) {
+    return 80;
   }
   return code;
 }

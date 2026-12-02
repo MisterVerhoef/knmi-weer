@@ -9,7 +9,11 @@ import {
 
 describe("ensemble format", () => {
   it("formats a compact temperature envelope in Dutch", () => {
-    expect(formatEnsembleTempSpreadNl(-1.3, 7.4)).toBe("kan -1 tot 7°");
+    expect(formatEnsembleTempSpreadNl(-1.3, 7.4)).toBe("-1 tot 7°");
+  });
+
+  it("never shows \"-0\" in a spread that rounds to zero", () => {
+    expect(formatEnsembleTempSpreadNl(-0.4, 11)).toBe("0 tot 11°");
   });
 
   it("omits precipitation when the chance and range are dry", () => {
@@ -21,11 +25,11 @@ describe("ensemble format", () => {
       precipitationChance: 0,
       precipitationLow: 0,
       precipitationHigh: 0,
-    })).toBe("kan -1 tot 7°");
+    })).toBe("-1 tot 7°");
   });
 
   it("shows chance and range when members disagree about rain", () => {
-    expect(formatEnsemblePrecipSpreadNl(31.3, 0, 0.24)).toBe("31 % · 0,0–0,2 mm");
+    expect(formatEnsemblePrecipSpreadNl(31.3, 0, 0.24)).toBe("regen 31 % · tot 0,2 mm");
   });
 
   it("joins temperature and precipitation on one line", () => {
@@ -38,12 +42,11 @@ describe("ensemble format", () => {
         precipitationLow: 2.7,
         precipitationHigh: 11.2,
       }),
-    ).toBe("kan 5 tot 9° · 100 % · 2,7–11,2 mm");
+    ).toBe("5 tot 9° · regen 100 % · 2,7–11,2 mm");
   });
 
   it("explains the spread in plain Dutch, without model jargon", () => {
-    expect(ENSEMBLE_SPREAD_LABEL_NL).toMatch(/grovere ECMWF-ensemble/);
-    expect(ENSEMBLE_SPREAD_LABEL_NL).toMatch(/korte-termijnmodel/);
-    expect(ENSEMBLE_SPREAD_LABEL_NL).not.toMatch(/HARMONIE|IFS|0,25|percentiel/i);
+    expect(ENSEMBLE_SPREAD_LABEL_NL).toMatch(/tientallen varianten van het grovere model/);
+    expect(ENSEMBLE_SPREAD_LABEL_NL).not.toMatch(/HARMONIE|IFS|0,25|percentiel|ECMWF-ensemble|korte-termijnmodel/i);
   });
 });

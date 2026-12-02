@@ -73,11 +73,15 @@ export function formatNumberNl(
 }
 
 export function formatIntegerNl(value: number): string {
-  return nlNumber.format(Math.round(value));
+  const rounded = Math.round(value);
+  // Math.round(-0.4) is -0, which Intl prints as "-0"; normalize to 0.
+  return nlNumber.format(rounded === 0 ? 0 : rounded);
 }
 
 export function formatOneDecimalNl(value: number): string {
-  return nlOneDecimal.format(roundToOneDecimal(value));
+  const rounded = roundToOneDecimal(value);
+  // Same -0 guard as formatIntegerNl, so "-0,0" can never appear.
+  return nlOneDecimal.format(rounded === 0 ? 0 : rounded);
 }
 
 export function formatMmNl(mm: number): string {

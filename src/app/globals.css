@@ -1763,8 +1763,10 @@ body {
   color: var(--muted);
 }
 
+/* C4: rem-based size so the spread line never drops below 12px when the
+   table itself is 0.75rem (mobile sheet at 375). */
 [data-testid="forecast-48h"] .forecast-day-spread {
-  font-size: 0.75em;
+  font-size: 0.75rem;
 }
 
 @media (max-width: 639px) {
