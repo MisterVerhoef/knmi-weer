@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { geometryContains, isWarningGeometry } from "@/lib/warnings/geometry";
 import type { WarningGeometry } from "@/lib/warnings/types";
 
-import noordHollandArea from "./noord-holland-area.json";
+import noordHollandArea from "../../../e2e/fixtures/noord-holland-area.json";
 
 const geometry = noordHollandArea as WarningGeometry;
 
