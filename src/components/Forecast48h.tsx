@@ -265,8 +265,8 @@ function ForecastDesktopTable({
                   <th scope="col" className="py-2 font-medium">
                     Temp.
                   </th>
-                  <th scope="col" className="py-2 font-medium">
-                    Regen
+                  <th scope="col" className="forecast-precip-col py-2 font-medium">
+                    Neerslag
                   </th>
                   <th scope="col" className="py-2 font-medium">
                     Wind

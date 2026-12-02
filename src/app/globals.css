@@ -1325,50 +1325,44 @@ body {
   border-width: 0;
 }
 /*
- * "Verwachting (model)" grid labels (A5): deliberately unlike the station
- * chips — no background or border, just muted italic text with a light white
- * halo for legibility over the basemap, plus a small faded pictogram — so
- * model values are never mistaken for KNMI measurements. Not interactive.
+ * "Verwachting (model)" grid labels (A5): a compact, slightly translucent
+ * pill in the UI theme colours, so the icon + "9°" stays legible over the
+ * light basemap, blue radar rain and the yellow warning hatch in light and
+ * dark mode alike (foreground on card is ~13:1, and 85% opacity keeps the
+ * composited pill well above 4.5:1 even over the hatch). Deliberately
+ * subtler than the solid station chips — no border, italic text, soft
+ * shadow — so model values are never mistaken for KNMI measurements.
+ * Not interactive.
  */
 .maplibregl-map .maplibregl-marker.model-grid-label {
-  padding: 0;
+  padding: 1px 6px;
   border: none;
-  background: transparent;
-  /* Fixed dark slate on a fixed white halo: readable on the light basemap
-     and over the radar colours, still lighter than the station chips. */
-  color: #3d4654;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 85%, transparent);
+  color: var(--foreground);
   font-size: 12px;
   font-style: italic;
   font-weight: 600;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
-  text-shadow:
-    0 0 3px #fff,
-    0 0 3px #fff,
-    0 0 1px #fff,
-    0 1px 2px rgb(255 255 255 / 90%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
   white-space: nowrap;
   pointer-events: none;
   user-select: none;
 }
 
 .model-grid-label {
-  padding: 0;
+  padding: 1px 6px;
   border: none;
-  background: transparent;
-  /* Fixed dark slate on a fixed white halo: readable on the light basemap
-     and over the radar colours, still lighter than the station chips. */
-  color: #3d4654;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--card) 85%, transparent);
+  color: var(--foreground);
   font-size: 12px;
   font-style: italic;
   font-weight: 600;
   line-height: 16px;
   font-variant-numeric: tabular-nums;
-  text-shadow:
-    0 0 3px #fff,
-    0 0 3px #fff,
-    0 0 1px #fff,
-    0 1px 2px rgb(255 255 255 / 90%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 10%);
   white-space: nowrap;
   pointer-events: none;
   user-select: none;
@@ -1777,6 +1771,17 @@ body {
 [data-testid="forecast-48h"] .forecast-day-precip {
   white-space: nowrap;
   overflow: visible;
+}
+
+/* D1: de neerslagkolomkop («Neerslag») moet in de panel-layout op 375 en 1280
+   op één regel passen. Iets strakkere letterspatiëring dan de tracking-wide
+   van de thead houdt de kop binnen de 16%-kolom; de side-panel-scoped selector
+   is nodig omdat de th-regel hierboven (white-space: normal) anders wint. */
+.weather-side-panel [data-testid="forecast-table"] .forecast-precip-col,
+[data-testid="forecast-48h"] .forecast-precip-col {
+  white-space: nowrap;
+  overflow: visible;
+  letter-spacing: 0.01em;
 }
 
 /* C4: ensemble spread stays on one muted line under each day row. */

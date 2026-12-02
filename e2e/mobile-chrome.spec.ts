@@ -78,7 +78,7 @@ test.describe("mobile radar bar (390 px)", () => {
     }
   });
 
-  test("model grid is coarser, 12 px and borderless text on mobile", async ({ page }) => {
+  test("model grid is coarser, 12 px translucent pill labels on mobile", async ({ page }) => {
     await openAmsterdamOnMap(page);
     await page.getByTestId("model-layer-toggle").click();
     const visible = page.locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)');
@@ -100,9 +100,10 @@ test.describe("mobile radar bar (390 px)", () => {
     // Full grid at this zoom is ~36 px apart; every second point doubles that.
     expect(nearest).toBeGreaterThanOrEqual(55);
     await expect(visible.first()).toHaveCSS("font-size", "12px");
-    // Plain text with a halo, not a chip: no border, no background.
+    // Compact translucent pill, not a solid chip: no border, 85% card background.
     await expect(visible.first()).toHaveCSS("border-top-style", "none");
-    await expect(visible.first()).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(visible.first()).toHaveCSS("background-color", "color(srgb 1 1 1 / 0.85)");
+    await expect(visible.first()).toHaveCSS("border-top-left-radius", "999px");
     // Rotterdam's grid point sits on the place name: skipped on mobile.
     await expect(page.locator('[data-testid="model-grid-label"][data-point-id="51.90_4.50"]')).toHaveCount(0);
   });

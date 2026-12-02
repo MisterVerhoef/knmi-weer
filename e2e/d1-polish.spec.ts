@@ -175,6 +175,20 @@ test.describe("D1 polish", () => {
     expect(rightGapAfter).toBeLessThan(24);
   });
 
+  test("de kolomkop boven neerslag is Neerslag, geen Regen", async ({ page }, testInfo) => {
+    if (testInfo.project.name === "mobile-chrome") {
+      await page.setViewportSize({ width: 375, height: 812 });
+    }
+    await openAmsterdamOnMap(page);
+    await ensureWeatherDetailsVisible(page);
+    const scope = visibleWeatherScope(page);
+    const head = scope.getByTestId("forecast-table").locator("thead");
+    const precipHeader = head.locator("th").filter({ hasText: /^(neerslag|regen)$/i });
+    await expect(precipHeader).toHaveCount(1);
+    await expect(precipHeader).toHaveText("Neerslag");
+    await expect(head).not.toContainText(/regen/i);
+  });
+
   test("toelichting gebruikt geen restjargon", async ({ page }) => {
     await openAmsterdamOnMap(page);
     await ensureWeatherDetailsVisible(page);

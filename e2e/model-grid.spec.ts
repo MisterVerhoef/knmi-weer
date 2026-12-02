@@ -139,10 +139,12 @@ test.describe("Verwachting (model) layer", () => {
     expect(overLand).toBeGreaterThanOrEqual(test.info().project.name === "mobile-chrome" ? 4 : 5);
     const label = page.locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)').first();
     await expect(label).toHaveCSS("font-size", "12px");
-    // Dark-slate, borderless text with a white halo — not a station chip.
-    await expect(label).toHaveCSS("color", "rgb(61, 70, 84)");
+    // Compact translucent theme pill with theme text — not a solid station chip.
+    await expect(label).toHaveCSS("color", "rgb(26, 35, 50)");
+    await expect(label).toHaveCSS("font-style", "italic");
     await expect(label).toHaveCSS("border-top-style", "none");
-    await expect(label).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(label).toHaveCSS("background-color", "color(srgb 1 1 1 / 0.85)");
+    await expect(label).toHaveCSS("border-top-left-radius", "999px");
     const icon = label.locator(".model-grid-label__icon svg");
     await expect(icon).toHaveCSS("width", "12px");
     await expect(page.locator(".station-marker--dimmed").first()).toBeAttached();
