@@ -102,10 +102,45 @@ export const DRY_ICON_MAX_RAIN_CHANCE_PCT = 50;
  * ensemble rain chance is given and at least DRY_ICON_MAX_RAIN_CHANCE_PCT,
  * a clear or partly-cloudy icon is upgraded to showers (80).
  */
+/**
+ * When it is freezing and the code is liquid precipitation (rain, drizzle,
+ * showers), use the matching snow code so the icon is snow, not the dotted
+ * rain-shower glyph that can read as snow anyway.
+ */
+export function weatherCodeForFrost(
+  code: number,
+  temperatureC?: number | null,
+): number {
+  if (temperatureC === null || temperatureC === undefined || !Number.isFinite(temperatureC)) {
+    return code;
+  }
+  if (temperatureC > 0) {
+    return code;
+  }
+  const icon = codeToIcon(code);
+  if (icon !== "drizzle" && icon !== "rain" && icon !== "showers") {
+    return code;
+  }
+  if (code === 82) {
+    return 86;
+  }
+  if (code === 80 || code === 81) {
+    return 85;
+  }
+  if (code === 65 || code === 67) {
+    return 75;
+  }
+  if (code === 63 || code === 66) {
+    return 73;
+  }
+  return 71;
+}
+
 export function resolveDailyWeatherCode(
   weatherCode: number | null | undefined,
   precipitationSum: number,
   precipitationChance?: number,
+  temperatureMax?: number | null,
 ): number {
   const code =
     weatherCode !== null &&
@@ -119,26 +154,23 @@ export function resolveDailyWeatherCode(
     icon === "partly-cloudy" ||
     icon === "cloudy" ||
     icon === "fog";
-  if (!dry) {
-    return code;
+  let resolved = code;
+  if (dry) {
+    if (precipitationSum >= 2) {
+      resolved = 63;
+    } else if (precipitationSum >= 1) {
+      resolved = 61;
+    } else if (precipitationSum >= 0.5) {
+      resolved = 51;
+    } else if (
+      precipitationChance !== undefined &&
+      precipitationChance >= DRY_ICON_MAX_RAIN_CHANCE_PCT &&
+      (icon === "clear" || icon === "partly-cloudy")
+    ) {
+      resolved = 80;
+    }
   }
-  if (precipitationSum >= 2) {
-    return 63;
-  }
-  if (precipitationSum >= 1) {
-    return 61;
-  }
-  if (precipitationSum >= 0.5) {
-    return 51;
-  }
-  if (
-    precipitationChance !== undefined &&
-    precipitationChance >= DRY_ICON_MAX_RAIN_CHANCE_PCT &&
-    (icon === "clear" || icon === "partly-cloudy")
-  ) {
-    return 80;
-  }
-  return code;
+  return weatherCodeForFrost(resolved, temperatureMax);
 }
 
 export function describeWeather(code: number): WeatherDescription {

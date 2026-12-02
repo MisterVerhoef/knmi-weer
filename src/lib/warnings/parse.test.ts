@@ -76,6 +76,7 @@ describe("parseWarningSnapshot", () => {
       headline: "Code geel voor windstoten",
       description: "Vanavond zware windstoten.",
       detailedDescription: "In het noordwesten tot 90 km/u.",
+      issuedAt: "2026-12-01T16:00:00Z",
     });
     expect(warning?.parts).toHaveLength(1);
     expect(warning?.parts[0]).toMatchObject({

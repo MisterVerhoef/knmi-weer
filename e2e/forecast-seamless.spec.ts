@@ -7,7 +7,7 @@ import {
   visibleWeatherScope,
 } from "./helpers/weather-mocks";
 
-const SWITCH_LABEL = "Vanaf hier: ECMWF-model, grover dan de uren hierboven";
+const SWITCH_LABEL = "Vanaf hier: grover model dan de uren hierboven";
 
 async function openForecast(page: import("@playwright/test").Page) {
   const longRangeHits: string[] = [];

@@ -96,7 +96,7 @@ export function modelGridLabel(temperatureC: number): string {
 
 /**
  * Screen-reader / caption summary, e.g.
- * "Verwachting (model) voor 13:00: 2° tot 9° in Nederland (HARMONIE, Open-Meteo)."
+ * "Verwachting (model) voor 13:00: 2° tot 9° in Nederland (Open-Meteo)."
  */
 export function modelGridSummary(values: ModelGridValue[], validTime: string): string {
   const clock = formatAmsterdamClock(validTime);
@@ -113,7 +113,7 @@ export function modelGridSummary(values: ModelGridValue[], validTime: string): s
     modelGridLabel(min) === modelGridLabel(max)
       ? modelGridLabel(min)
       : `${modelGridLabel(min)} tot ${modelGridLabel(max)}`;
-  return `Verwachting (model) voor ${clock}: ${range} in Nederland (HARMONIE, Open-Meteo).`;
+  return `Verwachting (model) voor ${clock}: ${range} in Nederland (Open-Meteo).`;
 }
 
 /** Narrow an unknown JSON body to a ModelGridResponse (client side). */

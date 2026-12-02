@@ -44,7 +44,7 @@ export function ModelLayerToggle({
         ? "Verwachting (model) tijdelijk niet beschikbaar"
         : zoomHidden
           ? MODEL_GRID_ZOOM_HINT
-          : "HARMONIE-uurwaarde · geen meting";
+          : "Uurwaarde van het model · geen meting";
   return (
     <div
       className={`model-layer flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${mapFirst ? "model-layer--map-first" : ""}`}

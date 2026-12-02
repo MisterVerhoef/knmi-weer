@@ -100,10 +100,13 @@ export function layoutStationMarkers(
 ): Map<string, MarkerPlacement> {
   const padding = options.padding ?? 3;
   const gap = options.gap ?? 4;
+  // Keep a wider berth around basemap names than between two chips, so a
+  // "9°" marker does not sit on "Purmerend".
+  const softPadding = padding + 6;
   const placed: Box[] = [];
   const result = new Map<string, MarkerPlacement>();
   const blocked = obstacles.map((box) => inflate(box, padding));
-  const softBlocked = (options.softObstacles ?? []).map((box) => inflate(box, padding));
+  const softBlocked = (options.softObstacles ?? []).map((box) => inflate(box, softPadding));
 
   const ordered = [...items].sort((a, b) => {
     if (Boolean(a.pinned) !== Boolean(b.pinned)) {

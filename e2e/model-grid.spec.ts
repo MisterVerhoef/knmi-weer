@@ -93,8 +93,9 @@ test.describe("Verwachting (model) layer", () => {
       .poll(() => page.getByTestId("model-layer-toggle-label").innerText())
       .toMatch(/^Verwachting \(model\) \d{2}:\d{2}$/);
     await expect(page.getByTestId("model-grid-label").first()).toBeAttached({ timeout: 10_000 });
-    await expect(page.getByTestId("model-layer-caption")).toContainText("HARMONIE");
-    await expect(page.getByTestId("model-layer-caption")).toContainText("geen meting");
+    await expect(page.getByTestId("model-layer-caption")).toContainText(
+      "Uurwaarde van het model · geen meting",
+    );
     await expect(page.getByTestId("model-layer-summary")).toContainText(
       /Verwachting \(model\) voor \d{2}:\d{2}: .*° tot .*° in Nederland/,
     );
@@ -133,14 +134,17 @@ test.describe("Verwachting (model) layer", () => {
           .map((id) => id.split("_").map(Number))
           .filter(([lat, lon]) => lat >= 51.9 && lat <= 52.7 && lon >= 4.5 && lon <= 6.0).length,
       );
-    // Mobile shows every second grid point (and skips big place names).
-    expect(overLand).toBeGreaterThanOrEqual(test.info().project.name === "mobile-chrome" ? 4 : 6);
+    // Every viewport skips labels on major place names (e.g. Purmerend);
+    // mobile also thins to every second grid point.
+    expect(overLand).toBeGreaterThanOrEqual(test.info().project.name === "mobile-chrome" ? 4 : 5);
     const label = page.locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)').first();
     await expect(label).toHaveCSS("font-size", "12px");
-    // Dark-slate, borderless text with a white halo — not a station chip.
-    await expect(label).toHaveCSS("color", "rgb(61, 70, 84)");
+    // Compact translucent theme pill with theme text — not a solid station chip.
+    await expect(label).toHaveCSS("color", "rgb(26, 35, 50)");
+    await expect(label).toHaveCSS("font-style", "italic");
     await expect(label).toHaveCSS("border-top-style", "none");
-    await expect(label).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await expect(label).toHaveCSS("background-color", "color(srgb 1 1 1 / 0.85)");
+    await expect(label).toHaveCSS("border-top-left-radius", "999px");
     const icon = label.locator(".model-grid-label__icon svg");
     await expect(icon).toHaveCSS("width", "12px");
     await expect(page.locator(".station-marker--dimmed").first()).toBeAttached();

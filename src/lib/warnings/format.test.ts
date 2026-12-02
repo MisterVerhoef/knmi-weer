@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatWarningPeriodNl, warningColorLabelNl, warningTypeLabelNl } from "./format";
+import { formatWarningIssuedNl, formatWarningPeriodNl, warningColorLabelNl, warningTypeLabelNl } from "./format";
 
 describe("formatWarningPeriodNl", () => {
   it("uses a single date when onset and expiry share a calendar day in Amsterdam", () => {
@@ -14,6 +14,17 @@ describe("formatWarningPeriodNl", () => {
     expect(formatWarningPeriodNl("2026-12-01T17:00:00Z", "2026-12-02T05:00:00Z")).toMatch(
       /di 1 dec 18:00 – wo 2 dec 06:00/i,
     );
+  });
+});
+
+describe("formatWarningIssuedNl", () => {
+  it("shows the Amsterdam clock, e.g. uitgegeven 17:00", () => {
+    // 16:00Z on 1 Dec 2026 is 17:00 CET.
+    expect(formatWarningIssuedNl("2026-12-01T16:00:00Z")).toBe("uitgegeven 17:00");
+  });
+
+  it("returns null for an unreadable timestamp", () => {
+    expect(formatWarningIssuedNl("niet-een-datum")).toBeNull();
   });
 });
 

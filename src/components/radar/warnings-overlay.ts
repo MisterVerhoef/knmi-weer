@@ -1,6 +1,12 @@
 import type { GeoJSONSource, Map as MaplibreMap } from "maplibre-gl";
 
 import { WARNING_COLORS } from "@/lib/warnings/constants";
+import {
+  buildWarningHatchImageData,
+  warningHatchKey,
+  warningHatchSpecForWidth,
+  type WarningHatchSpec,
+} from "@/lib/warnings/hatch";
 import type { WarningView } from "@/lib/warnings/types";
 
 export const WARNINGS_SOURCE_ID = "knmi-warnings";
@@ -17,47 +23,29 @@ const WARNING_HATCH_IMAGE_IDS = {
 /** Solid border width for the warning outline. */
 const WARNING_LINE_WIDTH = 3.5;
 
-function hexToRgb(hex: string): [number, number, number] {
-  const value = Number.parseInt(hex.replace("#", ""), 16);
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+function viewportWidth(): number {
+  return typeof window !== "undefined" ? window.innerWidth : 1280;
 }
 
-/**
- * Diagonal stripes in the warning colour with transparent gaps, so radar
- * cells underneath stay visible and unshifted (a solid tint over purple
- * radar would read as code oranje).
- */
-function buildHatchImageData(hex: string): { width: number; height: number; data: Uint8ClampedArray } {
-  const size = 12;
-  const stripe = 4;
-  const [r, g, b] = hexToRgb(hex);
-  const data = new Uint8ClampedArray(size * size * 4);
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      const i = (y * size + x) * 4;
-      if ((x + y) % size < stripe) {
-        data[i] = r;
-        data[i + 1] = g;
-        data[i + 2] = b;
-        data[i + 3] = 255;
-      }
-    }
-  }
-  return { width: size, height: size, data };
-}
+let loadedHatchKey: string | null = null;
 
-/** Register the hatch patterns; re-add after a style reload wiped them. */
-function ensureWarningHatchImages(map: MaplibreMap): void {
+/** Register the hatch patterns; re-add after a style reload or density change. */
+function ensureWarningHatchImages(map: MaplibreMap, spec: WarningHatchSpec): void {
+  const key = warningHatchKey(spec);
   for (const [color, hex] of Object.entries(WARNING_COLORS) as [keyof typeof WARNING_COLORS, string][]) {
     const imageId = WARNING_HATCH_IMAGE_IDS[color];
     try {
+      if (loadedHatchKey !== key && map.hasImage(imageId)) {
+        map.removeImage(imageId);
+      }
       if (!map.hasImage(imageId)) {
-        map.addImage(imageId, buildHatchImageData(hex));
+        map.addImage(imageId, buildWarningHatchImageData(hex, spec));
       }
     } catch {
       // Style not ready; syncWarningOverlay is retried on load / styledata.
     }
   }
+  loadedHatchKey = key;
 }
 
 export function warningsToFeatureCollection(warnings: WarningView[]): GeoJSON.FeatureCollection {
@@ -91,12 +79,16 @@ export function syncWarningOverlay(map: MaplibreMap, warnings: WarningView[]): v
   } else {
     map.addSource(WARNINGS_SOURCE_ID, { type: "geojson", data });
   }
-  ensureWarningHatchImages(map);
-  // Re-create the layers so a style from an older paint (solid 0.45 fill,
-  // 2px line) is fully replaced instead of keeping stale paint properties.
+  // Drop the fill before swapping hatch images (MapLibre will not replace a
+  // pattern that is still in use). Airier stripes on 375 keep place names
+  // and chips readable.
   if (map.getLayer(WARNINGS_FILL_LAYER_ID)) {
     map.removeLayer(WARNINGS_FILL_LAYER_ID);
   }
+  if (map.getLayer(WARNINGS_LINE_LAYER_ID)) {
+    map.removeLayer(WARNINGS_LINE_LAYER_ID);
+  }
+  ensureWarningHatchImages(map, warningHatchSpecForWidth(viewportWidth()));
   map.addLayer({
     id: WARNINGS_FILL_LAYER_ID,
     type: "fill",
@@ -115,9 +107,6 @@ export function syncWarningOverlay(map: MaplibreMap, warnings: WarningView[]): v
       ],
     },
   });
-  if (map.getLayer(WARNINGS_LINE_LAYER_ID)) {
-    map.removeLayer(WARNINGS_LINE_LAYER_ID);
-  }
   map.addLayer({
     id: WARNINGS_LINE_LAYER_ID,
     type: "line",

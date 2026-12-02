@@ -31,10 +31,10 @@ import type {
   WeatherConditions,
   WeatherForecastResponse,
 } from "@/lib/weather/types";
-import { describeWeather, resolveDailyWeatherCode } from "@/lib/weather/weather-code";
+import { describeWeather, resolveDailyWeatherCode, weatherCodeForFrost } from "@/lib/weather/weather-code";
 
 import { ForecastChart } from "./ForecastChart";
-import { IconWindArrow, WeatherConditionIcon } from "./icons/WeatherIcons";
+import { WeatherConditionIcon } from "./icons/WeatherIcons";
 
 type Forecast48hProps = {
   forecast: WeatherForecastResponse;
@@ -244,12 +244,12 @@ function ForecastDesktopTable({
           </caption>
           {panelLayout ? (
             <colgroup>
-              <col className="w-[17%]" />
-              <col className="w-[12%]" />
-              <col className="w-[14%]" />
               <col className="w-[16%]" />
+              <col className="w-[11%]" />
+              <col className="w-[13%]" />
+              <col className="w-[22%]" />
               <col className="w-[20%]" />
-              <col className="w-[21%]" />
+              <col className="w-[18%]" />
             </colgroup>
           ) : null}
           <thead>
@@ -265,8 +265,8 @@ function ForecastDesktopTable({
                   <th scope="col" className="py-2 font-medium">
                     Temp.
                   </th>
-                  <th scope="col" className="py-2 font-medium">
-                    Regen
+                  <th scope="col" className="forecast-precip-col py-2 font-medium">
+                    Neerslag
                   </th>
                   <th scope="col" className="py-2 font-medium">
                     Wind
@@ -378,14 +378,14 @@ function HourTableRow({
   hour: WeatherConditions;
   panelLayout?: boolean;
 }) {
-  const weather = describeWeather(hour.weatherCode);
+  const weather = describeWeather(weatherCodeForFrost(hour.weatherCode, hour.temperature2m));
   const precip = formatMmNl(hour.precipitation);
   const calm = isWindstil(hour.windSpeed10m);
   const bft = formatWindForceShortNl(hour.windSpeed10m);
   const bftLong = formatWindForceNl(hour.windSpeed10m);
   const compass = windDirectionToCompass(hour.windDirection10m);
   const hasRain = hour.precipitation > 0;
-
+  const windLabel = calm ? "Windstil" : `${bft} ${compass}`;
   const windTitle = calm ? "Windstil" : `${bftLong} · ${compass}`;
 
   return (
@@ -424,29 +424,13 @@ function HourTableRow({
         {precip}
       </td>
       <td className="py-2 pr-3">
-        {panelLayout ? (
-          <span className="forecast-panel-wind" title={windTitle}>
-            {calm ? null : (
-              <IconWindArrow
-                className="shrink-0 text-[var(--accent)]"
-                directionDeg={hour.windDirection10m}
-              />
-            )}
-            <span className="tabular-nums">{bft}</span>
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5">
-            {calm ? null : (
-              <IconWindArrow
-                className="shrink-0 text-[var(--accent)]"
-                directionDeg={hour.windDirection10m}
-              />
-            )}
-            <span className="tabular-nums">
-              {calm ? bftLong : `${bftLong} · ${compass}`}
-            </span>
-          </span>
-        )}
+        <span
+          className="forecast-row-wind inline-flex items-center gap-1 whitespace-nowrap tabular-nums"
+          title={windTitle}
+          data-testid="forecast-hour-wind"
+        >
+          <span>{panelLayout ? windLabel : calm ? bftLong : `${bftLong} · ${compass}`}</span>
+        </span>
       </td>
       <td className="forecast-cloud-col py-2 tabular-nums">{formatPercentNl(hour.cloudCover)}</td>
     </tr>
@@ -467,6 +451,7 @@ function DailyTableRow({
     day.weatherCode,
     day.precipitationSum,
     spread?.precipitationChance,
+    day.temperatureMax,
   );
   const weather = describeWeather(weatherCode);
   const reconciledSpread = spread ? reconcileEnsembleDay(spread, day) : undefined;
@@ -514,7 +499,7 @@ function DailyTableRow({
       </td>
       <td className="py-2 pr-3">
         <span
-          className="forecast-day-wind inline-flex items-center gap-1 whitespace-nowrap tabular-nums"
+          className="forecast-day-wind forecast-row-wind inline-flex items-center gap-1 whitespace-nowrap tabular-nums"
           title={calm ? "Windstil" : `${formatWindForceNl(day.windSpeedMax)} · ${compass}`}
           data-testid="forecast-day-wind"
         >
@@ -554,13 +539,14 @@ function HourCard({
   hour: WeatherConditions;
   compact?: boolean;
 }) {
-  const weather = describeWeather(hour.weatherCode);
+  const weather = describeWeather(weatherCodeForFrost(hour.weatherCode, hour.temperature2m));
   const precip = formatMmNl(hour.precipitation);
   const hasRain = hour.precipitation > 0;
   const calm = isWindstil(hour.windSpeed10m);
+  const compass = windDirectionToCompass(hour.windDirection10m);
   const windLabel = calm
     ? "Windstil"
-    : `${formatWindForceNl(hour.windSpeed10m)} · ${windDirectionToCompass(hour.windDirection10m)}`;
+    : `${formatWindForceShortNl(hour.windSpeed10m)} ${compass}`;
 
   return (
     <article
@@ -587,13 +573,7 @@ function HourCard({
         title={windLabel}
         data-testid="forecast-hour-card-wind"
       >
-        {calm ? null : (
-          <IconWindArrow
-            className="shrink-0 text-[var(--accent)]"
-            directionDeg={hour.windDirection10m}
-          />
-        )}
-        <span aria-hidden>{formatWindForceShortNl(hour.windSpeed10m)}</span>
+        <span aria-hidden>{windLabel}</span>
         <span className="sr-only">Wind {windLabel}</span>
       </p>
     </article>

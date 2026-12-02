@@ -49,6 +49,15 @@ export function formatWarningPeriodNl(onsetIso: string, expiresIso: string): str
   return `${formatDayTime(onset)} – ${formatDayTime(expires)}`;
 }
 
+/** Issue time in Europe/Amsterdam, e.g. "uitgegeven 15:12". */
+export function formatWarningIssuedNl(issuedIso: string): string | null {
+  const date = cleanDate(issuedIso);
+  if (!date) {
+    return null;
+  }
+  return `uitgegeven ${clockPart.format(date)}`;
+}
+
 export function warningColorLabelNl(color: WarningColor): string {
   return WARNING_COLOR_LABEL_NL[color];
 }

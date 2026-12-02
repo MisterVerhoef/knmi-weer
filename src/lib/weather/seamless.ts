@@ -12,7 +12,7 @@ import type { DailyForecast, WeatherConditions } from "./types";
  * 2.5-day (60-hour) horizon from the current model time.
  */
 export const MODEL_SWITCH_LABEL_NL =
-  "Vanaf hier: ECMWF-model, grover dan de uren hierboven";
+  "Vanaf hier: grover model dan de uren hierboven";
 
 export const FORECAST_SOURCE_LINE_NL = "Open-Meteo · KNMI · ECMWF · ensemble";
 

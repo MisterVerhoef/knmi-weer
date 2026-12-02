@@ -2,8 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import { boxesOverlap, layoutStationMarkers, type MarkerLayoutItem } from "./marker-layout";
 
-function item(id: string, x: number, y: number, priority = 1, pinned = false): MarkerLayoutItem {
-  return { id, x, y, width: 34, height: 22, priority, pinned };
+function item(
+  id: string,
+  x: number,
+  y: number,
+  priority = 1,
+  pinned = false,
+  size?: { width: number; height: number },
+): MarkerLayoutItem {
+  return {
+    id,
+    x,
+    y,
+    width: size?.width ?? 34,
+    height: size?.height ?? 22,
+    priority,
+    pinned,
+  };
 }
 
 function visibleBoxes(result: ReturnType<typeof layoutStationMarkers>) {
@@ -127,5 +142,14 @@ describe("layoutStationMarkers softObstacles", () => {
       { softObstacles: [cover] },
     );
     expect(result.get("other")?.visible).toBe(false);
+  });
+
+  it("moves a 9° chip fully off a Purmerend-sized place name", () => {
+    const name = { left: 160, top: 186, right: 260, bottom: 214 };
+    const chip = item("t9", 200, 200, 1, false, { width: 44, height: 22 });
+    const result = layoutStationMarkers([chip], [], { softObstacles: [name] });
+    const placement = result.get("t9")!;
+    expect(placement.visible).toBe(true);
+    expect(boxesOverlap(placement.box, name)).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Larger Dutch place names drawn in the (raster) basemap. The basemap labels
- * cannot be queried, so on narrow screens model labels that would land on one
- * of these names are skipped (see {@link labelHitsPlaceName}).
+ * cannot be queried, so model labels that would land on one of these names
+ * are skipped on every viewport (see {@link labelHitsPlaceName}).
  */
 export const MAJOR_PLACE_NAMES: ReadonlyArray<{ name: string; latitude: number; longitude: number }> = [
   { name: "Amsterdam", latitude: 52.37, longitude: 4.9 },
@@ -42,10 +42,18 @@ export const MAJOR_PLACE_NAMES: ReadonlyArray<{ name: string; latitude: number; 
 
 type Point = { x: number; y: number };
 
+/**
+ * Approximate on-screen size of a model temperature chip (icon + "9°"), used
+ * when testing whether it would cover a basemap place name.
+ */
+export const MODEL_LABEL_HIT_WIDTH_PX = 48;
+export const MODEL_LABEL_HIT_HEIGHT_PX = 22;
+
 /** Approximate on-screen box of a basemap place name (centred on the place). */
 export function placeNameScreenBox(name: string, at: Point) {
-  const halfWidth = name.length * 4.2 + 6;
-  return { left: at.x - halfWidth, right: at.x + halfWidth, top: at.y - 11, bottom: at.y + 11 };
+  // Generous enough that a nearby "9°" chip cannot sit on "Purmerend".
+  const halfWidth = name.length * 5 + 10;
+  return { left: at.x - halfWidth, right: at.x + halfWidth, top: at.y - 14, bottom: at.y + 14 };
 }
 
 /**
@@ -55,8 +63,8 @@ export function placeNameScreenBox(name: string, at: Point) {
 export function labelHitsPlaceName(
   labelAt: Point,
   places: ReadonlyArray<{ name: string; at: Point }>,
-  labelWidth = 30,
-  labelHeight = 20,
+  labelWidth = MODEL_LABEL_HIT_WIDTH_PX,
+  labelHeight = MODEL_LABEL_HIT_HEIGHT_PX,
 ): boolean {
   const label = {
     left: labelAt.x - labelWidth / 2,

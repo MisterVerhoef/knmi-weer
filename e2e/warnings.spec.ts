@@ -25,6 +25,7 @@ test.describe("KNMI waarschuwingen", () => {
     await expect(card.getByTestId("weather-warning-covers-location")).toContainText(
       "Geldt voor Amsterdam",
     );
+    await expect(card.getByTestId("weather-warning-issued")).toHaveText("uitgegeven 17:00");
   });
 
   test("blijft rustig als er geen waarschuwing is", async ({ page }) => {
