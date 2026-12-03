@@ -579,6 +579,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 0.75rem;
   padding: 1rem 1rem 0.5rem;
   border-bottom: 1px solid var(--border);
@@ -683,6 +684,16 @@ body {
   overflow: auto;
   overscroll-behavior: contain;
   padding: 0 1rem 1rem;
+}
+
+/* Theme control spans the sheet width so each option gets a wide touch target. */
+.weather-bottom-sheet__body [data-testid="theme-toggle"] {
+  display: flex;
+  width: 100%;
+}
+
+.weather-bottom-sheet__body [data-testid="theme-toggle"] > button {
+  flex: 1 1 0;
 }
 
 /* MapLibre container: inherit the app font; neutral background while tiles load.

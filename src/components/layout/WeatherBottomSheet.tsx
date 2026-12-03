@@ -10,6 +10,8 @@ import {
   type TransitionEvent as ReactTransitionEvent,
 } from "react";
 
+import { ThemeToggle } from "@/components/ThemeToggle";
+
 export type BottomSheetSnap = "peek" | "expanded";
 
 type WeatherBottomSheetProps = {
@@ -189,6 +191,9 @@ export function WeatherBottomSheet({
           <h2 id={headingId} className="sr-only">
             Weerdetails
           </h2>
+          <div className="pb-3">
+            <ThemeToggle />
+          </div>
           {children}
         </div>
       ) : null}
