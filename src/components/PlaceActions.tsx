@@ -3,7 +3,6 @@
 import { isFavorite, type FavoritePlace } from "@/lib/location/favorites";
 import type { ChosenLocation } from "@/lib/location/persist";
 
-import { ThemeToggle } from "./ThemeToggle";
 import { IconShare, IconStar } from "./icons/ChromeIcons";
 
 type Variant = "icon" | "labelled";
@@ -100,7 +99,6 @@ export function PlaceActions({
         variant="labelled"
       />
       <ShareLinkButton disabled={!location} onShare={onShare} variant="labelled" />
-      <ThemeToggle />
     </div>
   );
 }
