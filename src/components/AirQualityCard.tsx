@@ -208,6 +208,7 @@ function Pollutants({
         return (
           <li
             key={label}
+            title={band ? `${label}: ${band.label}` : undefined}
             className="rounded-lg border border-[var(--border)] bg-[var(--background)]/50 px-2 py-2"
           >
             <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-[var(--muted)]">
@@ -225,6 +226,11 @@ function Pollutants({
             <p className={`mt-0.5 text-sm font-medium tabular-nums ${stale ? "text-[var(--muted)]" : "text-[var(--foreground)]"}`}>
               {formatOneDecimalNl(value)}
               <span className="ml-1 text-xs font-normal text-[var(--muted)]">µg/m³</span>
+              {band ? (
+                <span className="sr-only" data-testid={`${testId}-${kind}-band`}>
+                  {`, ${band.label}`}
+                </span>
+              ) : null}
             </p>
           </li>
         );
