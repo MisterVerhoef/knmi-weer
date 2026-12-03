@@ -39,9 +39,9 @@ test.describe("D4: lucht en pollen", () => {
     await expect(card.getByTestId("air-model-values")).toContainText("NO₂");
 
     const measured = card.getByTestId("air-measured");
-    await expect(measured).toContainText("Gemeten · Utrecht-Kardinaal de Jongweg");
+    await expect(measured).toContainText("Gemeten · Amsterdam-Stadhouderskade");
     await expect(measured).toContainText("Meting Luchtmeetnet");
-    await expect(card.getByTestId("air-measured-subtitle")).toContainText(/^4 km · gemeten \d{2}:\d{2}$/);
+    await expect(card.getByTestId("air-measured-subtitle")).toContainText(/^1 km · gemeten \d{2}:\d{2}$/);
     await expect(card.getByTestId("air-measured-values")).toContainText("24,5");
 
     // Buiten het seizoen: geen pollenregel en geen valse alarmen.
@@ -55,6 +55,19 @@ test.describe("D4: lucht en pollen", () => {
     await expect(credit).toContainText("CAMS");
     await expect(credit).toContainText("RIVM/Luchtmeetnet");
     await noHorizontalOverflow(page);
+  });
+
+  test("dichtstbijzijnde station ver weg: afstand gemarkeerd, model en meting blijven zichtbaar", async ({ page }) => {
+    const card = await openWithAir(page, "far-station");
+    await card.scrollIntoViewIfNeeded();
+    const measured = card.getByTestId("air-measured");
+    await expect(measured).toContainText("Gemeten · Breukelen-A2");
+    await expect(card.getByTestId("air-measured-subtitle")).toContainText(
+      /^dichtstbijzijnde station op 18 km · gemeten \d{2}:\d{2}$/,
+    );
+    await expect(card.getByTestId("air-eaqi")).toContainText("Matig");
+    await expect(card.getByTestId("air-model-values")).toContainText("12,4");
+    await expect(card.getByTestId("air-measured-values")).toContainText("24,5");
   });
 
   test("pollen verschijnt alleen in het seizoen", async ({ page }) => {

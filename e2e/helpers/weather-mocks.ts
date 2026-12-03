@@ -685,6 +685,7 @@ export type AirMockVariant =
   | "pollen"
   | "stale"
   | "no-station"
+  | "far-station"
   | "measured-down"
   | "model-down"
   | "all-down"
@@ -713,7 +714,12 @@ export function mockAirResponse(variant: AirMockVariant = "ok") {
   }
   const measured = {
     status: variant === "stale" ? "stale" : "ok",
-    station: { id: "NL10636", name: "Utrecht-Kardinaal de Jongweg", distanceKm: 4.2 },
+    // The Amsterdam page resolves to a real nearby Amsterdam station; the
+    // "far-station" variant uses a farther one to flag the distance.
+    station:
+      variant === "far-station"
+        ? { id: "NL10641", name: "Breukelen-A2", distanceKm: 18.2 }
+        : { id: "NL49017", name: "Amsterdam-Stadhouderskade", distanceKm: 1.3 },
     time: hoursAgo(variant === "stale" ? 6 : 1),
     values: { pm25: 18, pm10: 24.5, no2: 21.2 },
   };

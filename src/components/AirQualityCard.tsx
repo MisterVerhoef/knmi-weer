@@ -2,12 +2,10 @@
 
 import { useEffect, useState } from "react";
 
+import { formatMeasuredStationSubtitle } from "@/lib/air/subtitle";
 import type { AirMeasured, AirModel, AirResponse, EaqiLevel } from "@/lib/air/types";
 import {
-  formatDistanceKmNl,
   formatIntegerNl,
-  formatMeasuredClock,
-  formatObservationAgeNl,
   formatOneDecimalNl,
 } from "@/lib/weather/format";
 
@@ -154,7 +152,6 @@ function MeasuredBlock({ measured }: { measured: AirMeasured }) {
     // Luchtmeetnet publishes hourly, so "1 uur geleden" is normal; only the
     // server's "stale" status (older than 3 h) is flagged.
     const stale = measured.status === "stale";
-    const age = stale ? formatObservationAgeNl(measured.time) : null;
     return (
       <div className="mt-5 border-t border-[var(--border)] pt-4" data-testid="air-measured">
         <div className="flex flex-wrap items-center gap-2">
@@ -167,9 +164,7 @@ function MeasuredBlock({ measured }: { measured: AirMeasured }) {
           className={`mt-1 text-xs ${stale ? "text-[var(--stale-fg)]" : "text-[var(--muted)]"}`}
           data-testid="air-measured-subtitle"
         >
-          {formatDistanceKmNl(measured.station.distanceKm)} ·{" "}
-          {formatMeasuredClock(measured.time)}
-          {stale ? ` · verouderd${age ? ` (${age})` : ""}` : ""}
+          {formatMeasuredStationSubtitle(measured.station.distanceKm, measured.time, stale)}
         </p>
         <Pollutants testId="air-measured-values" values={measured.values} />
       </div>

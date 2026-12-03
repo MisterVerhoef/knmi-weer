@@ -26,6 +26,8 @@ export const AIR_FETCH_TIMEOUT_MS = 8000;
 
 /** Beyond this distance a station says nothing about the user's location. */
 export const MAX_STATION_DISTANCE_KM = 30;
+/** Beyond this distance (but within MAX_STATION_DISTANCE_KM) the subtitle flags the station as far away. */
+export const FAR_STATION_DISTANCE_KM = 15;
 /** A measurement older than this is shown as stale. */
 export const MEASURED_STALE_AFTER_MS = 3 * 60 * 60 * 1000;
 /** A measurement older than this is not shown at all. */

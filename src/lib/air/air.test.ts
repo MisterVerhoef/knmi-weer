@@ -9,6 +9,7 @@ import {
   resetMeasuredCache,
   type LuchtmeetnetStation,
 } from "./luchtmeetnet";
+import { formatMeasuredStationSubtitle } from "./subtitle";
 import { createTtlCache } from "./ttl-cache";
 
 const NOW = new Date("2026-12-03T08:20:00Z"); // 09:20 Amsterdam
@@ -99,6 +100,36 @@ describe("nearestAirStation", () => {
   });
   it("bundled catalog finds a station in Utrecht", () => {
     expect(nearestAirStation(52.09, 5.12)?.station.name).toMatch(/Utrecht/);
+  });
+  it.each([
+    ["Amsterdam", 52.37, 4.9],
+    ["Utrecht", 52.09, 5.12],
+    ["Rotterdam", 51.92, 4.48],
+    ["Groningen", 53.22, 6.57],
+  ] as const)("bundled catalog resolves %s to a nearby station of that city", (_city, lat, lon) => {
+    const r = nearestAirStation(lat, lon);
+    expect(r).not.toBeNull();
+    expect(r!.station.name).toMatch(new RegExp(_city));
+    expect(r!.distanceKm).toBeLessThan(5);
+  });
+});
+
+describe("formatMeasuredStationSubtitle", () => {
+  const time = "2026-12-03T08:20:00+00:00"; // 09:20 Amsterdam
+  it("keeps the short form under the far threshold", () => {
+    expect(formatMeasuredStationSubtitle(1.3, time, false)).toBe("1 km · gemeten 09:20");
+    expect(formatMeasuredStationSubtitle(15, time, false)).toBe("15 km · gemeten 09:20");
+  });
+  it("flags the distance beyond the far threshold", () => {
+    expect(formatMeasuredStationSubtitle(18.2, time, false)).toBe(
+      "dichtstbijzijnde station op 18 km · gemeten 09:20",
+    );
+  });
+  it("keeps the stale flag for a far station", () => {
+    const later = new Date("2026-12-03T14:20:00Z");
+    expect(formatMeasuredStationSubtitle(18.2, time, true, later)).toMatch(
+      /^dichtstbijzijnde station op 18 km · gemeten 09:20 · verouderd \(/,
+    );
   });
 });
 
