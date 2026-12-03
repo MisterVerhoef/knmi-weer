@@ -20,7 +20,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --background: #0f1419;
     --foreground: #e8edf2;
     --muted: #9aa8b5;
@@ -38,6 +38,7 @@
     --warning-red: #E05656;
   }
 
+
   /* C1: in dark mode the translucent cloud-cover rgba steps fade into the
      dark legend panel (--card #1a2332). Paint a light, basemap-like underlay
      (#f4f6f8, the light-mode --background) beneath the legend gradient so the
@@ -45,10 +46,45 @@
      The ramp in cloudFillColor is unchanged and stays identical to the map
      cells; the swatch's existing 1px border separates the light scale from
      the dark panel. */
-  .cloud-cover-scale {
+  :root:not([data-theme="light"]) .cloud-cover-scale {
     background-color: #f4f6f8;
   }
 }
+
+:root[data-theme="dark"] {
+  --background: #0f1419;
+  --foreground: #e8edf2;
+  --muted: #9aa8b5;
+  --card: #1a2332;
+  --border: #2d3a4a;
+  --accent: #4da3d9;
+  --error-bg: #3a2228;
+  --error-border: #f1998f;
+  --error-fg: #ffe8e6;
+  --stale-fg: #e4b85c;
+  --radar-timeline-obs: #4da3d9;
+  --radar-timeline-forecast: #fbbf24;
+  --warning-yellow: #F6C51B;
+  --warning-orange: #F0923A;
+  --warning-red: #E05656;
+}
+
+
+  /* C1: in dark mode the translucent cloud-cover rgba steps fade into the
+     dark legend panel (--card #1a2332). Paint a light, basemap-like underlay
+     (#f4f6f8, the light-mode --background) beneath the legend gradient so the
+     0/25/50/75/100 steps composite exactly as they do on the light basemap.
+     The ramp in cloudFillColor is unchanged and stays identical to the map
+     cells; the swatch's existing 1px border separates the light scale from
+     the dark panel. */
+  :root[data-theme="dark"] .cloud-cover-scale {
+    background-color: #f4f6f8;
+  }
+
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
 
 body {
   color: var(--foreground);
@@ -731,21 +767,21 @@ body {
    solid fill, because MapLibre's own outline is box-shadow
    rgba(0,0,0,.1), which is invisible against the dark basemap. */
 @media (prefers-color-scheme: dark) {
-  .rain-radar-map--fullscreen .maplibregl-ctrl-group {
+  :root:not([data-theme="light"]) .rain-radar-map--fullscreen .maplibregl-ctrl-group {
     background: var(--card);
     border: 1px solid var(--border);
   }
 
-  .rain-radar-map--fullscreen .maplibregl-ctrl-group button {
+  :root:not([data-theme="light"]) .rain-radar-map--fullscreen .maplibregl-ctrl-group button {
     background: var(--card);
   }
 
-  .rain-radar-map--fullscreen .maplibregl-ctrl-group button + button {
+  :root:not([data-theme="light"]) .rain-radar-map--fullscreen .maplibregl-ctrl-group button + button {
     border-top-color: var(--border);
   }
 
-  .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon,
-  .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
+  :root:not([data-theme="light"]) .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon,
+:root:not([data-theme="light"]) .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
     background-image: none;
     background-color: currentColor;
     -webkit-mask-repeat: no-repeat;
@@ -756,23 +792,67 @@ body {
     mask-size: 100% 100%;
   }
 
-  .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon {
+  :root:not([data-theme="light"]) .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon {
     -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E");
     mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E");
   }
 
-  .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
+  :root:not([data-theme="light"]) .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
     -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
     mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
   }
 
   /* Keep the off-state 3D / recenter glyphs as light as the zoom icons
      (the --on rules further down keep winning on specificity). */
-  .rain-radar-map--fullscreen .maplibregl-ctrl-group .map-3d-control__button,
-  .rain-radar-map--fullscreen .maplibregl-ctrl-group .map-recenter-control__button {
+  :root:not([data-theme="light"]) .rain-radar-map--fullscreen .maplibregl-ctrl-group .map-3d-control__button,
+:root:not([data-theme="light"]) .rain-radar-map--fullscreen .maplibregl-ctrl-group .map-recenter-control__button {
     color: var(--foreground);
   }
 }
+
+
+  :root[data-theme="dark"] .rain-radar-map--fullscreen .maplibregl-ctrl-group {
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+
+  :root[data-theme="dark"] .rain-radar-map--fullscreen .maplibregl-ctrl-group button {
+    background: var(--card);
+  }
+
+  :root[data-theme="dark"] .rain-radar-map--fullscreen .maplibregl-ctrl-group button + button {
+    border-top-color: var(--border);
+  }
+
+  :root[data-theme="dark"] .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon,
+:root[data-theme="dark"] .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
+    background-image: none;
+    background-color: currentColor;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: 50%;
+    mask-position: 50%;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+  }
+
+  :root[data-theme="dark"] .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon {
+    -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E");
+  }
+
+  :root[data-theme="dark"] .rain-radar-map--fullscreen .maplibregl-ctrl-group button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon {
+    -webkit-mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E");
+  }
+
+  /* Keep the off-state 3D / recenter glyphs as light as the zoom icons
+     (the --on rules further down keep winning on specificity). */
+  :root[data-theme="dark"] .rain-radar-map--fullscreen .maplibregl-ctrl-group .map-3d-control__button,
+:root[data-theme="dark"] .rain-radar-map--fullscreen .maplibregl-ctrl-group .map-recenter-control__button {
+    color: var(--foreground);
+  }
+
 
 /* B1: "3D" toggle under the zoom buttons (same size and stack). */
 .maplibregl-ctrl-group .map-3d-control__button {

@@ -1,3 +1,4 @@
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { SiteFooter } from "@/components/SiteFooter";
 
 type WeatherSourceCreditsProps = {
@@ -12,6 +13,11 @@ export function WeatherSourceCredits({ compact }: WeatherSourceCreditsProps) {
 
   return (
     <div className={className} data-testid="weather-source-credits">
+      {compact ? (
+        <div className="mb-3 lg:hidden" data-testid="theme-toggle-mobile">
+          <ThemeToggle />
+        </div>
+      ) : null}
       <SiteFooter embedded />
     </div>
   );
