@@ -50,10 +50,7 @@ test.describe("D4: lucht en pollen", () => {
     await expect(card.getByTestId("air-attribution")).toContainText("Open-Meteo");
     await expect(card.getByTestId("air-attribution")).toContainText("CAMS");
     await expect(card.getByTestId("air-attribution")).toContainText("RIVM/Luchtmeetnet");
-    const credit = visibleWeatherScope(page).getByTestId("air-credit");
-    await expect(credit).toContainText("Open-Meteo");
-    await expect(credit).toContainText("CAMS");
-    await expect(credit).toContainText("RIVM/Luchtmeetnet");
+    await expect(visibleWeatherScope(page).getByTestId("air-credit")).toHaveCount(0);
     await noHorizontalOverflow(page);
   });
 
@@ -115,7 +112,7 @@ test.describe("D4: lucht en pollen", () => {
       const card = await openWithAir(page, variant);
       await card.scrollIntoViewIfNeeded();
       await expect(card.getByTestId("air-unavailable")).toHaveText(
-        "Luchtkwaliteit is nu niet beschikbaar.",
+        "Luchtkwaliteit is nu niet beschikbaar. Probeer het later opnieuw.",
       );
       await expect(card.getByTestId("air-eaqi")).toHaveCount(0);
       await expect(card.getByTestId("air-attribution")).toBeVisible();

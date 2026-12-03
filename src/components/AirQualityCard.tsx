@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { pollutantBand } from "@/lib/air/eaqi";
 import { formatMeasuredStationSubtitle } from "@/lib/air/subtitle";
 import type { AirMeasured, AirModel, AirResponse, EaqiLevel } from "@/lib/air/types";
 import {
@@ -30,7 +31,8 @@ const LEVEL_DOT: Record<EaqiLevel, string> = {
   6: "#7b1d6b",
 };
 
-export const AIR_UNAVAILABLE_TEXT = "Luchtkwaliteit is nu niet beschikbaar.";
+export const AIR_UNAVAILABLE_TEXT =
+  "Luchtkwaliteit is nu niet beschikbaar. Probeer het later opnieuw.";
 
 export function AirQualityCard({ latitude, longitude }: AirQualityCardProps) {
   const [state, setState] = useState<AirState>({ kind: "loading" });
@@ -166,7 +168,7 @@ function MeasuredBlock({ measured }: { measured: AirMeasured }) {
         >
           {formatMeasuredStationSubtitle(measured.station.distanceKm, measured.time, stale)}
         </p>
-        <Pollutants testId="air-measured-values" values={measured.values} />
+        <Pollutants testId="air-measured-values" values={measured.values} stale={stale} />
       </div>
     );
   }
@@ -182,31 +184,51 @@ function MeasuredBlock({ measured }: { measured: AirMeasured }) {
 function Pollutants({
   values,
   testId,
+  stale = false,
 }: {
   values: { pm25?: number | null; pm10?: number | null; no2?: number | null };
   testId: string;
+  stale?: boolean;
 }) {
-  const items: [string, number | null | undefined][] = [
-    ["PM2,5", values.pm25],
-    ["PM10", values.pm10],
-    ["NO₂", values.no2],
+  const items: [string, "pm25" | "pm10" | "no2", number | null | undefined][] = [
+    ["PM2,5", "pm25", values.pm25],
+    ["PM10", "pm10", values.pm10],
+    ["NO₂", "no2", values.no2],
   ];
-  const present = items.filter(([, v]) => typeof v === "number") as [string, number][];
+  const present = items.filter((entry): entry is [string, "pm25" | "pm10" | "no2", number] => typeof entry[2] === "number");
   if (present.length === 0) return null;
+  const showBand = testId === "air-measured-values";
   return (
-    <ul className="mt-3 grid grid-cols-3 gap-2" data-testid={testId}>
-      {present.map(([label, value]) => (
-        <li
-          key={label}
-          className="rounded-lg border border-[var(--border)] bg-[var(--background)]/50 px-2 py-2"
-        >
-          <p className="text-xs font-medium uppercase tracking-wide text-[var(--muted)]">{label}</p>
-          <p className="mt-0.5 text-sm font-medium tabular-nums text-[var(--foreground)]">
-            {formatOneDecimalNl(value)}
-            <span className="ml-1 text-xs font-normal text-[var(--muted)]">µg/m³</span>
-          </p>
-        </li>
-      ))}
+    <ul
+      className={`mt-3 grid grid-cols-3 gap-2 ${stale ? "opacity-70" : ""}`}
+      data-testid={testId}
+    >
+      {present.map(([label, kind, value]) => {
+        const band = showBand ? pollutantBand(kind, value) : null;
+        return (
+          <li
+            key={label}
+            className="rounded-lg border border-[var(--border)] bg-[var(--background)]/50 px-2 py-2"
+          >
+            <p className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-[var(--muted)]">
+              {band ? (
+                <span
+                  aria-hidden="true"
+                  className="inline-block h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: LEVEL_DOT[band.level] }}
+                  data-testid={`${testId}-${kind}-dot`}
+                  title={band.label}
+                />
+              ) : null}
+              {label}
+            </p>
+            <p className={`mt-0.5 text-sm font-medium tabular-nums ${stale ? "text-[var(--muted)]" : "text-[var(--foreground)]"}`}>
+              {formatOneDecimalNl(value)}
+              <span className="ml-1 text-xs font-normal text-[var(--muted)]">µg/m³</span>
+            </p>
+          </li>
+        );
+      })}
     </ul>
   );
 }

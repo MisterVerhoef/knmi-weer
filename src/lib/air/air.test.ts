@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { amsterdamHourKey, getAirModel, parseCamsPayload, resetCamsCache } from "./cams";
-import { eaqiBand, pollenLevel } from "./eaqi";
+import { eaqiBand, pollenLevel, pollutantBand } from "./eaqi";
 import {
   getAirMeasured,
   nearestAirStation,
@@ -42,6 +42,13 @@ describe("eaqi", () => {
   });
   it("levels pollen", () => {
     expect([pollenLevel(3), pollenLevel(20), pollenLevel(80)]).toEqual(["laag", "matig", "hoog"]);
+  });
+  it("maps pollutant concentrations to the same Dutch labels", () => {
+    expect(pollutantBand("pm25", 8).label).toBe("Goed");
+    expect(pollutantBand("pm25", 18).label).toBe("Redelijk");
+    expect(pollutantBand("pm10", 24.5).label).toBe("Redelijk");
+    expect(pollutantBand("no2", 21.2).label).toBe("Goed");
+    expect(pollutantBand("no2", 400).label).toBe("Extreem slecht");
   });
 });
 
