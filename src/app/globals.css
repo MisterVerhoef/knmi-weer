@@ -12,11 +12,12 @@
   --error-fg: #5c1010;
   --stale-fg: #7a4e00;
   /* Radar timeline: observation tint = accent, forecast tint = amber.
-     Pending tokens are dimmed versions of the same hue (>= 3:1 vs the fill). */
+     Light-theme pending tokens are light tints of the same hue (>= 3:1 vs the
+     fill); dark theme uses darker tints instead. */
   --radar-timeline-obs: #0066a1;
   --radar-timeline-forecast: #b45309;
-  --radar-timeline-obs-pending: #00101c;
-  --radar-timeline-forecast-pending: #3a1200;
+  --radar-timeline-obs-pending: #9fd0e8;
+  --radar-timeline-forecast-pending: #f8d0aa;
   --warning-yellow: #F6C51B;
   --warning-orange: #E87722;
   --warning-red: #C31F1F;
