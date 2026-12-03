@@ -680,10 +680,74 @@ export async function registerWarningsMock(
   });
 }
 
+export type AirMockVariant =
+  | "ok"
+  | "pollen"
+  | "stale"
+  | "no-station"
+  | "measured-down"
+  | "model-down"
+  | "all-down"
+  | "http-error";
+
+/** Fixture for /api/air (CAMS model + Luchtmeetnet), no live API in CI. */
+export function mockAirResponse(variant: AirMockVariant = "ok") {
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  const model = {
+    status: "ok" as const,
+    time: `${TODAY}T12:00`,
+    eaqi: 45,
+    eaqiLevel: 3,
+    eaqiLabel: "Matig",
+    pm25: 12.4,
+    pm10: 20.1,
+    no2: 15.3,
+    pollen: [] as { key: string; label: string; value: number; level: string }[],
+  };
+  if (variant === "pollen") {
+    model.pollen = [
+      { key: "alder", label: "Els", value: 3, level: "laag" },
+      { key: "birch", label: "Berk", value: 120, level: "hoog" },
+      { key: "grass", label: "Gras", value: 22, level: "matig" },
+    ];
+  }
+  const measured = {
+    status: variant === "stale" ? "stale" : "ok",
+    station: { id: "NL10636", name: "Utrecht-Kardinaal de Jongweg", distanceKm: 4.2 },
+    time: hoursAgo(variant === "stale" ? 6 : 1),
+    values: { pm25: 18, pm10: 24.5, no2: 21.2 },
+  };
+  return {
+    model: variant === "model-down" || variant === "all-down" ? { status: "unavailable" } : model,
+    measured:
+      variant === "no-station"
+        ? { status: "no_station" }
+        : variant === "measured-down" || variant === "all-down"
+          ? { status: "unavailable" }
+          : measured,
+    retrievedAt: new Date().toISOString(),
+  };
+}
+
+export async function registerAirMock(page: Page, variant: AirMockVariant = "ok") {
+  await page.route("**/api/air?*", async (route) => {
+    if (variant === "http-error") {
+      await route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(mockAirResponse(variant)),
+    });
+  });
+}
+
 export async function registerBaselineMocks(
   page: Page,
   forecast: unknown = mockForecast,
 ) {
+  await registerAirMock(page);
   await Promise.all([
     page.route("**/api/locations?q=*", async (route) => {
       await route.fulfill({

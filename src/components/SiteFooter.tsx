@@ -9,6 +9,9 @@ const KNMI_RADAR_DATASET_URL =
 const KNMI_WARNINGS_DATASET_URL =
   "https://dataplatform.knmi.nl/dataset/knmi-public-weather-warnings-1-0";
 const ECMWF_HOME_URL = "https://www.ecmwf.int";
+const OPEN_METEO_AIR_URL = "https://open-meteo.com/en/docs/air-quality-api";
+const CAMS_URL = "https://atmosphere.copernicus.eu";
+const LUCHTMEETNET_URL = "https://www.luchtmeetnet.nl";
 const OPEN_METEO_ENSEMBLE_URL =
   "https://open-meteo.com/en/docs/ensemble-api";
 
@@ -112,6 +115,38 @@ export function SiteFooter({ className, embedded }: SiteFooterProps = {}) {
           target="_blank"
         >
           KNMI
+        </a>
+      </p>
+      <p
+        className={`${embedded ? "mt-2" : "mx-auto mt-2 max-w-2xl"} leading-relaxed`}
+        data-testid="air-credit"
+      >
+        Luchtkwaliteit:{" "}
+        <a
+          href={OPEN_METEO_AIR_URL}
+          className="text-[var(--accent)] underline-offset-2 hover:underline"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          Open-Meteo
+        </a>{" "}
+        ·{" "}
+        <a
+          href={CAMS_URL}
+          className="text-[var(--accent)] underline-offset-2 hover:underline"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          CAMS
+        </a>{" "}
+        (model), metingen{" "}
+        <a
+          href={LUCHTMEETNET_URL}
+          className="text-[var(--accent)] underline-offset-2 hover:underline"
+          rel="noopener noreferrer"
+          target="_blank"
+        >
+          RIVM/Luchtmeetnet
         </a>
       </p>
       <p
