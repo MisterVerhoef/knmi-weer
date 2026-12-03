@@ -396,6 +396,7 @@ function HourTableRow({
           <span
             className="inline-flex justify-center"
             title={weather.label}
+            role="img"
             aria-label={weather.label}
           >
             <WeatherConditionIcon
@@ -478,6 +479,7 @@ function DailyTableRow({
         <span
           className="inline-flex justify-center"
           title={weather.label}
+          role="img"
           aria-label={weather.label}
         >
           <WeatherConditionIcon

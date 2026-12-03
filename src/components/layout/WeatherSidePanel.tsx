@@ -85,7 +85,7 @@ export function WeatherSidePanel({
                 type="button"
                 className="focus-ring rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-sm font-medium"
                 onClick={() => onOpenChange(false)}
-                aria-label="Sluit weerpaneel"
+                aria-label="Sluiten weerpaneel"
                 data-testid="weather-panel-close"
               >
                 Sluiten
