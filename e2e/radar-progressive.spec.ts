@@ -93,4 +93,48 @@ test.describe("regenradar: progressief afspelen", () => {
     await expect(slider).toHaveValue("17");
     await expect(page.getByTestId("rain-radar-play")).toHaveAttribute("aria-pressed", "false");
   });
+
+  test("prefers-reduced-motion: geen autoplay, klok blijft staan", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await registerBaselineMocks(page);
+    await page.goto(PAGE_URL);
+    await page.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 15_000 });
+    await expandRadarBarIfNeeded(page);
+
+    const slider = page.getByTestId("rain-radar-slider");
+    await expect(slider).toHaveAttribute("max", "47", { timeout: 15_000 });
+    const play = page.getByTestId("rain-radar-play");
+    await expect(play).toHaveAttribute("aria-pressed", "false");
+    await expect(play).toBeDisabled();
+    await expect(page.getByTestId("rain-radar-reduced-motion")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-reduced-motion")).toHaveText(
+      /Animatie staat uit vanwege voorkeur voor minder beweging/,
+    );
+
+    const startValue = await slider.inputValue();
+    const startTime = await page.getByTestId("rain-radar-clock").getAttribute("datetime");
+    await page.waitForTimeout(2000);
+    await expect(play).toHaveAttribute("aria-pressed", "false");
+    await expect(slider).toHaveValue(startValue);
+    await expect(page.getByTestId("rain-radar-clock")).toHaveAttribute("datetime", startTime!);
+  });
+
+  test("tijdens autoplay is pauze bereikbaar en stopt de lus", async ({ page }) => {
+    await registerBaselineMocks(page);
+    await page.goto(PAGE_URL);
+    await page.getByTestId("rain-radar-map").waitFor({ state: "visible", timeout: 15_000 });
+    await expandRadarBarIfNeeded(page);
+
+    const slider = page.getByTestId("rain-radar-slider");
+    const play = page.getByTestId("rain-radar-play");
+    await expect(play).toHaveAttribute("aria-pressed", "true", { timeout: 10_000 });
+    await expect(play).toBeEnabled();
+    await play.click();
+    await expect(play).toHaveAttribute("aria-pressed", "false");
+    const pausedValue = await slider.inputValue();
+    await page.waitForTimeout(1200);
+    await expect(slider).toHaveValue(pausedValue);
+    await expect(play).toHaveAttribute("aria-pressed", "false");
+  });
+
 });
