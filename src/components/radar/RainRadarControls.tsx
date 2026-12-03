@@ -24,6 +24,10 @@ type RainRadarControlsProps = {
   disabled?: boolean;
   playDisabled?: boolean;
   lagNotice?: string | null;
+  /** Timeline indices whose image is already in the client cache. */
+  loadedIndices?: ReadonlySet<number>;
+  /** Index the loop started on (for tests; autoplay may already have moved). */
+  initialIndex?: number | null;
   /** Tighter layout in the map-first mobile chrome */
   mapFirst?: boolean;
   /** Extra control at the end of the first row (mobile collapse toggle). */
@@ -61,6 +65,8 @@ export function RainRadarControls({
   disabled,
   playDisabled,
   lagNotice,
+  loadedIndices,
+  initialIndex = null,
   mapFirst,
   trailing,
 }: RainRadarControlsProps) {
@@ -96,6 +102,8 @@ export function RainRadarControls({
       data-testid="rain-radar-controls"
       data-variant={mapFirst ? "map-first" : "default"}
       data-phase={currentEntry?.phase}
+      data-initial-index={initialIndex ?? undefined}
+      data-loaded-count={loadedIndices?.size ?? 0}
       style={splitStyle}
     >
       <div
@@ -164,6 +172,27 @@ export function RainRadarControls({
         <span className="sr-only">Tijdlijn regenradar</span>
         <div className="radar-timeline-slider">
           <div className="radar-timeline-track" aria-hidden="true" />
+          {timeline.length > 1 && loadedIndices && loadedIndices.size < timeline.length ? (
+            <ol
+              className="radar-timeline-pending"
+              aria-hidden="true"
+              data-testid="radar-timeline-pending"
+            >
+              {timeline.map((entry, frameIndex) =>
+                loadedIndices.has(frameIndex) ? null : (
+                  <li
+                    key={entry.time}
+                    className="radar-timeline-pending-tick"
+                    data-testid="radar-timeline-pending-tick"
+                    data-index={frameIndex}
+                    style={{
+                      left: `${maxIndex === 0 ? 0 : (frameIndex / maxIndex) * 100}%`,
+                    }}
+                  />
+                ),
+              )}
+            </ol>
+          ) : null}
           <input
             type="range"
             className={`focus-ring radar-range-input radar-timeline-range ${mapFirst ? "radar-range-input--slim max-lg:h-1" : ""}`}
