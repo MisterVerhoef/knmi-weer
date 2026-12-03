@@ -41,7 +41,7 @@ test.describe("D4: lucht en pollen", () => {
     const measured = card.getByTestId("air-measured");
     await expect(measured).toContainText("Gemeten · Utrecht-Kardinaal de Jongweg");
     await expect(measured).toContainText("Meting Luchtmeetnet");
-    await expect(card.getByTestId("air-measured-subtitle")).toContainText("4,2 km");
+    await expect(card.getByTestId("air-measured-subtitle")).toContainText(/^4 km · gemeten \d{2}:\d{2}$/);
     await expect(card.getByTestId("air-measured-values")).toContainText("24,5");
 
     // Buiten het seizoen: geen pollenregel en geen valse alarmen.
@@ -69,7 +69,7 @@ test.describe("D4: lucht en pollen", () => {
   test("verouderde meting wordt als verouderd getoond", async ({ page }) => {
     const card = await openWithAir(page, "stale");
     await card.scrollIntoViewIfNeeded();
-    await expect(card.getByTestId("air-measured-subtitle")).toContainText(/verouderd|geleden|oud/i);
+    await expect(card.getByTestId("air-measured-subtitle")).toContainText(/verouderd \(\d+ uur geleden\)/);
     await expect(card.getByTestId("air-eaqi")).toBeVisible();
   });
 
