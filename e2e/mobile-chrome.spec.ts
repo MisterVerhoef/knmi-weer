@@ -65,7 +65,7 @@ test.describe("mobile radar bar (390 px)", () => {
     await openAmsterdamOnMap(page);
     const targets = await visibleChromeTargets(page);
     expect(targets.map((t) => t.name)).toEqual(
-      expect.arrayContaining(["Vorige radarbeeld", "Speel animatie af", "Volgende radarbeeld", "Legenda"]),
+      expect.arrayContaining(["Vorige radarbeeld", "Afspelen", "Volgende radarbeeld", "Legenda"]),
     );
     expect(targets.some((t) => t.name.startsWith("✓"))).toBe(true);
     for (const target of targets) {

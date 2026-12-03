@@ -115,7 +115,6 @@ export function RainRadarControls({
           className={`${buttonClass} ${mapFirst ? "" : "min-w-[7.5rem]"}`}
           onClick={onTogglePlay}
           disabled={disabled || playDisabled || timeline.length < 2}
-          aria-label={playing ? "Pauzeer animatie" : "Speel animatie af"}
           aria-pressed={playing}
           data-testid="rain-radar-play"
         >

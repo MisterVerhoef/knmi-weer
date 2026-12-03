@@ -27,11 +27,15 @@ export function FavoriteToggleButton({
   variant,
 }: FavoriteToggleProps) {
   const saved = location ? isFavorite(favorites, location) : false;
-  const label = location
+  // WCAG 2.5.3: a button with visible text must carry that text in its name.
+  const visible = saved ? "Bewaard" : "Bewaar plek";
+  const iconLabel = location
     ? saved
       ? `Verwijder ${location.name} uit favorieten`
       : `Bewaar ${location.name} als favoriet`
     : "Bewaar plek als favoriet";
+  const label =
+    variant === "labelled" ? (location ? `${visible}: ${location.name}` : visible) : iconLabel;
   return (
     <button
       type="button"
