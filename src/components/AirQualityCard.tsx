@@ -99,7 +99,9 @@ export function AirQualityCard({ latitude, longitude }: AirQualityCardProps) {
           Modelverwachting is nu niet beschikbaar.
         </p>
       ) : null}
-      {state.kind === "ready" ? <MeasuredBlock measured={state.data.measured} /> : null}
+      {state.kind === "ready" && !nothing ? (
+        <MeasuredBlock measured={state.data.measured} />
+      ) : null}
 
       <p className="mt-4 text-xs text-[var(--muted)]" data-testid="air-attribution">
         Model: Open-Meteo · CAMS (±11 km). Metingen: RIVM/Luchtmeetnet.
