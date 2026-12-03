@@ -176,17 +176,17 @@ export function RainRadarControls({
             clockLabel
           )}
         </time>
-        {framesLoading ? (
-          <span
-            className="radar-timeline-loading-frames"
-            data-testid="rain-radar-loading-frames"
-            aria-live="polite"
-          >
-            beelden laden…
-          </span>
-        ) : null}
         {trailing}
       </div>
+      {framesLoading ? (
+        <span
+          className="radar-timeline-loading-frames"
+          data-testid="rain-radar-loading-frames"
+          aria-live="polite"
+        >
+          beelden laden…
+        </span>
+      ) : null}
 
       {reducedMotion ? (
         <p
