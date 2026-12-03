@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 
+import { loadedBufferMask } from "@/lib/radar/buffer-fill";
 import {
   formatTimelineAriaValuetext,
   formatTimelineLabel,
@@ -23,7 +24,13 @@ type RainRadarControlsProps = {
   onStepForward: () => void;
   disabled?: boolean;
   playDisabled?: boolean;
+  /** Show the reduced-motion notice next to the playback controls. */
+  reducedMotion?: boolean;
   lagNotice?: string | null;
+  /** Timeline indices whose image is already in the client cache. */
+  loadedIndices?: ReadonlySet<number>;
+  /** Index the loop started on (for tests; autoplay may already have moved). */
+  initialIndex?: number | null;
   /** Tighter layout in the map-first mobile chrome */
   mapFirst?: boolean;
   /** Extra control at the end of the first row (mobile collapse toggle). */
@@ -60,7 +67,10 @@ export function RainRadarControls({
   onStepForward,
   disabled,
   playDisabled,
+  reducedMotion,
   lagNotice,
+  loadedIndices,
+  initialIndex = null,
   mapFirst,
   trailing,
 }: RainRadarControlsProps) {
@@ -78,6 +88,13 @@ export function RainRadarControls({
     "--radar-split": String(splitPercent / 100),
   } as CSSProperties;
   const nowEntry = nowIndex >= 0 ? (timeline[nowIndex] ?? null) : null;
+  const framesLoading = Boolean(
+    loadedIndices && timeline.length > 1 && loadedIndices.size < timeline.length,
+  );
+  const bufferMask =
+    loadedIndices && timeline.length > 1
+      ? loadedBufferMask(loadedIndices, timeline.length)
+      : null;
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 30_000);
@@ -96,6 +113,8 @@ export function RainRadarControls({
       data-testid="rain-radar-controls"
       data-variant={mapFirst ? "map-first" : "default"}
       data-phase={currentEntry?.phase}
+      data-initial-index={initialIndex ?? undefined}
+      data-loaded-count={loadedIndices?.size ?? 0}
       style={splitStyle}
     >
       <div
@@ -159,11 +178,44 @@ export function RainRadarControls({
         </time>
         {trailing}
       </div>
+      {framesLoading ? (
+        <span
+          className="radar-timeline-loading-frames"
+          data-testid="rain-radar-loading-frames"
+          aria-live="polite"
+        >
+          beelden laden…
+        </span>
+      ) : null}
+
+      {reducedMotion ? (
+        <p
+          className={`text-xs leading-tight text-[var(--muted)] ${mapFirst ? "max-lg:text-[10px]" : ""}`}
+          data-testid="rain-radar-reduced-motion"
+        >
+          Animatie staat uit (minder beweging)
+        </p>
+      ) : null}
 
       <label className={`flex flex-col gap-1 ${mapFirst ? "py-0.5 max-lg:gap-0 max-lg:py-0" : "py-2"}`}>
         <span className="sr-only">Tijdlijn regenradar</span>
         <div className="radar-timeline-slider">
-          <div className="radar-timeline-track" aria-hidden="true" />
+          {framesLoading ? (
+            <div
+              className="radar-timeline-buffer"
+              aria-hidden="true"
+              data-testid="radar-timeline-pending"
+            />
+          ) : null}
+          <div
+            className="radar-timeline-track"
+            aria-hidden="true"
+            style={
+              bufferMask
+                ? { maskImage: bufferMask, WebkitMaskImage: bufferMask }
+                : undefined
+            }
+          />
           <input
             type="range"
             className={`focus-ring radar-range-input radar-timeline-range ${mapFirst ? "radar-range-input--slim max-lg:h-1" : ""}`}

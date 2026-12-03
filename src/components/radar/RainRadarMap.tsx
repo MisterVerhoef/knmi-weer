@@ -1849,6 +1849,7 @@ export function RainRadarMap({
     if (!frameUrl) {
       removeRadarOverlay(map);
       container.dataset.radarFrame = "none";
+      delete container.dataset.radarAppliedTime;
       return;
     }
 
@@ -1876,6 +1877,11 @@ export function RainRadarMap({
         return;
       }
       container.dataset.radarFrame = state;
+      if (state === "loaded" && frameTime) {
+        container.dataset.radarAppliedTime = frameTime;
+      } else if (state === "none") {
+        delete container.dataset.radarAppliedTime;
+      }
       if (!notifyError) {
         return;
       }

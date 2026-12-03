@@ -13,6 +13,22 @@ const map = (page: Page) => page.getByTestId("rain-radar-map");
 const toggle3d = (page: Page) => page.getByTestId("map-3d-toggle");
 const recenter = (page: Page) => page.getByTestId("map-recenter");
 
+
+async function pauseRadarAnimation(page: Page) {
+  const buttons = page.locator(
+    '[data-testid="rain-radar-play"], [data-testid="rain-radar-mini-play"]',
+  );
+  const count = await buttons.count();
+  for (let i = 0; i < count; i += 1) {
+    const button = buttons.nth(i);
+    if ((await button.isVisible()) && (await button.getAttribute("aria-pressed")) === "true") {
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      return;
+    }
+  }
+}
+
 async function appZoom(page: Page) {
   return Number(await map(page).getAttribute("data-map-zoom"));
 }
@@ -53,6 +69,7 @@ test.describe("B3: 3D-gebouwen", () => {
   test("2D stays capped at 13 and never loads building tiles", async ({ page }) => {
     const counter = { count: 0 };
     await openAmsterdamOnMap(page);
+    await pauseRadarAnimation(page);
     await registerTerrainTilesetMock(page, { counter });
     const zoomIn = page.locator(".maplibregl-ctrl-zoom-in");
     await expect(async () => {
@@ -72,6 +89,7 @@ test.describe("B3: 3D-gebouwen", () => {
   }) => {
     const gebouwen = { count: 0 };
     await openAmsterdamOnMap(page);
+    await pauseRadarAnimation(page);
     await page.route("**/kadaster/3d-basisvoorziening/**", async (route) => {
       const url = route.request().url();
       if (url.includes("/gebouwen/")) {

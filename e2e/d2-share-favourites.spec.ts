@@ -98,12 +98,16 @@ test.describe("D2: deelbare link", () => {
     const { times } = await openApp(page, AMSTERDAM_URL);
     await expandRadarBarIfNeeded(page);
 
-    // Op "nu" staat er geen tijd in de URL.
+    // Op "nu" staat er geen tijd in de URL. Autoplays may have left "nu", so
+    // put the slider back on the starting frame before counting steps.
+    const slider = page.getByTestId("rain-radar-slider");
+    const startIndex = await page.getByTestId("rain-radar-controls").getAttribute("data-initial-index");
+    expect(startIndex).toBeTruthy();
+    await slider.fill(startIndex!);
     await expect.poll(() => sharedParams(page).get("t")).toBeNull();
 
     // Een eerder radarbeeld kiezen schrijft de tijd in de URL.
     const target = times.times[times.times.length - 7]!; // 30 min vóór nu
-    const slider = page.getByTestId("rain-radar-slider");
     await slider.focus();
     for (let i = 0; i < 6; i += 1) {
       await page.keyboard.press("ArrowLeft");
@@ -167,6 +171,9 @@ test.describe("D2: deelbare link", () => {
   test("een tijd buiten het radarvenster valt terug op nu", async ({ page }) => {
     const { times } = await openApp(page, `${AMSTERDAM_URL}&t=2020-01-01T00:00Z`);
     await expandRadarBarIfNeeded(page);
+    const startIndex = await page.getByTestId("rain-radar-controls").getAttribute("data-initial-index");
+    expect(startIndex).toBeTruthy();
+    await page.getByTestId("rain-radar-slider").fill(startIndex!);
     await expect(radarClock(page)).toHaveAttribute("datetime", times.defaultTime);
     await expect.poll(() => sharedParams(page).get("t")).toBeNull();
     expect(sharedParams(page).get("naam")).toBe("Amsterdam");
@@ -326,8 +333,12 @@ test.describe("D2: gedeeld tijdstip als chip", () => {
       await expect(page.getByTestId("shared-time-expired")).toHaveCount(0);
     }
 
-    // De klok staat op "nu" (de nieuwste observatie) en t is uit de URL.
+    // De klok start op "nu" (de nieuwste observatie) en t is uit de URL.
+    // Autoplays may already have moved; snap back to the starting frame.
     await expandRadarBarIfNeeded(page);
+    const startIndex = await page.getByTestId("rain-radar-controls").getAttribute("data-initial-index");
+    expect(startIndex).toBeTruthy();
+    await page.getByTestId("rain-radar-slider").fill(startIndex!);
     await expect(radarClock(page)).toHaveAttribute("datetime", times.defaultTime);
     await expect.poll(() => sharedParams(page).get("t")).toBeNull();
     expect(sharedParams(page).get("naam")).toBe("Amsterdam");

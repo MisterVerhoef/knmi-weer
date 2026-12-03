@@ -104,13 +104,12 @@ test.describe("regenradar", () => {
     const slider = page.getByTestId("rain-radar-slider");
     // 24 observaties + 24 forecaststappen (R+5 t/m R+120)
     await expect(slider).toHaveAttribute("max", "47", { timeout: 15_000 });
-    // startindex = nowIndex = laatste observatie ('nu')
-    await expect(slider).toHaveValue("23");
+    // startindex = nowIndex = laatste observatie ('nu'). Autoplays may already
+    // have taken a step, so we assert the recorded start, not the live value.
     await expect(page.getByTestId("rain-radar-controls")).toHaveAttribute(
-      "data-phase",
-      "observation",
+      "data-initial-index",
+      "23",
     );
-    await expect(page.getByTestId("rain-radar-clock")).toContainText("· nu");
     await expect(page.getByTestId("rain-radar-label-observation")).toBeVisible();
     await expect(page.getByTestId("rain-radar-label-observation")).toHaveText(
       "waarneming",
@@ -156,6 +155,11 @@ test.describe("regenradar", () => {
     await openAmsterdamOnMap(page);
     const slider = page.getByTestId("rain-radar-slider");
     await expect(slider).toHaveAttribute("max", "47", { timeout: 15_000 });
+    const play = page.getByTestId("rain-radar-play");
+    if ((await play.getAttribute("aria-pressed")) === "true") {
+      await play.click();
+    }
+    await slider.fill("23");
     await expect(slider).toHaveValue("23");
     await page.getByRole("button", { name: "Volgende radarbeeld" }).click();
     await expect(slider).toHaveValue("24");
@@ -194,7 +198,10 @@ test.describe("regenradar", () => {
     // alleen waarnemingen: 24 frames, geen verwachting-label
     const slider = page.getByTestId("rain-radar-slider");
     await expect(slider).toHaveAttribute("max", "23", { timeout: 15_000 });
-    await expect(slider).toHaveValue("23");
+    await expect(page.getByTestId("rain-radar-controls")).toHaveAttribute(
+      "data-initial-index",
+      "23",
+    );
     await expect(page.getByTestId("rain-radar-label-observation")).toBeVisible();
     await expect(page.getByTestId("rain-radar-label-forecast")).toHaveCount(0);
     await expect(page.getByTestId("rain-radar-now-marker")).toBeVisible();

@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { FRAME_HOLD_LAST_MS, FRAME_PLAY_MS } from "@/lib/radar/constants";
+import {
+  canAutoStart,
+  decidePlaybackTick,
+  loadedIndicesForTimes,
+  PLAYBACK_FETCH_CONCURRENCY,
+  playbackOrder,
+} from "@/lib/radar/progressive-playback";
 import { resolveRadarErrorMessage } from "@/lib/radar/errors-client";
 import type { RadarErrorCode } from "@/lib/radar/errors";
 import { RADAR_FRAME_URL_VERSION } from "@/lib/radar/frame-data-cache";
@@ -118,6 +124,8 @@ const STATIONS_STALE_RETRY_MS = 5000;
 /** Stable empty list so the map effect does not re-run on every render. */
 const NO_STATIONS: MapStation[] = [];
 const NO_MODEL_VALUES: ModelGridValue[] = [];
+const NO_ATMOSPHERE_SAMPLES: AtmosphereSample[] = [];
+const NO_CLOUD_SAMPLES: CloudSample[] = [];
 
 /** The model layer is off by default; the choice is remembered locally. */
 const MODEL_LAYER_STORAGE_KEY = "knmi-weer:model-layer";
@@ -151,6 +159,10 @@ const BLOB_REVOKE_DELAY_MS = 30_000;
 
 /** Times fetch must always leave the loading state, even if the request hangs. */
 const TIMES_FETCH_TIMEOUT_MS = 20_000;
+
+type EnsureFrameResult =
+  | { ok: true; blob: Blob; staleRateLimited: boolean }
+  | { ok: false; code: RadarErrorCode };
 
 function buildFrameUrl(entry: RadarTimelineEntry): string {
   // `v` skips frames cached by browsers/CDN before the data-cache fix.
@@ -230,6 +242,13 @@ export function RainRadarSection({
 
   const indexRef = useRef(0);
   const playingRef = useRef(false);
+  const setPlayingState = useCallback((next: boolean | ((value: boolean) => boolean)) => {
+    setPlaying((current) => {
+      const value = typeof next === "function" ? next(current) : next;
+      playingRef.current = value;
+      return value;
+    });
+  }, []);
   const loadedOnceRef = useRef(false);
   /** Selected timeline time, so a times refresh keeps the selection by time. */
   const selectedTimeRef = useRef<string | null>(null);
@@ -240,6 +259,12 @@ export function RainRadarSection({
   const frameCacheRef = useRef(new Map<string, Blob>());
   /** One stable blob: URL per frame URL, so re-showing a frame never churns URLs. */
   const frameObjectUrlsRef = useRef(new Map<string, string>());
+  const frameInFlightRef = useRef(new Map<string, Promise<EnsureFrameResult>>());
+  const loadedFrameTimesRef = useRef(new Set<string>());
+  const autoStartedRef = useRef(false);
+  const loadedNotifyTimerRef = useRef(0);
+  const [loadedFrameTick, setLoadedFrameTick] = useState(0);
+  const [initialIndex, setInitialIndex] = useState<number | null>(null);
   const onStationsLoadedRef = useRef(onStationsLoaded);
   const stationsFetchedAtMsRef = useRef(0);
   const staleRetryTimerRef = useRef(0);
@@ -326,6 +351,87 @@ export function RainRadarSection({
   const nowIndex = nowIndexOf(timeline);
   const currentEntry = timeline[index] ?? null;
   const currentTime = currentEntry?.time ?? null;
+  const loadedFrameTimes = useMemo(() => {
+    void loadedFrameTick;
+    return new Set(loadedFrameTimesRef.current);
+  }, [loadedFrameTick]);
+  const loadedIndices = useMemo(
+    () => loadedIndicesForTimes(timeline.map((entry) => entry.time), loadedFrameTimes),
+    [timeline, loadedFrameTimes],
+  );
+
+  const markFrameLoaded = useCallback((time: string) => {
+    if (loadedFrameTimesRef.current.has(time)) {
+      return;
+    }
+    loadedFrameTimesRef.current.add(time);
+    if (loadedNotifyTimerRef.current) {
+      return;
+    }
+    // Batch UI updates: prefetch would otherwise re-render once per frame.
+    loadedNotifyTimerRef.current = window.setTimeout(() => {
+      loadedNotifyTimerRef.current = 0;
+      setLoadedFrameTick((value) => value + 1);
+    }, 100);
+  }, []);
+
+  const evictOldestCachedFrame = useCallback((keepUrl: string) => {
+    const cache = frameCacheRef.current;
+    while (cache.size > FRAME_CACHE_MAX_ENTRIES) {
+      const oldest = cache.keys().next().value;
+      if (oldest === undefined || oldest === keepUrl) {
+        break;
+      }
+      cache.delete(oldest);
+      const oldObjectUrl = frameObjectUrlsRef.current.get(oldest);
+      frameObjectUrlsRef.current.delete(oldest);
+      if (oldObjectUrl) {
+        window.setTimeout(() => URL.revokeObjectURL(oldObjectUrl), BLOB_REVOKE_DELAY_MS);
+      }
+    }
+  }, []);
+
+  const ensureFrame = useCallback(
+    async (entry: RadarTimelineEntry): Promise<EnsureFrameResult> => {
+      const url = buildFrameUrl(entry);
+      const cached = frameCacheRef.current.get(url);
+      if (cached) {
+        markFrameLoaded(entry.time);
+        return { ok: true, blob: cached, staleRateLimited: false };
+      }
+      const inFlight = frameInFlightRef.current.get(url);
+      if (inFlight) {
+        return inFlight;
+      }
+      const request = (async (): Promise<EnsureFrameResult> => {
+        try {
+          const response = await fetch(url);
+          if (!response.ok) {
+            const body = (await response.json().catch(() => ({}))) as {
+              error?: { code?: RadarErrorCode };
+            };
+            return { ok: false, code: body.error?.code ?? "upstream_error" };
+          }
+          const blob = await response.blob();
+          frameCacheRef.current.set(url, blob);
+          evictOldestCachedFrame(url);
+          markFrameLoaded(entry.time);
+          return {
+            ok: true,
+            blob,
+            staleRateLimited: response.headers.get("X-Radar-Stale") === "rate_limited",
+          };
+        } catch {
+          return { ok: false, code: "upstream_error" };
+        } finally {
+          frameInFlightRef.current.delete(url);
+        }
+      })();
+      frameInFlightRef.current.set(url, request);
+      return request;
+    },
+    [evictOldestCachedFrame, markFrameLoaded],
+  );
 
   useEffect(() => {
     indexRef.current = index;
@@ -356,14 +462,16 @@ export function RainRadarSection({
     }
     const found = findSharedTimeIndex(timeline, pendingSharedTime);
     if (found >= 0) {
-      setPlaying(false);
+      setPlayingState(false);
       setIndex(found);
+      setInitialIndex((previous) => previous ?? found);
       setSharedViewActive(true);
       setPendingSharedTime(null);
     } else if (forecastState.status === "ready" || forecastState.status === "unavailable") {
       onSharedTimeExpiredRef.current?.();
       setSharedViewActive(false);
       setPendingSharedTime(null);
+      setInitialIndex((previous) => previous ?? (nowIndexOf(timeline) >= 0 ? nowIndexOf(timeline) : 0));
     }
   }, [pendingSharedTime, loadState.status, times.length, timeline, forecastState.status]);
 
@@ -452,14 +560,16 @@ export function RainRadarSection({
       if (loadedOnceRef.current) {
         // Refresh: keep the user's selected time if it is still in the list;
         // otherwise (it aged out of the window) jump to the newest frame.
+        // Do not stop playback: a silent times refresh must not pause the loop.
         const selected = selectedTimeRef.current;
         const kept = selected ? data.times.indexOf(selected) : -1;
         setIndex(kept >= 0 ? kept : Math.max(0, data.times.length - 1));
       } else {
         loadedOnceRef.current = true;
-        setIndex(Math.max(0, data.times.length - 1));
+        const start = Math.max(0, data.times.length - 1);
+        setIndex(start);
+        setInitialIndex((previous) => previous ?? start);
       }
-      setPlaying(false);
       // New observation list (new 5-min slot) => refetch the forecast times too.
       void fetchForecastTimes();
     } catch {
@@ -542,61 +652,36 @@ export function RainRadarSection({
       setFrameLoadError(null);
       setFrameLoadErrorCode(null);
       try {
-        let blob = frameCacheRef.current.get(url);
-        if (!blob) {
-          const response = await fetch(url);
-          if (!response.ok) {
-            const body = (await response.json().catch(() => ({}))) as {
-              error?: { code?: RadarErrorCode };
-            };
-            const code = body.error?.code ?? "upstream_error";
-            // A rejected time means our times list is outdated (e.g. from a
-            // stale cache): fetch a fresh list and recover silently. Only
-            // show the error if that already happened in the last 30 s.
-            if (
-              !cancelled &&
-              code === "invalid_params" &&
-              Date.now() - frameRecoveryAtMsRef.current > FRAME_RECOVERY_THROTTLE_MS
-            ) {
-              frameRecoveryAtMsRef.current = Date.now();
-              void fetchTimesRef.current();
-              return;
-            }
-            if (!cancelled) {
-              setFrameLoadError(resolveRadarErrorMessage(code));
-              setFrameLoadErrorCode(code);
-              if (code !== "rate_limited") {
-                setFrameUrl(null);
-              }
-            }
-            return;
-          }
-          blob = await response.blob();
-          const cache = frameCacheRef.current;
-          cache.set(url, blob);
-          while (cache.size > FRAME_CACHE_MAX_ENTRIES) {
-            const oldest = cache.keys().next().value;
-            if (oldest === undefined) {
-              break;
-            }
-            cache.delete(oldest);
-            const oldObjectUrl = frameObjectUrlsRef.current.get(oldest);
-            frameObjectUrlsRef.current.delete(oldest);
-            if (oldObjectUrl) {
-              window.setTimeout(() => URL.revokeObjectURL(oldObjectUrl), BLOB_REVOKE_DELAY_MS);
-            }
-          }
-          if (
-            !cancelled &&
-            response.headers.get("X-Radar-Stale") === "rate_limited"
-          ) {
-            setFrameLoadError(resolveRadarErrorMessage("rate_limited"));
-            setFrameLoadErrorCode("rate_limited");
-          }
-        }
+        const result = await ensureFrame(currentEntry);
         if (cancelled) {
           return;
         }
+        if (!result.ok) {
+          const code = result.code;
+          // A rejected time means our times list is outdated (e.g. from a
+          // stale cache): fetch a fresh list and recover silently. Only
+          // show the error if that already happened in the last 30 s.
+          if (
+            code === "invalid_params" &&
+            Date.now() - frameRecoveryAtMsRef.current > FRAME_RECOVERY_THROTTLE_MS
+          ) {
+            frameRecoveryAtMsRef.current = Date.now();
+            void fetchTimesRef.current();
+            return;
+          }
+          setFrameLoadError(resolveRadarErrorMessage(code));
+          setFrameLoadErrorCode(code);
+          if (code !== "rate_limited") {
+            setFrameUrl(null);
+          }
+          return;
+        }
+        if (result.staleRateLimited) {
+          setFrameLoadError(resolveRadarErrorMessage("rate_limited"));
+          setFrameLoadErrorCode("rate_limited");
+        }
+
+        const blob = result.blob;
 
         // Precipitation window stays based on the latest observation frame only.
         if (
@@ -608,6 +693,10 @@ export function RainRadarSection({
           if (!cancelled) {
             setPrecipState(hasPrecip ? "has_precip" : "empty");
           }
+        }
+
+        if (cancelled) {
+          return;
         }
 
         let objectUrl = frameObjectUrlsRef.current.get(url);
@@ -630,7 +719,7 @@ export function RainRadarSection({
     return () => {
       cancelled = true;
     };
-  }, [currentTime, currentEntry, nowIndex, precipState]);
+  }, [currentTime, currentEntry, nowIndex, precipState, ensureFrame]);
 
   // Blob URLs live as long as their cached frame; revoke them all on unmount.
   useEffect(() => {
@@ -640,6 +729,7 @@ export function RainRadarSection({
         URL.revokeObjectURL(objectUrl);
       }
       objectUrls.clear();
+      window.clearTimeout(loadedNotifyTimerRef.current);
     };
   }, []);
 
@@ -650,22 +740,41 @@ export function RainRadarSection({
 
     let cancelled = false;
     let timeoutId = 0;
+    let waitedMs = 0;
+    let waitedOnIndex = indexRef.current;
 
     const schedule = () => {
       const currentIndex = indexRef.current;
-      const delay =
-        currentIndex >= timeline.length - 1 ? FRAME_HOLD_LAST_MS : FRAME_PLAY_MS;
+      if (waitedOnIndex !== currentIndex) {
+        waitedMs = 0;
+        waitedOnIndex = currentIndex;
+      }
+      const loaded = loadedIndicesForTimes(
+        timeline.map((entry) => entry.time),
+        loadedFrameTimesRef.current,
+      );
+      const tick = decidePlaybackTick({
+        currentIndex,
+        length: timeline.length,
+        loaded,
+        alreadyWaitedMs: waitedMs,
+      });
 
       timeoutId = window.setTimeout(() => {
         if (cancelled || !playingRef.current) {
           return;
         }
-        const next =
-          currentIndex >= timeline.length - 1 ? 0 : currentIndex + 1;
-        setIndex(next);
-        indexRef.current = next;
+        if (tick.kind === "wait") {
+          waitedMs += tick.delayMs;
+          schedule();
+          return;
+        }
+        waitedMs = 0;
+        waitedOnIndex = tick.nextIndex;
+        setIndex(tick.nextIndex);
+        indexRef.current = tick.nextIndex;
         schedule();
-      }, delay);
+      }, tick.delayMs);
     };
 
     schedule();
@@ -674,7 +783,69 @@ export function RainRadarSection({
       cancelled = true;
       window.clearTimeout(timeoutId);
     };
-  }, [playing, timeline.length, prefersReducedMotion]);
+  }, [playing, timeline, prefersReducedMotion]);
+
+  // Prefetch the shown frame first, then the rest of the loop, with a cap
+  // on parallel requests so the current image is not starved.
+  useEffect(() => {
+    if (timeline.length < 2) {
+      return;
+    }
+    let cancelled = false;
+    const start = indexRef.current;
+    const order = playbackOrder(start, timeline.length);
+    let cursor = 0;
+
+    const worker = async () => {
+      while (!cancelled) {
+        const position = cursor;
+        cursor += 1;
+        if (position >= order.length) {
+          return;
+        }
+        const entry = timeline[order[position]];
+        if (!entry) {
+          continue;
+        }
+        await ensureFrame(entry);
+      }
+    };
+
+    void Promise.all(
+      Array.from({ length: PLAYBACK_FETCH_CONCURRENCY }, () => worker()),
+    );
+
+    return () => {
+      cancelled = true;
+    };
+  }, [timeline, ensureFrame]);
+
+  useEffect(() => {
+    if (autoStartedRef.current || prefersReducedMotion) {
+      return;
+    }
+    if (pendingSharedTime || sharedViewActive) {
+      return;
+    }
+    if (
+      canAutoStart({
+        length: timeline.length,
+        currentIndex: index,
+        loaded: loadedIndices,
+        sharedView: false,
+      })
+    ) {
+      autoStartedRef.current = true;
+      setPlayingState(true);
+    }
+  }, [
+    index,
+    loadedIndices,
+    pendingSharedTime,
+    prefersReducedMotion,
+    sharedViewActive,
+    timeline.length,
+  ]);
 
   // --- "Verwachting (model)" layer (A5) ---
   useEffect(() => {
@@ -918,7 +1089,7 @@ export function RainRadarSection({
   const atmosphereSamples: AtmosphereSample[] =
     atmosphereOn && atmosphere && atmosphereHour >= 0
       ? atmosphereSamplesAt(atmosphere, atmosphereLevelId, atmosphereHour)
-      : [];
+      : NO_ATMOSPHERE_SAMPLES;
   const atmosphereStatus: AtmosphereLayerStatus = !atmosphereOn
     ? "off"
     : atmosphereSamples.length > 0
@@ -945,7 +1116,7 @@ export function RainRadarSection({
   const cloudSamples: CloudSample[] =
     cloudsOn && clouds && cloudsHour >= 0
       ? cloudSamplesAt(clouds, cloudBandId, cloudsHour)
-      : [];
+      : NO_CLOUD_SAMPLES;
   const cloudsStatus: CloudsLayerStatus = !cloudsOn
     ? "off"
     : clouds && cloudsHour >= 0
@@ -969,7 +1140,7 @@ export function RainRadarSection({
     if (prefersReducedMotion) {
       return;
     }
-    setPlaying((value) => !value);
+    setPlayingState((value) => !value);
   };
 
   const showEmptyWindow =
@@ -993,22 +1164,25 @@ export function RainRadarSection({
     index,
     playing,
     onIndexChange: (next: number) => {
-      setPlaying(false);
+      setPlayingState(false);
       setIndex(next);
     },
     onTogglePlay: handleTogglePlay,
     onStepBack: () => {
-      setPlaying(false);
+      setPlayingState(false);
       setIndex((value) => Math.max(0, value - 1));
     },
     onStepForward: () => {
-      setPlaying(false);
+      setPlayingState(false);
       setIndex((value) => Math.min(timeline.length - 1, value + 1));
     },
     disabled:
       frameLoadErrorCode !== null && frameLoadErrorCode !== "rate_limited",
     playDisabled: prefersReducedMotion,
+    reducedMotion: prefersReducedMotion,
     lagNotice: frameLagNotice,
+    loadedIndices,
+    initialIndex,
   } as const;
 
   const radarBarCollapsible = Boolean(mapFirst) && !isDesktopLayout;
@@ -1023,7 +1197,7 @@ export function RainRadarSection({
     nowIndex >= 0 &&
     index !== nowIndex;
   const handleJumpToNow = useCallback(() => {
-    setPlaying(false);
+    setPlayingState(false);
     setSharedViewActive(false);
     setIndex(nowIndex >= 0 ? nowIndex : Math.max(0, timeline.length - 1));
   }, [nowIndex, timeline.length]);
@@ -1064,7 +1238,6 @@ export function RainRadarSection({
     ) : null;
 
   const hasStatusNotices =
-    prefersReducedMotion ||
     loadState.status === "loading" ||
     loadState.status === "error" ||
     Boolean(frameLoadError) ||
@@ -1073,12 +1246,6 @@ export function RainRadarSection({
 
   const statusBlocks = (
     <>
-      {prefersReducedMotion ? (
-        <p className="text-xs text-[var(--muted)]" data-testid="rain-radar-reduced-motion">
-          Animatie staat uit vanwege voorkeur voor minder beweging.
-        </p>
-      ) : null}
-
       {loadState.status === "loading" ? (
         <StationDataNotice
           message="Regenradar laden…"
