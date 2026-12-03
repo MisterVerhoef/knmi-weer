@@ -9,6 +9,8 @@ import {
   type TransitionEvent as ReactTransitionEvent,
 } from "react";
 
+import { ThemeToggle } from "@/components/ThemeToggle";
+
 type WeatherSidePanelProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -77,15 +79,18 @@ export function WeatherSidePanel({
             <h2 id={headingId} className="text-lg font-semibold">
               Weerdetails
             </h2>
-            <button
-              type="button"
-              className="focus-ring rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-sm font-medium"
-              onClick={() => onOpenChange(false)}
-              aria-label="Sluit weerpaneel"
-              data-testid="weather-panel-close"
-            >
-              Sluiten
-            </button>
+            <div className="flex items-center gap-2">
+              <ThemeToggle />
+              <button
+                type="button"
+                className="focus-ring rounded-md border border-[var(--border)] bg-[var(--card)] px-3 py-1.5 text-sm font-medium"
+                onClick={() => onOpenChange(false)}
+                aria-label="Sluit weerpaneel"
+                data-testid="weather-panel-close"
+              >
+                Sluiten
+              </button>
+            </div>
           </header>
           <div className="weather-side-panel__scroll">{children}</div>
         </div>

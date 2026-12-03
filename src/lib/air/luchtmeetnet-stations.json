@@ -1,0 +1,1051 @@
+[
+{
+"id": "NL49565",
+"name": "Oude Meer-Aalsmeerderdijk",
+"lat": 52.28013,
+"lon": 4.77082,
+"components": [
+"NO2",
+"PM10"
+]
+},
+{
+"id": "NL53020",
+"name": "Strijensas Buitendijk",
+"lat": 51.7134,
+"lon": 4.58325,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10741",
+"name": "Nijmegen-Graafseweg",
+"lat": 51.84137,
+"lon": 5.85778,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10639",
+"name": "Utrecht-Constant Erzeijstraat",
+"lat": 52.06775,
+"lon": 5.12051,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10636",
+"name": "Utrecht-Kardinaal de Jongweg",
+"lat": 52.10503,
+"lon": 5.12446,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10446",
+"name": "Den Haag-Bleriotlaan",
+"lat": 52.03902,
+"lon": 4.35938,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL49701",
+"name": "Zaandam-Wagenschotpad",
+"lat": 52.44801,
+"lon": 4.81671,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL49012",
+"name": "Amsterdam-Van Diemenstraat",
+"lat": 52.38998,
+"lon": 4.88781,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10301",
+"name": "Zierikzee-Lange Slikweg",
+"lat": 51.63471,
+"lon": 3.91662,
+"components": [
+"NO2"
+]
+},
+{
+"id": "NL10617",
+"name": "Biddinghuizen-Kuilweg",
+"lat": 52.42321,
+"lon": 5.59338,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10404",
+"name": "Den Haag-Rebecquestraat",
+"lat": 52.07715,
+"lon": 4.28918,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL01912",
+"name": "Ridderkerk-Voorweg",
+"lat": 51.86173,
+"lon": 4.56381,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL53015",
+"name": "Klundert-Kerkweg",
+"lat": 51.66894,
+"lon": 4.54166,
+"components": [
+"PM25",
+"NO2",
+"PM10"
+]
+},
+{
+"id": "NL53004",
+"name": "Moerdijk-Julianastraat",
+"lat": 51.69941,
+"lon": 4.62371,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL54004",
+"name": "Arnhem Velperbroek",
+"lat": 51.97833,
+"lon": 5.96948,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10450",
+"name": "Den Haag-Neherkade",
+"lat": 52.06254,
+"lon": 4.31855,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49573",
+"name": "Velsen-Reyndersweg",
+"lat": 52.47887,
+"lon": 4.57934,
+"components": [
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL01485",
+"name": "Rotterdam-Hoogvliet",
+"lat": 51.86742,
+"lon": 4.35524,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL01487",
+"name": "Rotterdam-Pleinweg",
+"lat": 51.89113,
+"lon": 4.48066,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10938",
+"name": "Groningen-Nijensteinheerd",
+"lat": 53.24654,
+"lon": 6.60894,
+"components": [
+"PM25",
+"NO2"
+]
+},
+{
+"id": "NL10248",
+"name": "Nistelrode-Gagelstraat",
+"lat": 51.69819,
+"lon": 5.54333,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL49007",
+"name": "Amsterdam-Einsteinweg",
+"lat": 52.38133,
+"lon": 4.84523,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL49553",
+"name": "Wijk aan Zee-De Banjaert",
+"lat": 52.49399,
+"lon": 4.60199,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10722",
+"name": "Eibergen-Lintveldseweg",
+"lat": 52.0918,
+"lon": 6.60537,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL53016",
+"name": "Zevenbergen-Galgenweg",
+"lat": 51.6532,
+"lon": 4.59488,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49021",
+"name": "Amsterdam -Kantershof",
+"lat": 52.32069,
+"lon": 4.9884,
+"components": [
+"NO2"
+]
+},
+{
+"id": "NL10552",
+"name": "Haarlem-Freddie Oversteegenstraat ",
+"lat": 52.37029,
+"lon": 4.65179,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10247",
+"name": "Veldhoven-Europalaan",
+"lat": 51.40736,
+"lon": 5.39333,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL54010",
+"name": "Arnhem GelreDome",
+"lat": 51.9623,
+"lon": 5.89766,
+"components": [
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10230",
+"name": "Biest Houtakker-Biestsestraat",
+"lat": 51.51844,
+"lon": 5.14845,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL50003",
+"name": "Geleen-Asterstraat",
+"lat": 50.98445,
+"lon": 5.82224,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL01496",
+"name": "Rotterdam-HvHolland",
+"lat": 51.9778,
+"lon": 4.12194,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL01497",
+"name": "Rotterdam-Maasvlakte",
+"lat": 51.93352,
+"lon": 3.99972,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL49704",
+"name": "Zaanstad-Hoogtij",
+"lat": 52.428,
+"lon": 4.773,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL01494",
+"name": "Schiedam-A.Arienstraat",
+"lat": 51.92139,
+"lon": 4.40139,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10818",
+"name": "Barsbeek-De Veenen",
+"lat": 52.65414,
+"lon": 6.01757,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10236",
+"name": "Eindhoven-Genovevalaan",
+"lat": 51.46866,
+"lon": 5.47235,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10318",
+"name": "Philippine-Stelleweg",
+"lat": 51.2945,
+"lon": 3.74948,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL50012",
+"name": "Eijsden-Trichterweg",
+"lat": 50.78366,
+"lon": 5.70311,
+"components": [
+"PM25",
+"PM10"
+]
+},
+{
+"id": "NL10643",
+"name": "Utrecht-Griftpark",
+"lat": 52.10131,
+"lon": 5.12818,
+"components": [
+"PM25",
+"NO2"
+]
+},
+{
+"id": "NL01489",
+"name": "Ridderkerk-A16",
+"lat": 51.86942,
+"lon": 4.58007,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10136",
+"name": "Heerlen-Looierstraat",
+"lat": 50.88796,
+"lon": 5.9705,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL50007",
+"name": "Maastricht-Hoge_Fronten",
+"lat": 50.85205,
+"lon": 5.6758,
+"components": [
+"PM25",
+"PM10"
+]
+},
+{
+"id": "NL10133",
+"name": "Wijnandsrade-Opfergeltstraat",
+"lat": 50.90228,
+"lon": 5.88175,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10821",
+"name": "Enschede-Winkelshorst",
+"lat": 52.2345,
+"lon": 6.91949,
+"components": [
+"PM25",
+"NO2"
+]
+},
+{
+"id": "NL49570",
+"name": "Beverwijk-Creutzberglaan",
+"lat": 52.4893,
+"lon": 4.64053,
+"components": [
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10644",
+"name": "Cabauw-Wielsekade",
+"lat": 51.97449,
+"lon": 4.9233,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49002",
+"name": "Amsterdam-Haarlemmerweg",
+"lat": 52.38542,
+"lon": 4.87575,
+"components": [
+"NO2"
+]
+},
+{
+"id": "NL10107",
+"name": "Posterholt-Vlodropperweg",
+"lat": 51.11919,
+"lon": 6.0424,
+"components": [
+"NO2"
+]
+},
+{
+"id": "NL49003",
+"name": "Amsterdam-Nieuwendammerdijk",
+"lat": 52.38931,
+"lon": 4.94382,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49561",
+"name": "Badhoevedorp-Sloterweg",
+"lat": 52.334,
+"lon": 4.77401,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10538",
+"name": "Wieringerwerf-Medemblikkerweg",
+"lat": 52.80342,
+"lon": 5.04898,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL49016",
+"name": "Amsterdam-Westerpark",
+"lat": 52.39397,
+"lon": 4.87016,
+"components": [
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10241",
+"name": "Breda-Bastenakenstraat",
+"lat": 51.60308,
+"lon": 4.78102,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10742",
+"name": "Nijmegen-Ruyterstraat",
+"lat": 51.83822,
+"lon": 5.85694,
+"components": [
+"PM25",
+"NO2"
+]
+},
+{
+"id": "NL50011",
+"name": "Nederweert-Kuilstraat",
+"lat": 51.30333,
+"lon": 5.77136,
+"components": [
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49546",
+"name": "Zaanstad-Hemkade",
+"lat": 52.42023,
+"lon": 4.83206,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10641",
+"name": "Breukelen-A2",
+"lat": 52.20153,
+"lon": 4.98744,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49680",
+"name": "Almere-Boomgaardweg",
+"lat": 52.37357,
+"lon": 5.23926,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10937",
+"name": "Groningen-Europaweg",
+"lat": 53.2178,
+"lon": 6.5789,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10418",
+"name": "Rotterdam-Schiedamsevest",
+"lat": 51.91423,
+"lon": 4.47992,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10237",
+"name": "Eindhoven-Noordbrabantlaan",
+"lat": 51.44416,
+"lon": 5.44483,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL49572",
+"name": "Velsen-Staalstraat",
+"lat": 52.4744,
+"lon": 4.6288,
+"components": [
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49020",
+"name": "Amsterdam-Jan van Galenstraat",
+"lat": 52.37479,
+"lon": 4.86032,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10934",
+"name": "Kollumerwaard-Hooge Zuidwal",
+"lat": 53.33042,
+"lon": 6.27682,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10442",
+"name": "Dordrecht-Bamendaweg",
+"lat": 51.80066,
+"lon": 4.70824,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL49019",
+"name": "Amsterdam-Oude Schans",
+"lat": 52.37206,
+"lon": 4.9044,
+"components": [
+"NO2"
+]
+},
+{
+"id": "NL10131",
+"name": "Vredepeel-Vredeweg",
+"lat": 51.54052,
+"lon": 5.85307,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10437",
+"name": "Westmaas-Groeneweg",
+"lat": 51.78658,
+"lon": 4.45053,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10138",
+"name": "Heerlen-Jamboreepad",
+"lat": 50.90032,
+"lon": 5.98685,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49557",
+"name": "Wijk aan Zee-Bosweg",
+"lat": 52.49005,
+"lon": 4.59931,
+"components": [
+"PM25",
+"PM10"
+]
+},
+{
+"id": "NL10633",
+"name": "Zegveld-Oude Meije",
+"lat": 52.13795,
+"lon": 4.83819,
+"components": [
+"NO2",
+"PM10"
+]
+},
+{
+"id": "NL49022",
+"name": "Amsterdam-Ookmeer",
+"lat": 52.36681,
+"lon": 4.79334,
+"components": [
+"NO2"
+]
+},
+{
+"id": "NL49703",
+"name": "Spaarnwoude-Machineweg",
+"lat": 52.39844,
+"lon": 4.72858,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL01488",
+"name": "Rotterdam-Zwartewaalstraat",
+"lat": 51.89361,
+"lon": 4.48759,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10235",
+"name": "Huijbergen-Vennekenstraat",
+"lat": 51.43444,
+"lon": 4.35984,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10929",
+"name": "Valthermond-Noorderdiep",
+"lat": 52.87573,
+"lon": 6.93243,
+"components": [
+"NO2",
+"PM10"
+]
+},
+{
+"id": "NL10918",
+"name": "Balk-Trophornsterweg",
+"lat": 52.91692,
+"lon": 5.57349,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL01493",
+"name": "Rotterdam-Statenweg",
+"lat": 51.92711,
+"lon": 4.46136,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL01491",
+"name": "Overschie-A13",
+"lat": 51.93858,
+"lon": 4.4307,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL01913",
+"name": "Sluiskil-Stroodorpestraat",
+"lat": 51.27938,
+"lon": 3.83859,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10240",
+"name": "Breda-Tilburgseweg",
+"lat": 51.59353,
+"lon": 4.82494,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL49564",
+"name": "Hoofddorp-Hoofdweg",
+"lat": 52.32745,
+"lon": 4.71507,
+"components": [
+"NO2",
+"PM10"
+]
+},
+{
+"id": "NL50002",
+"name": "Geleen-Vouershof ",
+"lat": 50.96309,
+"lon": 5.81071,
+"components": [
+"NO2"
+]
+},
+{
+"id": "NL49980",
+"name": "Baamsum - Oude Ae",
+"lat": 53.29034,
+"lon": 7.03892,
+"components": [
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL50010",
+"name": "Maastricht-A2-Philipsweg",
+"lat": 50.84105,
+"lon": 5.71898,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10807",
+"name": "Hellendoorn-Luttenbergerweg",
+"lat": 52.38833,
+"lon": 6.40292,
+"components": [
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL10444",
+"name": "De Zilk-Vogelaarsdreef",
+"lat": 52.29656,
+"lon": 4.51082,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49014",
+"name": "Amsterdam-Vondelpark",
+"lat": 52.35971,
+"lon": 4.86621,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49556",
+"name": "De Rijp-Oostdijkje",
+"lat": 52.56359,
+"lon": 4.8617,
+"components": [
+"PM25",
+"PM10"
+]
+},
+{
+"id": "NL10451",
+"name": "Rotterdam-Blankenburgstraat",
+"lat": 51.89336,
+"lon": 4.48792,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49551",
+"name": "IJmuiden-Kanaalstraat",
+"lat": 52.46304,
+"lon": 4.60184,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10445",
+"name": "Den Haag-Amsterdamse Veerkade",
+"lat": 52.07507,
+"lon": 4.31587,
+"components": [
+"NO2",
+"PM10"
+]
+},
+{
+"id": "NL10246",
+"name": "Fijnaart-Zwingelspaansedijk",
+"lat": 51.65373,
+"lon": 4.51527,
+"components": [
+"NO2",
+"PM10"
+]
+},
+{
+"id": "NL01495",
+"name": "Maassluis-Kwartellaan",
+"lat": 51.93207,
+"lon": 4.22799,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL49017",
+"name": "Amsterdam-Stadhouderskade",
+"lat": 52.35804,
+"lon": 4.8997,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10449",
+"name": "Vlaardingen-Riouwlaan",
+"lat": 51.91488,
+"lon": 4.32943,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL50014",
+"name": "Gulpen-Kuttingerweg",
+"lat": 50.75998,
+"lon": 5.91679,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+},
+{
+"id": "NL10738",
+"name": "Wekerom-Riemterdijk",
+"lat": 52.11162,
+"lon": 5.70842,
+"components": [
+"PM25",
+"PM10",
+"NO2"
+]
+},
+{
+"id": "NL53001",
+"name": "Ossendrecht-Burgemeester Voetenstraat",
+"lat": 51.39329,
+"lon": 4.32024,
+"components": [
+"NO2",
+"PM10",
+"PM25"
+]
+}
+]

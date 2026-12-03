@@ -3,6 +3,7 @@ import { formatDistanceKmNl } from "@/lib/weather/format";
 import type { WarningView, WarningsStatus } from "@/lib/warnings/types";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
 
+import { AirQualityCard } from "../AirQualityCard";
 import { AppAlert } from "../AppAlert";
 import { CurrentWeatherCard } from "../CurrentWeatherCard";
 import { Forecast48h } from "../Forecast48h";
@@ -148,6 +149,10 @@ export function WeatherDetailsContent({
             <StationDataNotice message={stationNotice} />
           ) : null}
           <Forecast48h forecast={forecast} layout={forecastLayout} />
+          <AirQualityCard
+            latitude={location.latitude}
+            longitude={location.longitude}
+          />
         </div>
       ) : null}
 

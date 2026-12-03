@@ -113,8 +113,7 @@ export function SiteFooter({ className, embedded }: SiteFooterProps = {}) {
         >
           KNMI
         </a>
-      </p>
-      <p
+      </p>      <p
         className={`${embedded ? "mt-3" : "mx-auto mt-3 max-w-2xl"} font-medium text-[var(--foreground)]`}
         data-testid="disclaimer"
       >
