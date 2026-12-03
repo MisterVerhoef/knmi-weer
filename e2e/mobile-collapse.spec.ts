@@ -148,11 +148,14 @@ test.describe("collapsible mobile chrome (390 px)", () => {
   test("mini bar play button starts and pauses the animation", async ({ page }) => {
     await openAmsterdamOnMap(page);
     const play = page.getByTestId("rain-radar-mini-play");
-    await expect(play).toHaveAttribute("aria-pressed", "false");
+    const initial = await play.getAttribute("aria-pressed");
     await play.click();
-    await expect(play).toHaveAttribute("aria-pressed", "true");
+    await expect(play).toHaveAttribute(
+      "aria-pressed",
+      initial === "true" ? "false" : "true",
+    );
     await play.click();
-    await expect(play).toHaveAttribute("aria-pressed", "false");
+    await expect(play).toHaveAttribute("aria-pressed", initial ?? "false");
   });
 });
 

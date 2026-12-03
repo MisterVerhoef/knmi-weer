@@ -124,6 +124,8 @@ const STATIONS_STALE_RETRY_MS = 5000;
 /** Stable empty list so the map effect does not re-run on every render. */
 const NO_STATIONS: MapStation[] = [];
 const NO_MODEL_VALUES: ModelGridValue[] = [];
+const NO_ATMOSPHERE_SAMPLES: AtmosphereSample[] = [];
+const NO_CLOUD_SAMPLES: CloudSample[] = [];
 
 /** The model layer is off by default; the choice is remembered locally. */
 const MODEL_LAYER_STORAGE_KEY = "knmi-weer:model-layer";
@@ -260,6 +262,7 @@ export function RainRadarSection({
   const frameInFlightRef = useRef(new Map<string, Promise<EnsureFrameResult>>());
   const loadedFrameTimesRef = useRef(new Set<string>());
   const autoStartedRef = useRef(false);
+  const loadedNotifyTimerRef = useRef(0);
   const [loadedFrameTick, setLoadedFrameTick] = useState(0);
   const [initialIndex, setInitialIndex] = useState<number | null>(null);
   const onStationsLoadedRef = useRef(onStationsLoaded);
@@ -362,7 +365,14 @@ export function RainRadarSection({
       return;
     }
     loadedFrameTimesRef.current.add(time);
-    setLoadedFrameTick((value) => value + 1);
+    if (loadedNotifyTimerRef.current) {
+      return;
+    }
+    // Batch UI updates: prefetch would otherwise re-render once per frame.
+    loadedNotifyTimerRef.current = window.setTimeout(() => {
+      loadedNotifyTimerRef.current = 0;
+      setLoadedFrameTick((value) => value + 1);
+    }, 100);
   }, []);
 
   const evictOldestCachedFrame = useCallback((keepUrl: string) => {
@@ -719,6 +729,7 @@ export function RainRadarSection({
         URL.revokeObjectURL(objectUrl);
       }
       objectUrls.clear();
+      window.clearTimeout(loadedNotifyTimerRef.current);
     };
   }, []);
 
@@ -1078,7 +1089,7 @@ export function RainRadarSection({
   const atmosphereSamples: AtmosphereSample[] =
     atmosphereOn && atmosphere && atmosphereHour >= 0
       ? atmosphereSamplesAt(atmosphere, atmosphereLevelId, atmosphereHour)
-      : [];
+      : NO_ATMOSPHERE_SAMPLES;
   const atmosphereStatus: AtmosphereLayerStatus = !atmosphereOn
     ? "off"
     : atmosphereSamples.length > 0
@@ -1105,7 +1116,7 @@ export function RainRadarSection({
   const cloudSamples: CloudSample[] =
     cloudsOn && clouds && cloudsHour >= 0
       ? cloudSamplesAt(clouds, cloudBandId, cloudsHour)
-      : [];
+      : NO_CLOUD_SAMPLES;
   const cloudsStatus: CloudsLayerStatus = !cloudsOn
     ? "off"
     : clouds && cloudsHour >= 0

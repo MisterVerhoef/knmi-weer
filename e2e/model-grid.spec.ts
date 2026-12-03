@@ -16,6 +16,22 @@ async function openAmsterdam(page: Page, options: { counter?: { count: number };
   await expect(page.getByTestId("station-marker").first()).toBeAttached({ timeout: 15_000 });
 }
 
+
+async function pauseRadarAnimation(page: Page) {
+  const buttons = page.locator(
+    '[data-testid="rain-radar-play"], [data-testid="rain-radar-mini-play"]',
+  );
+  const count = await buttons.count();
+  for (let i = 0; i < count; i += 1) {
+    const button = buttons.nth(i);
+    if ((await button.isVisible()) && (await button.getAttribute("aria-pressed")) === "true") {
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "false");
+      return;
+    }
+  }
+}
+
 async function visibleBoxes(page: Page, selector: string, hiddenClass: string): Promise<Rect[]> {
   return page.locator(selector).evaluateAll(
     (elements, hidden) =>
@@ -122,6 +138,7 @@ test.describe("Verwachting (model) layer", () => {
 
   test("model values win over land near Amsterdam; stations are dimmed", async ({ page }) => {
     await openAmsterdam(page);
+    await pauseRadarAnimation(page);
     await page.getByTestId("model-layer-toggle").click();
     await expect(page.getByTestId("model-grid-label").first()).toBeAttached({ timeout: 10_000 });
     await page.waitForTimeout(500);
@@ -174,9 +191,11 @@ test.describe("Verwachting (model) layer", () => {
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
   });
 
+
   test("zoom is capped at 13; above zoom 10 the layer hides with a hint", async ({ page }) => {
     test.setTimeout(90_000);
     await openAmsterdam(page);
+    await pauseRadarAnimation(page);
     await page.getByTestId("model-layer-toggle").click();
     await expect(page.getByTestId("model-grid-label").first()).toBeAttached({ timeout: 10_000 });
     const map = page.getByTestId("rain-radar-map");
@@ -210,6 +229,7 @@ test.describe("Verwachting (model) layer", () => {
 
   test("choice is remembered after a reload", async ({ page }) => {
     await openAmsterdam(page);
+    await pauseRadarAnimation(page);
     await page.getByTestId("model-layer-toggle").click();
     await expect(page.getByTestId("model-grid-label").first()).toBeAttached({ timeout: 10_000 });
     await page.reload();

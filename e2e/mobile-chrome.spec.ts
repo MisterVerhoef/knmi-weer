@@ -42,6 +42,7 @@ test.describe("mobile radar bar (390 px)", () => {
   });
 
   test("full time is visible next to the controls", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await registerBaselineMocks(page);
     await page.route("**/api/radar/times", (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(laggingRadarTimes()) }),
@@ -64,9 +65,11 @@ test.describe("mobile radar bar (390 px)", () => {
   test("every control in the radar bar is at least 44×44", async ({ page }) => {
     await openAmsterdamOnMap(page);
     const targets = await visibleChromeTargets(page);
-    expect(targets.map((t) => t.name)).toEqual(
-      expect.arrayContaining(["Vorige radarbeeld", "Afspelen", "Volgende radarbeeld", "Legenda"]),
+    const names = targets.map((t) => t.name);
+    expect(names).toEqual(
+      expect.arrayContaining(["Vorige radarbeeld", "Volgende radarbeeld", "Legenda"]),
     );
+    expect(names.some((name) => name === "Afspelen" || name === "Pauze")).toBe(true);
     expect(targets.some((t) => t.name.startsWith("✓"))).toBe(true);
     for (const target of targets) {
       expect(target.width, target.name).toBeGreaterThanOrEqual(44);
