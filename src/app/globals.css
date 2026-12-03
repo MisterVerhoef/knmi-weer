@@ -980,6 +980,7 @@ body {
    for the 16px thumb: 8px + (100% - 16px) * split. */
 .radar-timeline-scope {
   --radar-split-pos: calc(8px + (100% - 16px) * var(--radar-split, 1));
+  position: relative;
 }
 
 .radar-timeline-slider {
@@ -1032,6 +1033,21 @@ body {
   line-height: 1.2;
   white-space: nowrap;
   color: var(--muted);
+}
+
+/* Map-first mobile: do not add a row (that shrank the visible map on 375×667).
+   Sit under the clock, left of the collapse button, inside the 44px play row. */
+@media (max-width: 1023px) {
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-loading-frames {
+    position: absolute;
+    right: 2.75rem;
+    top: 1.65rem;
+    z-index: 3;
+    line-height: 1;
+    margin: 0;
+    padding: 0 2px;
+    pointer-events: none;
+  }
 }
 
 .radar-timeline-range {
