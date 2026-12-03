@@ -1179,6 +1179,7 @@ export function RainRadarSection({
     disabled:
       frameLoadErrorCode !== null && frameLoadErrorCode !== "rate_limited",
     playDisabled: prefersReducedMotion,
+    reducedMotion: prefersReducedMotion,
     lagNotice: frameLagNotice,
     loadedIndices,
     initialIndex,
@@ -1237,7 +1238,6 @@ export function RainRadarSection({
     ) : null;
 
   const hasStatusNotices =
-    prefersReducedMotion ||
     loadState.status === "loading" ||
     loadState.status === "error" ||
     Boolean(frameLoadError) ||
@@ -1246,12 +1246,6 @@ export function RainRadarSection({
 
   const statusBlocks = (
     <>
-      {prefersReducedMotion ? (
-        <p className="text-xs text-[var(--muted)]" data-testid="rain-radar-reduced-motion">
-          Animatie staat uit vanwege voorkeur voor minder beweging.
-        </p>
-      ) : null}
-
       {loadState.status === "loading" ? (
         <StationDataNotice
           message="Regenradar laden…"

@@ -65,13 +65,22 @@ test.describe("regenradar: progressief afspelen", () => {
       .not.toBe(startValue);
 
     expect(heldReleased).toBe(false);
-    await expect(page.getByTestId("radar-timeline-pending")).toBeVisible();
-    await expect(
-      page.locator('[data-testid="radar-timeline-pending-tick"]').first(),
-    ).toBeVisible();
+    // Buffer fill: dimmed track behind, full-colour track masked to loaded bands.
+    const buffer = page.getByTestId("radar-timeline-pending");
+    await expect(buffer).toBeVisible();
+    const mask = await page
+      .locator(".radar-timeline-track")
+      .evaluate(
+        (el) => (el as HTMLElement).style.maskImage || (el as HTMLElement).style.webkitMaskImage,
+      );
+    expect(mask).toContain("linear-gradient");
+    await expect(page.getByTestId("rain-radar-loading-frames")).toHaveText("beelden laden…");
 
     heldReleased = true;
     releaseHeld();
+    // Once every frame is loaded, the buffer and the status text disappear.
+    await expect(page.getByTestId("rain-radar-loading-frames")).toBeHidden({ timeout: 20_000 });
+    await expect(buffer).toBeHidden();
     // Prefetch may not have reached the held frame yet; that's fine.
     void heldRequested;
   });
@@ -108,7 +117,7 @@ test.describe("regenradar: progressief afspelen", () => {
     await expect(play).toBeDisabled();
     await expect(page.getByTestId("rain-radar-reduced-motion")).toBeVisible();
     await expect(page.getByTestId("rain-radar-reduced-motion")).toHaveText(
-      /Animatie staat uit vanwege voorkeur voor minder beweging/,
+      /Animatie staat uit \(minder beweging\)/,
     );
 
     const startValue = await slider.inputValue();

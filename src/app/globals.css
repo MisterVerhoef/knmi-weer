@@ -11,9 +11,12 @@
   --error-border: #b42318;
   --error-fg: #5c1010;
   --stale-fg: #7a4e00;
-  /* Radar timeline: observation tint = accent, forecast tint = amber. */
+  /* Radar timeline: observation tint = accent, forecast tint = amber.
+     Pending tokens are dimmed versions of the same hue (>= 3:1 vs the fill). */
   --radar-timeline-obs: #0066a1;
   --radar-timeline-forecast: #b45309;
+  --radar-timeline-obs-pending: #00101c;
+  --radar-timeline-forecast-pending: #3a1200;
   --warning-yellow: #F6C51B;
   --warning-orange: #E87722;
   --warning-red: #C31F1F;
@@ -33,6 +36,8 @@
     --stale-fg: #e4b85c;
     --radar-timeline-obs: #4da3d9;
     --radar-timeline-forecast: #fbbf24;
+    --radar-timeline-obs-pending: #0c3044;
+    --radar-timeline-forecast-pending: #4a3500;
     --warning-yellow: #F6C51B;
     --warning-orange: #F0923A;
     --warning-red: #E05656;
@@ -64,6 +69,8 @@
   --stale-fg: #e4b85c;
   --radar-timeline-obs: #4da3d9;
   --radar-timeline-forecast: #fbbf24;
+  --radar-timeline-obs-pending: #0c3044;
+  --radar-timeline-forecast-pending: #4a3500;
   --warning-yellow: #F6C51B;
   --warning-orange: #F0923A;
   --warning-red: #E05656;
@@ -998,26 +1005,33 @@ body {
   pointer-events: none;
 }
 
-/* Subtle marks for frames that are still loading; does not change layout. */
-.radar-timeline-pending {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  pointer-events: none;
-  z-index: 2;
-}
-
-.radar-timeline-pending-tick {
+/* Buffer fill for frames that are still loading: a dimmed full-width track
+   behind the full-colour track (which is masked to the loaded bands).
+   Same geometry as .radar-timeline-track, so layout/CLS is unchanged. */
+.radar-timeline-buffer {
   position: absolute;
   top: 50%;
-  width: 3px;
-  height: 3px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  transform: translateY(-50%);
   border-radius: 9999px;
-  background: var(--foreground);
-  opacity: 0.35;
-  transform: translate(-50%, -50%);
+  background: linear-gradient(
+    to right,
+    var(--radar-timeline-obs-pending) 0,
+    var(--radar-timeline-obs-pending) var(--radar-split-pos),
+    var(--radar-timeline-forecast-pending) var(--radar-split-pos),
+    var(--radar-timeline-forecast-pending) 100%
+  );
+  pointer-events: none;
+}
+
+/* Short status next to the clock while frames are still loading. */
+.radar-timeline-loading-frames {
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--muted);
 }
 
 .radar-timeline-range {
