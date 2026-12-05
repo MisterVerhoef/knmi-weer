@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { RADAR_FRAME_URL_VERSION } from "../src/lib/radar/frame-data-cache";
 import {
   ensureWeatherDetailsVisible,
   openAmsterdamOnMap,
@@ -256,7 +257,7 @@ test.describe("radar frames load on every visit (data-cache regression)", () => 
     // Versioned URLs skip frames cached before the fix.
     expect(frameRequests.length).toBeGreaterThan(0);
     for (const url of frameRequests) {
-      expect(new URL(url).searchParams.get("v")).toBe("2");
+      expect(new URL(url).searchParams.get("v")).toBe(RADAR_FRAME_URL_VERSION);
     }
   });
 });

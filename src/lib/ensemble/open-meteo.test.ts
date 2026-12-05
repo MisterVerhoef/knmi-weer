@@ -115,6 +115,9 @@ describe("fetchEnsembleSpreadForTests", () => {
     expect(requested).toContain("ensemble-api.open-meteo.com");
     expect(requested).toContain("models=ecmwf_ifs025");
     expect(requested).not.toContain("apikey=");
+    const init = fetchMock.mock.calls.at(0)?.at(1) as RequestInit | undefined;
+    expect(init?.cache).toBe("no-store");
+    expect((init as { next?: unknown } | undefined)?.next).toBeUndefined();
   });
 
   it("maps a 429 to a rate-limit error", async () => {

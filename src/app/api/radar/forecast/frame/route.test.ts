@@ -24,10 +24,6 @@ function frameUrl(reference: string, leadMinutes: number): string {
   return `http://localhost/api/radar/forecast/frame?reference=${encodeURIComponent(reference)}&time=${encodeURIComponent(time)}`;
 }
 
-vi.mock("next/cache", () => ({
-  unstable_cache: <T extends (...args: unknown[]) => unknown>(fn: T) => fn,
-}));
-
 type FrameParams = {
   reference: string;
   time: string;
@@ -62,8 +58,9 @@ describe("GET /api/radar/forecast/frame", () => {
     const reference = recentReference();
     const response = await GET(new Request(frameUrl(reference, 35)));
     expect(response.status).toBe(200);
-    expect(response.headers.get("Cache-Control")).toContain("immutable");
-    expect(response.headers.get("Cache-Control")).toContain("max-age=86400");
+    expect(response.headers.get("Cache-Control")).toBe(
+      "public, max-age=86400, s-maxage=86400, immutable",
+    );
     expect(response.headers.get("Content-Type")).toBe("image/png");
     expect(response.headers.get("X-Radar-Reference")).toBe(reference);
     expect(response.headers.get("X-Radar-Time")).toBe(
@@ -125,21 +122,30 @@ describe("GET /api/radar/forecast/frame", () => {
     expect(body.error.code).toBe("radar_unavailable");
   });
 
-  it("serveert een stale frame (200, X-Radar-Stale) bij rate_limited na eerder succes", async () => {
+  it("serveert bij een herhaalverzoek voor dezelfde URL het exacte frame uit het geheugen, zonder KNMI opnieuw te raken", async () => {
     const reference = recentReference();
     const url = frameUrl(reference, 50);
 
     const first = await GET(new Request(url));
     expect(first.status).toBe(200);
+    expect(fetchForecastFramePngMock).toHaveBeenCalledTimes(1);
 
+    // Na een 429 is de exacte key een geheugen-hit: 200 zonder X-Radar-Stale
+    // en met de immutable long-TTL cache headers; KNMI wordt niet opnieuw geroepen.
     fetchForecastFramePngMock.mockRejectedValue(
       new RadarUpstreamError("rate_limited", 429),
     );
     const second = await GET(new Request(url));
     expect(second.status).toBe(200);
-    expect(second.headers.get("X-Radar-Stale")).toBe("rate_limited");
-    expect(second.headers.get("Cache-Control")).toBe("public, max-age=60");
+    expect(second.headers.get("X-Radar-Stale")).toBeNull();
+    expect(second.headers.get("Cache-Control")).toBe(
+      "public, max-age=86400, s-maxage=86400, immutable",
+    );
     expect(second.headers.get("X-Radar-Reference")).toBe(reference);
+    expect([...new Uint8Array(await second.arrayBuffer())]).toEqual([
+      137, 80, 78, 71,
+    ]);
+    expect(fetchForecastFramePngMock).toHaveBeenCalledTimes(1);
   });
 
   it("serveert het laatste goede forecast-frame als een andere stap rate-limited is", async () => {

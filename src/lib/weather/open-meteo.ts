@@ -1,7 +1,4 @@
-import { unstable_cache } from "next/cache";
-
 import {
-  CACHE_REVALIDATE_SECONDS,
   CURRENT_PARAMS,
   DAILY_PARAMS,
   FETCH_TIMEOUT_MS,
@@ -208,7 +205,9 @@ async function fetchOpenMeteoForecast(
   try {
     response = await fetch(url, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      next: { revalidate: CACHE_REVALIDATE_SECONDS },
+      // Cached at the CDN via the /api/weather route's Cache-Control header;
+      // keep the upstream fetch out of Vercel's Data Cache.
+      cache: "no-store",
     });
   } catch (error) {
     const isTimeout =
@@ -246,19 +245,9 @@ export async function getWeatherForecast(
   const latitude = roundCoordinate(lat);
   const longitude = roundCoordinate(lon);
 
-  const cached = unstable_cache(
-    () => fetchOpenMeteoForecast(latitude, longitude),
-    [
-      "knmi-weather",
-      FORECAST_MODEL,
-      "15d",
-      latitude.toFixed(2),
-      longitude.toFixed(2),
-    ],
-    { revalidate: CACHE_REVALIDATE_SECONDS },
-  );
-
-  return cached();
+  // No unstable_cache here: the /api/weather route's CDN Cache-Control header
+  // is the single cache layer for this response.
+  return fetchOpenMeteoForecast(latitude, longitude);
 }
 
 /** Exposed for unit tests (bypasses Next.js data cache). */

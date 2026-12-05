@@ -14,10 +14,6 @@ const mockTimes = {
   source: { dataset: "nl_rdr_data_rtcor_5m_1.0", retrievedAt: "2026-11-19T18:55:00.000Z" },
 };
 
-vi.mock("next/cache", () => ({
-  unstable_cache: <T extends (...args: unknown[]) => unknown>(fn: T) => fn,
-}));
-
 vi.mock("@/lib/radar/wms", () => ({
   isTimeInRecentRadarWindow: vi.fn(async (time: string) =>
     mockTimes.times.includes(time),
@@ -45,13 +41,15 @@ describe("GET /api/radar/frame", () => {
     observationFrameCache.clear();
   });
 
-  it("zet immutable cache headers", async () => {
+  it("zet immutable cache headers met s-maxage voor de CDN", async () => {
     const request = new Request(
       "http://localhost/api/radar/frame?time=2026-11-19T18:50:00Z",
     );
     const response = await GET(request);
     expect(response.status).toBe(200);
-    expect(response.headers.get("Cache-Control")).toContain("immutable");
+    expect(response.headers.get("Cache-Control")).toBe(
+      "public, max-age=86400, s-maxage=86400, immutable",
+    );
     expect(response.headers.get("Content-Type")).toBe("image/png");
   });
 
@@ -83,19 +81,28 @@ describe("GET /api/radar/frame", () => {
     expect(body.error.code).toBe("rate_limited");
   });
 
-  it("serveert een stale frame (200, X-Radar-Stale) bij rate_limited na eerder succes", async () => {
+  it("serveert bij een herhaalverzoek voor dezelfde URL het exacte frame uit het geheugen, zonder KNMI opnieuw te raken", async () => {
     const url = "http://localhost/api/radar/frame?time=2026-11-19T18:50:00Z";
     const first = await GET(new Request(url));
     expect(first.status).toBe(200);
+    expect(fetchRadarFramePng).toHaveBeenCalledTimes(1);
 
+    // Na een 429 zou de oude data-cache route een stale frame serveren; met de
+    // geheugen-cache is de exacte key een hit en wordt KNMI niet opnieuw geroepen.
     vi.mocked(fetchRadarFramePng).mockRejectedValue(
       new RadarUpstreamError("rate_limited", 429),
     );
     const second = await GET(new Request(url));
     expect(second.status).toBe(200);
-    expect(second.headers.get("X-Radar-Stale")).toBe("rate_limited");
-    expect(second.headers.get("Cache-Control")).toBe("public, max-age=60");
+    expect(second.headers.get("X-Radar-Stale")).toBeNull();
+    expect(second.headers.get("Cache-Control")).toBe(
+      "public, max-age=86400, s-maxage=86400, immutable",
+    );
     expect(second.headers.get("Content-Type")).toBe("image/png");
+    expect([...new Uint8Array(await second.arrayBuffer())]).toEqual([
+      137, 80, 78, 71,
+    ]);
+    expect(fetchRadarFramePng).toHaveBeenCalledTimes(1);
   });
 
   it("serveert het laatste goede frame als een andere tijd rate-limited is", async () => {

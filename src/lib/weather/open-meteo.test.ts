@@ -139,6 +139,9 @@ describe("fetchWeatherForecastForTests", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
     const requestUrl = String(fetchMock.mock.calls[0]?.[0]);
     expect(requestUrl).toContain("models=knmi_seamless");
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+    expect(init?.cache).toBe("no-store");
+    expect((init as { next?: unknown } | undefined)?.next).toBeUndefined();
   });
 
   it("maps upstream HTTP 429 to rate_limited", async () => {

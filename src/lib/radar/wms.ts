@@ -114,15 +114,9 @@ function buildWmsUrl(
   return url;
 }
 
-type CapabilitiesFetchOptions = {
-  /** Bypass Next's fetch cache (used when the cached copy proved stale). */
-  fresh?: boolean;
-};
-
 async function fetchWmsCapabilitiesXml(
   auth: WmsAuth,
   dataset: string = RADAR_DATASET,
-  options: CapabilitiesFetchOptions = {},
 ): Promise<{ xml: string; auth: WmsAuth }> {
   const url = buildWmsUrl(
     auth.baseUrl,
@@ -138,9 +132,9 @@ async function fetchWmsCapabilitiesXml(
     response = await fetch(url.toString(), {
       headers: auth.headers,
       signal: AbortSignal.timeout(RADAR_WMS_FETCH_TIMEOUT_MS),
-      ...(options.fresh
-        ? { cache: "no-store" as const }
-        : { next: { revalidate: RADAR_TIMES_CACHE_SECONDS } }),
+      // Always bypass the fetch cache: the unstable_cache layer on the times
+      // list is the single Data Cache entry for GetCapabilities.
+      cache: "no-store",
     });
   } catch {
     throw new RadarUpstreamError("upstream_error", 503);
@@ -153,7 +147,6 @@ async function fetchWmsCapabilitiesXml(
 
 async function fetchWmsCapabilitiesWithFallback(
   dataset: string = RADAR_DATASET,
-  options: CapabilitiesFetchOptions = {},
 ): Promise<{
   xml: string;
   auth: WmsAuth;
@@ -163,7 +156,7 @@ async function fetchWmsCapabilitiesWithFallback(
 
   for (const candidate of candidates) {
     try {
-      return await fetchWmsCapabilitiesXml(candidate, dataset, options);
+      return await fetchWmsCapabilitiesXml(candidate, dataset);
     } catch (error) {
       if (error instanceof RadarUpstreamError) {
         lastError = error;
@@ -187,10 +180,8 @@ function extractTimeDimension(capabilitiesXml: string): string | null {
   return match?.[1]?.trim() ?? null;
 }
 
-async function fetchRadarTimesUncached(
-  options: CapabilitiesFetchOptions = {},
-): Promise<RadarTimesPayload> {
-  const { xml, auth } = await fetchWmsCapabilitiesWithFallback(RADAR_DATASET, options);
+async function fetchRadarTimesUncached(): Promise<RadarTimesPayload> {
+  const { xml, auth } = await fetchWmsCapabilitiesWithFallback(RADAR_DATASET);
   const dimension = extractTimeDimension(xml);
 
   if (!dimension) {
@@ -255,7 +246,7 @@ export async function getRadarTimes(): Promise<RadarTimesPayload> {
   }
   // Stale (or unreadable) cache entry: fetch the live list now. The data
   // cache refreshes itself in the background on this same request.
-  return fetchRadarTimesUncached({ fresh: true });
+  return fetchRadarTimesUncached();
 }
 
 export type ForecastTimesPayload = {
@@ -275,13 +266,8 @@ export type ForecastTimesPayload = {
   };
 };
 
-async function fetchForecastTimesUncached(
-  options: CapabilitiesFetchOptions = {},
-): Promise<ForecastTimesPayload> {
-  const { xml, auth } = await fetchWmsCapabilitiesWithFallback(
-    FORECAST_DATASET,
-    options,
-  );
+async function fetchForecastTimesUncached(): Promise<ForecastTimesPayload> {
+  const { xml, auth } = await fetchWmsCapabilitiesWithFallback(FORECAST_DATASET);
   const dimensions = parseForecastDimensions(xml);
 
   if (!dimensions) {
@@ -332,7 +318,7 @@ export async function getForecastTimes(): Promise<ForecastTimesPayload> {
   if (!isCachedPayloadStale(cached?.source?.retrievedAt, FORECAST_TIMES_CACHE_SECONDS)) {
     return cached;
   }
-  return fetchForecastTimesUncached({ fresh: true });
+  return fetchForecastTimesUncached();
 }
 
 export type RadarGetMapParams = {
@@ -383,6 +369,9 @@ async function fetchWmsGetMapForAuth(
   try {
     response = await fetch(url.toString(), {
       headers: auth.headers,
+      // Frames are immutable per timestamp; never let them enter Next's data
+      // cache (the Vercel Data Cache write quota is exhausted by these).
+      cache: "no-store",
       signal: AbortSignal.timeout(RADAR_WMS_FETCH_TIMEOUT_MS),
     });
   } catch {
