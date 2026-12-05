@@ -1,10 +1,6 @@
 import { NextResponse } from "next/server";
 
 import {
-  fetchFrameThroughDataCache,
-  type FramePayload,
-} from "@/lib/radar/frame-data-cache";
-import {
   FORECAST_LAYER,
   RADAR_FRAME_CACHE_SECONDS,
   RADAR_FRAME_HEIGHT,
@@ -21,7 +17,7 @@ import { fetchForecastFramePng } from "@/lib/radar/wms";
 
 export const dynamic = "force-dynamic";
 
-const FRAME_SERVER_REVALIDATE_SECONDS = 300;
+const FRAME_CACHE_CONTROL = `public, max-age=${RADAR_FRAME_CACHE_SECONDS}, s-maxage=${RADAR_FRAME_CACHE_SECONDS}, immutable`;
 
 function parseForecastFrameQuery(
   searchParams: URLSearchParams,
@@ -69,17 +65,6 @@ function parseForecastFrameQuery(
   };
 }
 
-async function fetchFrameWithCache(
-  cacheKey: string,
-  params: Parameters<typeof fetchForecastFramePng>[0],
-): Promise<FramePayload> {
-  return fetchFrameThroughDataCache(
-    ["radar-forecast-frame-v2", cacheKey],
-    () => fetchForecastFramePng(params),
-    FRAME_SERVER_REVALIDATE_SECONDS,
-  );
-}
-
 export async function GET(request: Request): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
   const parsed = parseForecastFrameQuery(searchParams);
@@ -94,8 +79,24 @@ export async function GET(request: Request): Promise<NextResponse> {
   const { reference, time, width, height } = parsed.value;
   const cacheKey = forecastCacheKey(reference, time);
 
+  // Positive in-process cache: the exact immutable frame is already in memory,
+  // so KNMI is not called again.
+  const memoryHit = forecastFrameCache.read(cacheKey);
+  if (memoryHit) {
+    return new NextResponse(memoryHit.body, {
+      status: 200,
+      headers: {
+        "Content-Type": memoryHit.contentType,
+        "Cache-Control": FRAME_CACHE_CONTROL,
+        "X-Radar-Time": time,
+        "X-Radar-Reference": reference,
+        "X-Radar-Cache-Key": cacheKey,
+      },
+    });
+  }
+
   try {
-    const { body, contentType } = await fetchFrameWithCache(cacheKey, {
+    const { body, contentType } = await fetchForecastFramePng({
       reference,
       time,
       width,
@@ -109,7 +110,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       status: 200,
       headers: {
         "Content-Type": contentType,
-        "Cache-Control": `public, max-age=${RADAR_FRAME_CACHE_SECONDS}, immutable`,
+        "Cache-Control": FRAME_CACHE_CONTROL,
         "X-Radar-Time": time,
         "X-Radar-Reference": reference,
         "X-Radar-Cache-Key": cacheKey,

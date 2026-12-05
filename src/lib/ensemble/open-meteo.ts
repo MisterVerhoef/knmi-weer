@@ -1,11 +1,8 @@
-import { unstable_cache } from "next/cache";
-
 import { WEATHER_TIMEZONE } from "@/lib/weather/constants";
 import { WeatherUpstreamError } from "@/lib/weather/errors";
 import { roundCoordinate } from "@/lib/weather/validation";
 
 import {
-  ENSEMBLE_CACHE_REVALIDATE_SECONDS,
   ENSEMBLE_CUSTOMER_BASE,
   ENSEMBLE_DAILY_PARAMS,
   ENSEMBLE_FETCH_TIMEOUT_MS,
@@ -136,7 +133,9 @@ async function fetchEnsembleSpread(
   try {
     response = await fetch(url, {
       signal: AbortSignal.timeout(ENSEMBLE_FETCH_TIMEOUT_MS),
-      next: { revalidate: ENSEMBLE_CACHE_REVALIDATE_SECONDS },
+      // Cached at the CDN via the /api/weather route's Cache-Control header;
+      // keep the upstream fetch out of Vercel's Data Cache.
+      cache: "no-store",
     });
   } catch (error) {
     const isTimeout =
@@ -174,19 +173,9 @@ export async function getEnsembleSpread(
   const latitude = roundCoordinate(lat);
   const longitude = roundCoordinate(lon);
 
-  const cached = unstable_cache(
-    () => fetchEnsembleSpread(latitude, longitude),
-    [
-      "knmi-ensemble",
-      ENSEMBLE_MODEL,
-      String(ENSEMBLE_FORECAST_DAYS),
-      latitude.toFixed(2),
-      longitude.toFixed(2),
-    ],
-    { revalidate: ENSEMBLE_CACHE_REVALIDATE_SECONDS },
-  );
-
-  return cached();
+  // No unstable_cache here: the /api/weather route's CDN Cache-Control header
+  // is the single cache layer for this response.
+  return fetchEnsembleSpread(latitude, longitude);
 }
 
 /**

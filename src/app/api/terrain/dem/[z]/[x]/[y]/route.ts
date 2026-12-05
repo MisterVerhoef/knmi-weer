@@ -21,7 +21,7 @@ export async function GET(
 
   try {
     const upstream = await fetch(demTileUpstreamUrl(coords.z, coords.x, coords.y), {
-      next: { revalidate: 86_400 },
+      cache: "no-store",
     });
     if (!upstream.ok) {
       return new NextResponse(null, { status: 502 });

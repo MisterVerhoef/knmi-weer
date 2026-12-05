@@ -13,9 +13,25 @@ type Entry = {
 };
 
 const FRAME_MEMORY_TTL_MS = 86_400_000;
+const FRAME_MEMORY_MAX_ENTRIES = 256;
 
-export function createFrameMemoryCache(ttlMs: number = FRAME_MEMORY_TTL_MS) {
+export function createFrameMemoryCache(
+  ttlMs: number = FRAME_MEMORY_TTL_MS,
+  maxEntries: number = FRAME_MEMORY_MAX_ENTRIES,
+) {
   const map = new Map<string, Entry>();
+
+  function evictOverflow(): void {
+    // Map iterates in insertion order; re-storing a key moves it to the end,
+    // so the first key is the one with the oldest storedAt.
+    while (map.size > maxEntries) {
+      const oldest = map.keys().next();
+      if (oldest.done) {
+        return;
+      }
+      map.delete(oldest.value);
+    }
+  }
 
   function live(key: string): Entry | null {
     const entry = map.get(key);
@@ -31,7 +47,9 @@ export function createFrameMemoryCache(ttlMs: number = FRAME_MEMORY_TTL_MS) {
 
   return {
     store(cacheKey: string, body: ArrayBuffer, contentType: string): void {
+      map.delete(cacheKey);
       map.set(cacheKey, { body, contentType, storedAt: Date.now() });
+      evictOverflow();
     },
     read(cacheKey: string): CachedRadarFrame | null {
       const entry = live(cacheKey);

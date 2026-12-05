@@ -1,5 +1,3 @@
-import { unstable_cache } from "next/cache";
-
 import { LocationUpstreamError } from "./errors";
 import {
   buildSuggestionFromWeergavenaam,
@@ -20,9 +18,6 @@ const SUGGEST_FQ = "type:(woonplaats OR gemeente OR adres)";
 
 const FETCH_TIMEOUT_MS = 6000;
 
-const SUGGEST_CACHE_SECONDS = 300;
-const LOOKUP_CACHE_SECONDS = 86400;
-
 async function fetchPdok(
   path: string,
   searchParams: Record<string, string>,
@@ -38,7 +33,9 @@ async function fetchPdok(
   try {
     const response = await fetch(url, {
       signal: controller.signal,
-      next: { revalidate: SUGGEST_CACHE_SECONDS },
+      // Cached at the CDN via the /api/locations route's Cache-Control
+      // headers; keep the upstream fetch out of Vercel's Data Cache.
+      cache: "no-store",
     });
 
     if (!response.ok) {
@@ -123,21 +120,15 @@ async function fetchLookupUncached(id: string): Promise<ResolvedLocation> {
   };
 }
 
+// No unstable_cache here: the /api/locations route's CDN Cache-Control
+// headers (s-maxage=300 suggest, s-maxage=86400 lookup) are the single
+// cache layer for these responses.
 export function getLocationSuggestions(
   q: string,
 ): Promise<LocationSuggestion[]> {
-  const cacheKey = q.toLowerCase().trim();
-  return unstable_cache(
-    () => fetchSuggestUncached(q),
-    ["pdok-suggest", cacheKey],
-    { revalidate: SUGGEST_CACHE_SECONDS },
-  )();
+  return fetchSuggestUncached(q);
 }
 
 export function lookupLocation(id: string): Promise<ResolvedLocation> {
-  return unstable_cache(
-    () => fetchLookupUncached(id),
-    ["pdok-lookup", id],
-    { revalidate: LOOKUP_CACHE_SECONDS },
-  )();
+  return fetchLookupUncached(id);
 }
