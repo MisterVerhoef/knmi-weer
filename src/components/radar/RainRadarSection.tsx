@@ -467,6 +467,10 @@ export function RainRadarSection({
       setInitialIndex((previous) => previous ?? found);
       setSharedViewActive(true);
       setPendingSharedTime(null);
+      // A shared link deliberately lands paused: auto-start has been
+      // considered, so leaving the shared view (e.g. «Naar nu») must not
+      // start autoplay.
+      autoStartedRef.current = true;
     } else if (forecastState.status === "ready" || forecastState.status === "unavailable") {
       onSharedTimeExpiredRef.current?.();
       setSharedViewActive(false);
@@ -820,6 +824,9 @@ export function RainRadarSection({
     };
   }, [timeline, ensureFrame]);
 
+  // Auto-start playback once enough frames are loaded. Never auto-start after
+  // a shared link landed paused (autoStartedRef is set there and in
+  // handleJumpToNow), so «Naar nu» keeps the clock on the newest observation.
   useEffect(() => {
     if (autoStartedRef.current || prefersReducedMotion) {
       return;
@@ -1197,6 +1204,9 @@ export function RainRadarSection({
     nowIndex >= 0 &&
     index !== nowIndex;
   const handleJumpToNow = useCallback(() => {
+    // «Naar nu» is an explicit pause: mark auto-start as considered so the
+    // auto-start effect does not resume playback once sharedViewActive clears.
+    autoStartedRef.current = true;
     setPlayingState(false);
     setSharedViewActive(false);
     setIndex(nowIndex >= 0 ? nowIndex : Math.max(0, timeline.length - 1));
