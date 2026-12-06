@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { appZoom, zoomUntil } from "./helpers/map-zoom";
 import {
   openAmsterdamOnMap,
   registerTerrainTilesetMock,
@@ -27,38 +28,6 @@ async function pauseRadarAnimation(page: Page) {
       return;
     }
   }
-}
-
-async function appZoom(page: Page) {
-  return Number(await map(page).getAttribute("data-map-zoom"));
-}
-
-async function zoomUntil(
-  page: Page,
-  predicate: (zoom: number) => boolean,
-  direction: "in" | "out",
-) {
-  const button =
-    direction === "in"
-      ? page.locator(".maplibregl-ctrl-zoom-in")
-      : page.locator(".maplibregl-ctrl-zoom-out");
-  for (let step = 0; step < 12; step += 1) {
-    if (predicate(await appZoom(page))) {
-      return;
-    }
-    if (await button.isDisabled()) {
-      break;
-    }
-    const before = await appZoom(page);
-    await button.click();
-    await expect
-      .poll(async () => appZoom(page), { timeout: 3_000 })
-      .not.toBe(before);
-  }
-  expect(
-    predicate(await appZoom(page)),
-    `zoom ended at ${await appZoom(page)}, direction ${direction}`,
-  ).toBe(true);
 }
 
 test.describe("B3: 3D-gebouwen", () => {

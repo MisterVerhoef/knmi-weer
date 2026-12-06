@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { zoomUntil } from "./helpers/map-zoom";
 import {
   openAmsterdamOnMap,
   precipPng,
@@ -8,35 +9,11 @@ import {
 
 /** Must match `TERRAIN_MIN_ZOOM` in src/lib/radar/terrain.ts (app scale). */
 const TERRAIN_MIN_ZOOM = 9;
+/** Must match `MAP_3D_PITCH` in src/lib/radar/map-3d.ts. */
+const MAP_3D_PITCH = 50;
 
 const map = (page: Page) => page.getByTestId("rain-radar-map");
 const toggle3d = (page: Page) => page.getByTestId("map-3d-toggle");
-
-async function appZoom(page: Page) {
-  return Number(await map(page).getAttribute("data-map-zoom"));
-}
-
-async function zoomUntil(
-  page: Page,
-  predicate: (zoom: number) => boolean,
-  direction: "in" | "out",
-) {
-  const button =
-    direction === "in"
-      ? page.locator(".maplibregl-ctrl-zoom-in")
-      : page.locator(".maplibregl-ctrl-zoom-out");
-  for (let step = 0; step < 10; step += 1) {
-    if (predicate(await appZoom(page))) {
-      return;
-    }
-    await button.click();
-    await page.waitForTimeout(250);
-  }
-  expect(
-    predicate(await appZoom(page)),
-    `zoom ended at ${await appZoom(page)}, direction ${direction}`,
-  ).toBe(true);
-}
 
 test.describe("B2: AHN-terrein", () => {
   test("2D never loads terrain tiles, even when zoomed in", async ({ page }) => {
@@ -44,7 +21,11 @@ test.describe("B2: AHN-terrein", () => {
     await openAmsterdamOnMap(page);
     await registerTerrainTilesetMock(page, { counter });
     await zoomUntil(page, (zoom) => zoom >= TERRAIN_MIN_ZOOM, "in");
-    await page.waitForTimeout(800);
+    // Positive settle: the recenter control is made visible inside the same
+    // moveend handler that decides the terrain layer, so once it shows, the
+    // post-zoom layer sync (the only thing that could trigger DEM requests)
+    // has run at this zoom.
+    await expect(page.getByTestId("map-recenter")).toBeVisible({ timeout: 15_000 });
     await expect(map(page)).toHaveAttribute("data-terrain", "off");
     expect(counter.count).toBe(0);
     await expect(page.getByTestId("rain-radar-map").locator("a", { hasText: "AHN" })).toHaveCount(
@@ -71,7 +52,14 @@ test.describe("B2: AHN-terrein", () => {
     await toggle3d(page).click();
     await expect(toggle3d(page)).toHaveAttribute("aria-pressed", "true");
     await expect(map(page)).toHaveAttribute("data-terrain", "off");
-    await page.waitForTimeout(600);
+    // Positive settle: the 3D transition is the pitch animation, and
+    // data-map-pitch only updates on moveend — so pitch at the 3D value plus
+    // no 3D-loading indicator proves the style/camera work that could have
+    // triggered DEM requests is done.
+    await expect(map(page)).toHaveAttribute("data-map-pitch", String(MAP_3D_PITCH), {
+      timeout: 15_000,
+    });
+    await expect(page.getByTestId("map-3d-loading")).toHaveCount(0);
     expect(dem.count).toBe(0);
 
     await zoomUntil(page, (zoom) => zoom >= TERRAIN_MIN_ZOOM, "in");
