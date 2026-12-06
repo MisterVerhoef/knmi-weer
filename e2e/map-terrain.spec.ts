@@ -16,6 +16,12 @@ const map = (page: Page) => page.getByTestId("rain-radar-map");
 const toggle3d = (page: Page) => page.getByTestId("map-3d-toggle");
 
 test.describe("B2: AHN-terrein", () => {
+  // Multi-step 3D transition test (zoom out, toggle 3D, pitch animation,
+  // zoom in with terrain loading, flatten). The sleeps are gone, so this
+  // per-test time budget replaces the former sleep-paced waits — it is not a
+  // retry and does not change any individual expect/assertion timeout.
+  test.describe.configure({ timeout: 60_000 });
+
   test("2D never loads terrain tiles, even when zoomed in", async ({ page }) => {
     const counter = { count: 0 };
     await openAmsterdamOnMap(page);
