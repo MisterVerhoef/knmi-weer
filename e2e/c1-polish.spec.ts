@@ -2,7 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   mockForecast,
-  mockModelGridResponse,
   openAmsterdamOnMap,
   registerBaselineMocks,
   registerModelGridMock,
@@ -107,32 +106,10 @@ test.describe("C1 polish", () => {
   });
 
   test("HARMONIE-modelgrid loopt mee met de tijdbalk", async ({ page }) => {
-    const hourMs = 60 * 60 * 1000;
-    const firstHour = Math.floor(Date.now() / hourMs) * hourMs;
-    const times = [-2, -1, 0, 1, 2].map((i) =>
-      new Date(firstHour + i * hourMs).toISOString(),
-    );
     await registerBaselineMocks(page);
+    // The default mock spans MODEL_GRID_PAST_HOURS before this hour up to +3 h,
+    // so every radar frame on the timeline has a model hour.
     await registerModelGridMock(page);
-    await page.route("**/api/model-grid", async (route) => {
-      const grid = mockModelGridResponse();
-      const base = grid.points[0]!;
-      const padded = grid.points.map((point) => ({
-        ...point,
-        values: [point.values[0]! - 2, point.values[0]! - 1, ...point.values],
-        weatherCodes: point.weatherCodes
-          ? [point.weatherCodes[0]!, point.weatherCodes[0]!, ...point.weatherCodes]
-          : undefined,
-        isDay: point.isDay
-          ? [point.isDay[0]!, point.isDay[0]!, ...point.isDay]
-          : undefined,
-      }));
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ ...grid, times, points: padded.length ? padded : [base] }),
-      });
-    });
     await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
     await expect(map(page)).toHaveAttribute("data-radar-frame", "loaded", {
       timeout: 45_000,

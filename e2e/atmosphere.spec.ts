@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { zoomUntil } from "./helpers/map-zoom";
 import { openAmsterdamOnMap } from "./helpers/weather-mocks";
 
 const map = (page: Page) => page.getByTestId("rain-radar-map");
@@ -221,15 +222,7 @@ test.describe("B4: atmosfeer op hoogte", () => {
       await modelToggle.click();
     }
     // Zoom in past the model grid so the hint appears (app zoom cap in 3D is 16).
-    const zoomIn = page.locator(".maplibregl-ctrl-zoom-in");
-    for (let step = 0; step < 8; step += 1) {
-      const zoom = Number(await map(page).getAttribute("data-map-zoom"));
-      if (zoom >= 11 || (await zoomIn.isDisabled())) {
-        break;
-      }
-      await zoomIn.click();
-      await page.waitForTimeout(200);
-    }
+    await zoomUntil(page, (zoom) => zoom >= 11, "in", { stopOnDisabled: true });
     const hints = page.getByTestId("model-zoom-hint");
     await expect(hints).toHaveCount(1);
   });
