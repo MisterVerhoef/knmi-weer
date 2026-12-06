@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 
 import { MODEL_GRID_PAST_HOURS } from "../../src/lib/model-grid/constants";
 import noordHollandArea from "../fixtures/noord-holland-area.json";
@@ -211,6 +211,44 @@ export function buildRadarForecastTimesMock(referenceIso: string) {
 /** Forecast times with reference = latest mocked observation time. */
 export function mockRecentForecastTimes() {
   return buildRadarForecastTimesMock(mockRecentRadarTimes().defaultTime);
+}
+
+export type RadarFrameGate = {
+  /** Lets every held frame request through (fulfilled with the mock PNG). */
+  release: () => void;
+  /** Resolves as soon as the first frame request arrives and is held. */
+  firstHeld: Promise<void>;
+};
+
+/**
+ * Opt-in gate for the radar frame image routes (`/api/radar/frame` and
+ * `/api/radar/forecast/frame`): requests are held until `release()` is
+ * called, so a test can interact with the playback controls before any frame
+ * finishes loading. Register after registerBaselineMocks/registerRadarForecastMocks
+ * (later routes win). Other tests keep the default, immediately-fulfilled
+ * frame mocks.
+ */
+export async function holdRadarFrameRequests(page: Page): Promise<RadarFrameGate> {
+  let releaseGate!: () => void;
+  let signalHeld!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    releaseGate = resolve;
+  });
+  const firstHeld = new Promise<void>((resolve) => {
+    signalHeld = resolve;
+  });
+  const handler = async (route: Route) => {
+    signalHeld();
+    await gate;
+    await route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      body: precipPng,
+    });
+  };
+  await page.route("**/api/radar/frame?*", handler);
+  await page.route("**/api/radar/forecast/frame?*", handler);
+  return { release: releaseGate, firstHeld };
 }
 
 /** Mocks the nowcast endpoints so tests never hit KNMI. */

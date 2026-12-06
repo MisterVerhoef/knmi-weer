@@ -2,9 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   buildRadarForecastTimesMock,
+  holdRadarFrameRequests,
   mockRecentRadarTimes,
   registerBaselineMocks,
   visibleWeatherScope,
+  type RadarFrameGate,
 } from "./helpers/weather-mocks";
 
 const FAVORITES_KEY = "knmi-weer-favorites-v1";
@@ -43,15 +45,23 @@ function isMobile() {
   return test.info().project.name === "mobile-chrome";
 }
 
-async function openApp(page: Page, url: string) {
+async function openApp(
+  page: Page,
+  url: string,
+  options: { holdFrames?: boolean } = {},
+): Promise<Awaited<ReturnType<typeof mockStableRadar>> & { frameGate: RadarFrameGate | null }> {
   await prepare(page);
   const radar = await mockStableRadar(page);
+  // Opt-in: hold the frame images so a test can act before any frame loads.
+  const frameGate = options.holdFrames ? await holdRadarFrameRequests(page) : null;
   await page.goto(url);
   await expect(page.getByTestId("rain-radar-map")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByTestId("rain-radar-map")).toHaveAttribute("data-radar-frame", "loaded", {
-    timeout: 45_000,
-  });
-  return radar;
+  if (!frameGate) {
+    await expect(page.getByTestId("rain-radar-map")).toHaveAttribute("data-radar-frame", "loaded", {
+      timeout: 45_000,
+    });
+  }
+  return { ...radar, frameGate };
 }
 
 function radarClock(page: Page) {
@@ -99,10 +109,14 @@ test.describe("D2: deelbare link", () => {
     await expandRadarBarIfNeeded(page);
 
     // Op "nu" staat er geen tijd in de URL. Autoplays may have left "nu", so
-    // put the slider back on the starting frame before counting steps.
+    // put the slider back on the starting frame before counting steps. Echt
+    // scrubben: de slider staat al op de startpositie, dus eerst één beeld
+    // terug (waarde wijzigt, change-event vuurt en pauzeert) en dan terug.
     const slider = page.getByTestId("rain-radar-slider");
     const startIndex = await page.getByTestId("rain-radar-controls").getAttribute("data-initial-index");
     expect(startIndex).toBeTruthy();
+    await slider.focus();
+    await page.keyboard.press("ArrowLeft");
     await slider.fill(startIndex!);
     await expect.poll(() => sharedParams(page).get("t")).toBeNull();
 
@@ -173,10 +187,58 @@ test.describe("D2: deelbare link", () => {
     await expandRadarBarIfNeeded(page);
     const startIndex = await page.getByTestId("rain-radar-controls").getAttribute("data-initial-index");
     expect(startIndex).toBeTruthy();
-    await page.getByTestId("rain-radar-slider").fill(startIndex!);
+    // Echt scrubben: de slider staat al op de startpositie, dus eerst één
+    // beeld terug (waarde wijzigt, change-event vuurt) en dan terug.
+    const slider = page.getByTestId("rain-radar-slider");
+    await slider.focus();
+    await page.keyboard.press("ArrowLeft");
+    await slider.fill(startIndex!);
     await expect(radarClock(page)).toHaveAttribute("datetime", times.defaultTime);
     await expect.poll(() => sharedParams(page).get("t")).toBeNull();
     expect(sharedParams(page).get("naam")).toBe("Amsterdam");
+  });
+
+  test("scrubben vóór de auto-start laat de radar gepauzeerd", async ({ page }) => {
+    // Verlopen t: terugval op "nu", auto-start blijft voor wie niets aanraakt.
+    // De frame-afbeeldingen worden vastgehouden, zodat de scrub hieronder
+    // garantiert vóór de auto-start gebeurt (deterministisch, geen sleeps).
+    const { times, frameGate } = await openApp(page, `${AMSTERDAM_URL}&t=2020-01-01T00:00Z`, {
+      holdFrames: true,
+    });
+    expect(frameGate).not.toBeNull();
+    // Wacht tot de times geladen zijn en de balk staat er (beelden nog niet).
+    await expect(page.getByTestId("rain-radar-chrome")).toBeVisible({ timeout: 15_000 });
+    await expandRadarBarIfNeeded(page);
+
+    // De times zijn geladen (slider staat er), maar er is nog geen beeld geladen.
+    const controls = page.getByTestId("rain-radar-controls");
+    await expect(controls).toHaveAttribute("data-initial-index", /.+/, { timeout: 15_000 });
+    await expect(page.getByTestId("rain-radar-loading-frames")).toBeVisible();
+    const startIndex = (await controls.getAttribute("data-initial-index"))!;
+
+    // Expliciete gebruikersactie (scrub) terwijl de beelden nog laden. De
+    // slider staat al op de startpositie, dus eerst één beeld terug (echte
+    // waardewijziging) en dan met fill terug naar data-initial-index — anders
+    // vuurt het change-event niet en is er geen sprake van een scrub.
+    const slider = page.getByTestId("rain-radar-slider");
+    await slider.focus();
+    await page.keyboard.press("ArrowLeft");
+    await slider.fill(startIndex);
+
+    // Laat de vastgehouden beelden los en wacht op een positief signaal dat
+    // ze geladen zijn — op dit moment had de auto-start afgevuurd.
+    frameGate!.release();
+    await expect(page.getByTestId("rain-radar-map")).toHaveAttribute("data-radar-frame", "loaded", {
+      timeout: 45_000,
+    });
+    await expect(page.getByTestId("rain-radar-loading-frames")).toHaveCount(0, { timeout: 45_000 });
+
+    // De late auto-start mag de expliciete scrub niet ongedaan maken: de
+    // radar staat nog gepauzeerd en de klok staat nog op "nu".
+    const playButton = page.getByTestId("rain-radar-play");
+    await expect(playButton).toHaveAccessibleName("Afspelen");
+    await expect(playButton).toHaveAttribute("aria-pressed", "false");
+    await expect(radarClock(page)).toHaveAttribute("datetime", times.defaultTime);
   });
 
   test("een kapotte tijd of coördinaat breekt de pagina niet", async ({ page }) => {
@@ -334,11 +396,16 @@ test.describe("D2: gedeeld tijdstip als chip", () => {
     }
 
     // De klok start op "nu" (de nieuwste observatie) en t is uit de URL.
-    // Autoplays may already have moved; snap back to the starting frame.
+    // Autoplays may already have moved; snap back to the starting frame with a
+    // real scrub (eerst één beeld terug, dan fill — een same-value fill vuurt
+    // geen change-event).
     await expandRadarBarIfNeeded(page);
     const startIndex = await page.getByTestId("rain-radar-controls").getAttribute("data-initial-index");
     expect(startIndex).toBeTruthy();
-    await page.getByTestId("rain-radar-slider").fill(startIndex!);
+    const slider = page.getByTestId("rain-radar-slider");
+    await slider.focus();
+    await page.keyboard.press("ArrowLeft");
+    await slider.fill(startIndex!);
     await expect(radarClock(page)).toHaveAttribute("datetime", times.defaultTime);
     await expect.poll(() => sharedParams(page).get("t")).toBeNull();
     expect(sharedParams(page).get("naam")).toBe("Amsterdam");

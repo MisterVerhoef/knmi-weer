@@ -249,6 +249,15 @@ export function RainRadarSection({
       return value;
     });
   }, []);
+  const autoStartedRef = useRef(false);
+  /**
+   * Any explicit interaction with the playback controls (scrub, step,
+   * play/pause) counts as "auto-start considered": a late auto-start must
+   * never override a deliberate user action.
+   */
+  const markUserControlled = useCallback(() => {
+    autoStartedRef.current = true;
+  }, []);
   const loadedOnceRef = useRef(false);
   /** Selected timeline time, so a times refresh keeps the selection by time. */
   const selectedTimeRef = useRef<string | null>(null);
@@ -261,7 +270,6 @@ export function RainRadarSection({
   const frameObjectUrlsRef = useRef(new Map<string, string>());
   const frameInFlightRef = useRef(new Map<string, Promise<EnsureFrameResult>>());
   const loadedFrameTimesRef = useRef(new Set<string>());
-  const autoStartedRef = useRef(false);
   const loadedNotifyTimerRef = useRef(0);
   const [loadedFrameTick, setLoadedFrameTick] = useState(0);
   const [initialIndex, setInitialIndex] = useState<number | null>(null);
@@ -824,9 +832,11 @@ export function RainRadarSection({
     };
   }, [timeline, ensureFrame]);
 
-  // Auto-start playback once enough frames are loaded. Never auto-start after
-  // a shared link landed paused (autoStartedRef is set there and in
-  // handleJumpToNow), so «Naar nu» keeps the clock on the newest observation.
+  // Auto-start playback once enough frames are loaded. A user action on the
+  // playback controls before auto-start (scrub/step/play/pause) sets
+  // autoStartedRef via markUserControlled and disables auto-start for good;
+  // likewise a shared link that landed paused and «Naar nu» (handleJumpToNow),
+  // so «Naar nu» keeps the clock on the newest observation.
   useEffect(() => {
     if (autoStartedRef.current || prefersReducedMotion) {
       return;
@@ -1144,6 +1154,7 @@ export function RainRadarSection({
   );
 
   const handleTogglePlay = () => {
+    markUserControlled();
     if (prefersReducedMotion) {
       return;
     }
@@ -1171,15 +1182,18 @@ export function RainRadarSection({
     index,
     playing,
     onIndexChange: (next: number) => {
+      markUserControlled();
       setPlayingState(false);
       setIndex(next);
     },
     onTogglePlay: handleTogglePlay,
     onStepBack: () => {
+      markUserControlled();
       setPlayingState(false);
       setIndex((value) => Math.max(0, value - 1));
     },
     onStepForward: () => {
+      markUserControlled();
       setPlayingState(false);
       setIndex((value) => Math.min(timeline.length - 1, value + 1));
     },
