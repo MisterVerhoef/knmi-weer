@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
 
+import { MODEL_GRID_PAST_HOURS } from "../../src/lib/model-grid/constants";
 import noordHollandArea from "../fixtures/noord-holland-area.json";
 
 /**
@@ -339,8 +340,10 @@ export async function registerStationsMock(
 }
 
 /**
- * Coarse model grid (same shape as /api/model-grid) whose hourly times always
- * include "now": 0.3° x 0.2° over the Netherlands, 3 hours from this hour.
+ * Coarse model grid (same shape as /api/model-grid) whose hourly times cover
+ * the whole radar window, like the real API: 0.3° x 0.2° over the Netherlands,
+ * from MODEL_GRID_PAST_HOURS before this hour up to 3 hours after it
+ * (observations reach ~2 h back, the nowcast reaches now + 2 h).
  */
 /** Cycled far away from Amsterdam so every pictogram still shows up somewhere. */
 const MOCK_WEATHER_CODES = [0, 2, 3, 61, 81, 95, 45, 73];
@@ -393,8 +396,14 @@ function approxDistanceKm(
 export function mockModelGridResponse(options: MockModelGridOptions = {}) {
   const hourMs = 60 * 60 * 1000;
   const firstHour = Math.floor(Date.now() / hourMs) * hourMs;
-  const times = [0, 1, 2].map((i) => new Date(firstHour + i * hourMs).toISOString());
-  const isDay = options.forceNight ? [0, 0, 0] : times.map((time) => mockIsDay(time));
+  // -MODEL_GRID_PAST_HOURS .. +3: every radar frame (observations from ~-2 h,
+  // nowcast to now + 2 h) falls inside one of these hours, as with the real API.
+  const offsets = Array.from(
+    { length: MODEL_GRID_PAST_HOURS + 4 },
+    (_, i) => i - MODEL_GRID_PAST_HOURS,
+  );
+  const times = offsets.map((i) => new Date(firstHour + i * hourMs).toISOString());
+  const isDay = options.forceNight ? times.map((): 0 => 0) : times.map((time) => mockIsDay(time));
   const weatherCodeFor =
     options.weatherCodeFor ??
     ((latitude: number, longitude: number, index: number): number => {
@@ -422,8 +431,9 @@ export function mockModelGridResponse(options: MockModelGridOptions = {}) {
         id: `${latitude.toFixed(2)}_${longitude.toFixed(2)}`,
         latitude,
         longitude,
-        values: [base, base + 1, base + 2].map((v) => Math.round(v * 10) / 10),
-        weatherCodes: [weatherCode, weatherCode, weatherCode],
+        // The current hour keeps `base`; other hours are offset by whole degrees.
+        values: offsets.map((offset) => Math.round((base + offset) * 10) / 10),
+        weatherCodes: times.map(() => weatherCode),
         isDay,
       });
     }
