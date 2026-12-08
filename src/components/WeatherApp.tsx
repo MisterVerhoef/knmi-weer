@@ -574,7 +574,7 @@ export function WeatherApp() {
       data-testid="weather-app"
     >
       <div className="map-first-main" data-testid="map-first-main">
-        <div className="map-first-chrome-layer" data-testid="map-first-chrome-layer">
+        <div className="map-first-chrome-layer map-first-chrome-layer--app" data-testid="map-first-chrome-layer">
           <div
             ref={searchStackRef}
             id="map-search-overlay"

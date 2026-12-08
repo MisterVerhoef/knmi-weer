@@ -2102,3 +2102,11 @@ body {
   flex-wrap: wrap;
   gap: 0.35rem;
 }
+
+/* D6: the app's top chrome (search row, «Weergave» menu, plate) sits above the
+   bottom sheet, so popovers that open downwards (theme menu, search results)
+   are never covered by the expanded sheet. The sheet itself starts below the
+   search stack, so nothing else overlaps. */
+.map-first-app .map-first-chrome-layer--app {
+  z-index: 3;
+}
