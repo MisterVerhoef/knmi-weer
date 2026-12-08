@@ -257,3 +257,23 @@ export function formatForecastDayNl(dateKey: string): string {
   }).format(midday);
   return formatted.replace(/\./g, "");
 }
+
+const amsterdamDayMonth = new Intl.DateTimeFormat("nl-NL", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "Europe/Amsterdam",
+});
+
+/**
+ * Compact Amsterdam date + clock for an ISO instant, e.g. «di 8 dec · 10:45».
+ * Used by the mobile weather plate (current time or a shared radar moment).
+ */
+export function formatAmsterdamDayClockNl(isoTime: string): string {
+  const date = new Date(isoTime);
+  if (Number.isNaN(date.getTime())) {
+    return "—";
+  }
+  const day = amsterdamDayMonth.format(date).replace(/\./g, "");
+  return `${day} · ${amsterdamClock.format(date)}`;
+}

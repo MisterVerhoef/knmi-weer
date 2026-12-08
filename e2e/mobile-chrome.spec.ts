@@ -1,6 +1,10 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { openAmsterdamOnMap, registerBaselineMocks } from "./helpers/weather-mocks";
+
+/** 1×1 transparante PNG: een radarframe zonder neerslag. */
+const TRANSPARENT_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
 /** Radar ~15 min behind, so the clock reads "HH:MM · 15 min geleden". */
 function laggingRadarTimes() {
@@ -105,10 +109,34 @@ test.describe("mobile radar bar (390 px)", () => {
     await expect(visible.first()).toHaveCSS("font-size", "12px");
     // Compact translucent pill, not a solid chip: no border, 85% card background.
     await expect(visible.first()).toHaveCSS("border-top-style", "none");
-    await expect(visible.first()).toHaveCSS("background-color", "color(srgb 1 1 1 / 0.85)");
+    await expect(visible.first()).toHaveCSS("background-color", "color(srgb 1 0.964706 0.917647 / 0.85)");
     await expect(visible.first()).toHaveCSS("border-top-left-radius", "999px");
     // Rotterdam's grid point sits on the place name: skipped on mobile.
     await expect(page.locator('[data-testid="model-grid-label"][data-point-id="51.90_4.50"]')).toHaveCount(0);
+  });
+
+  test("mm/u-legenda alleen als het regent: transparant frame verbergt de schaal", async ({
+    page,
+  }) => {
+    await registerBaselineMocks(page);
+    const transparentPng = Buffer.from(TRANSPARENT_PNG_BASE64, "base64");
+    const dryFrame = (route: Route) =>
+      route.fulfill({ status: 200, contentType: "image/png", body: transparentPng });
+    await page.route("**/api/radar/frame?*", dryFrame);
+    await page.route("**/api/radar/forecast/frame?*", dryFrame);
+    await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
+    // De bedieningsrij is er gewoon; alleen de mm/u-schaal ontbreekt.
+    await expect(page.getByTestId("rain-radar-controls")).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId("rain-radar-legend-scale")).toHaveCount(0);
+    await expect(page.getByTestId("rain-radar-legend-strip")).toHaveCount(0);
+    await expect(page.getByTestId("rain-radar-legend-toggle")).toHaveCount(0);
+  });
+
+  test("mm/u-legenda zichtbaar met de standaard-regenfixture", async ({ page }) => {
+    await openAmsterdamOnMap(page);
+    await expect(page.getByTestId("rain-radar-legend-scale")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("rain-radar-legend-strip")).toBeVisible();
+    await expect(page.getByTestId("rain-radar-legend-toggle")).toBeVisible();
   });
 
   test("expanded sheet: nothing floats over it, no fit warning", async ({ page }) => {

@@ -1,0 +1,130 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { PinRainState } from "@/lib/radar/pin-rain";
+import type { WeatherForecastResponse } from "@/lib/weather/types";
+
+import { WeatherNowPlate } from "./WeatherNowPlate";
+
+function makeForecast(
+  overrides: Partial<WeatherForecastResponse["current"]> = {},
+): WeatherForecastResponse {
+  return {
+    location: { latitude: 52.37, longitude: 4.9, timezone: "Europe/Amsterdam" },
+    current: {
+      time: "2026-11-19T14:00",
+      temperature2m: 8.4,
+      precipitation: 0.4,
+      windSpeed10m: 18.5,
+      windDirection10m: 225,
+      cloudCover: 100,
+      weatherCode: 3,
+      isDay: true,
+      ...overrides,
+    },
+    hourly: [],
+    daily: [],
+    modelSwitchAt: "2026-11-21T02:00",
+    source: {
+      provider: "open-meteo",
+      model: "knmi_seamless",
+      retrievedAt: "2026-11-19T13:00:00.000Z",
+    },
+  };
+}
+
+const baseProps = {
+  placeName: "Amsterdam",
+  forecast: makeForecast(),
+  pinRain: null,
+};
+
+describe("WeatherNowPlate", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("toont plaats, temperatuur en de model-conditie met de peek-testids", () => {
+    render(<WeatherNowPlate {...baseProps} />);
+    const plate = screen.getByTestId("weather-now-plate");
+    expect(plate).toBeTruthy();
+    // De oude peek-bar/-description zitten nu op de plaat.
+    expect(within(plate).getByTestId("weather-peek-bar")).toBeTruthy();
+    const description = within(plate).getByTestId("weather-peek-description");
+    expect(description.textContent).toContain("Bewolkt");
+    expect(plate.textContent).toContain("8°");
+    expect(plate.textContent).toContain("Amsterdam");
+  });
+
+  it("toont de Beaufort-korttekst met kompasrichting", () => {
+    render(<WeatherNowPlate {...baseProps} />);
+    const plate = screen.getByTestId("weather-now-plate");
+    // 18,5 km/u → Bft 3, 225° → Z
+    expect(plate.textContent).toContain("Bft 3 Z");
+    expect(plate.textContent).toContain("100 %");
+  });
+
+  it("toont «Windstil» zonder richting bij windstil", () => {
+    render(
+      <WeatherNowPlate
+        {...baseProps}
+        forecast={makeForecast({ windSpeed10m: 0.4, windDirection10m: 225 })}
+      />,
+    );
+    const plate = screen.getByTestId("weather-now-plate");
+    expect(plate.textContent).toContain("Windstil");
+    expect(plate.textContent).not.toContain("Bft");
+  });
+
+  it("leest de «nu»-neerslag uit de radarpixel: bucketlabel", () => {
+    const pinRain: PinRainState = { now: 4, headline: "Het blijft voorlopig regenen" };
+    render(<WeatherNowPlate {...baseProps} pinRain={pinRain} />);
+    const rain = screen.getByTestId("weather-now-plate-rain");
+    expect(rain.textContent).toContain("2–5 mm/u");
+    // Screenreader-krijgt de radarwaarheid erbij.
+    const plate = screen.getByTestId("weather-now-plate");
+    expect(plate.textContent).toContain("Het regent nu op de radar in Amsterdam.");
+  });
+
+  it("toont «0 mm/u» bij een transparante radarpxel (null)", () => {
+    const pinRain: PinRainState = { now: null, headline: "Geen regen verwacht" };
+    render(<WeatherNowPlate {...baseProps} pinRain={pinRain} />);
+    expect(screen.getByTestId("weather-now-plate-rain").textContent).toContain("0 mm/u");
+    const plate = screen.getByTestId("weather-now-plate");
+    expect(plate.textContent).toContain("Droog op de radar in Amsterdam.");
+  });
+
+  it("toont «— mm/u» bij unknown of geen pin-rain", () => {
+    const unknown: PinRainState = { now: "unknown", headline: null };
+    const { unmount } = render(
+      <WeatherNowPlate {...baseProps} pinRain={unknown} />,
+    );
+    expect(screen.getByTestId("weather-now-plate-rain").textContent).toContain("— mm/u");
+    unmount();
+    cleanup();
+    render(<WeatherNowPlate {...baseProps} pinRain={null} />);
+    expect(screen.getByTestId("weather-now-plate-rain").textContent).toContain("— mm/u");
+    // Geen radarwaarheid-zinnetje zonder sample.
+    expect(screen.getByTestId("weather-now-plate").textContent).not.toContain(
+      "op de radar in",
+    );
+  });
+
+  it("toont de gedeelde-momenttijd in plaats van de huidige tijd", () => {
+    render(
+      <WeatherNowPlate
+        {...baseProps}
+        sharedMoment="2026-12-08T09:45:00Z"
+      />,
+    );
+    const plate = screen.getByTestId("weather-now-plate");
+    expect(plate.textContent).toContain("di 8 dec · 10:45");
+  });
+
+  it("toont het waarschuwingsbadge bij een warningColor", () => {
+    render(<WeatherNowPlate {...baseProps} warningColor="orange" />);
+    const badge = screen.getByTestId("weather-peek-warning");
+    expect(badge.textContent).toBeTruthy();
+    expect(badge.className).toContain("weather-warning-badge--orange");
+  });
+});

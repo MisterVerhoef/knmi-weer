@@ -13,7 +13,9 @@ import type {
 import { RADAR_NL_BBOX } from "@/lib/radar/constants";
 import { clampFitPaddingToCanvas, type MapFitPadding } from "@/lib/radar/map-fit-padding";
 import {
+  basemapPaint,
   buildMapStyle,
+  type BasemapTheme,
   appZoomToMaplibre,
   MAP_ATTRIBUTION,
   maplibreZoomToApp,
@@ -88,6 +90,7 @@ import {
   terrainShouldBeActive,
 } from "@/lib/radar/terrain";
 import { usePersistentFlag } from "@/lib/use-persistent-flag";
+import { useResolvedTheme } from "@/lib/theme/use-resolved-theme";
 
 import { Map3dControl } from "./map-3d-control";
 import { MapRecenterControl } from "./map-recenter-control";
@@ -618,12 +621,10 @@ function keepMarkerClearOfChrome(
  * the app scale, keep the centre inside the padded NL max bounds and sync
  * the dataset.
  */
-function clampViewToNl(
+function clampViewToNlInner(
   map: MaplibreMap,
-  container: HTMLElement,
   fitPadding: MapFitPadding | undefined,
   preferNlFill: boolean | undefined,
-  marker: MaplibreMarker | null,
 ): void {
   map.resize();
   const canvas = map.getCanvas();
@@ -658,6 +659,22 @@ function clampViewToNl(
     zoom: appZoomToMaplibre(desiredZoom),
   });
 
+  // Mobile (D6): centre NL in the free map area between the overlays (plate
+  // left, radar card + sheet below) instead of the canvas centre, so the
+  // place pin is not hidden under the plate or the radar card.
+  if (fitPadding?.centerInPadding) {
+    const dx = (pad.right - pad.left) / 2;
+    const dy = (pad.bottom - pad.top) / 2;
+    if (dx !== 0 || dy !== 0) {
+      map.jumpTo({
+        center: map.unproject([
+          canvas.clientWidth / 2 + dx,
+          canvas.clientHeight / 2 + dy,
+        ]),
+      });
+    }
+  }
+
   // Keep the centre inside the padded NL max bounds.
   const center = map.getCenter();
   const clampedLng = Math.min(
@@ -672,6 +689,60 @@ function clampViewToNl(
     map.jumpTo({ center: [clampedLng, clampedLat] });
   }
 
+}
+
+/**
+ * Per map: is the current view still the automatic NL fit? Any camera move
+ * that clampViewToNl did not start (user gesture, zoom button, recenter)
+ * ends it, so a later overlay-only padding change does not undo it.
+ */
+const autoFitState = new WeakMap<MaplibreMap, { fitting: boolean; auto: boolean }>();
+
+export function trackAutoFit(map: MaplibreMap): void {
+  if (autoFitState.has(map)) {
+    return;
+  }
+  autoFitState.set(map, { fitting: false, auto: true });
+  map.on("movestart", () => {
+    const state = autoFitState.get(map);
+    if (state && !state.fitting) {
+      state.auto = false;
+    }
+  });
+}
+
+function sameFitPaddingExceptBottom(a: MapFitPadding, b: MapFitPadding): boolean {
+  return (
+    a.top === b.top &&
+    a.left === b.left &&
+    a.right === b.right &&
+    Boolean(a.centerInPadding) === Boolean(b.centerInPadding)
+  );
+}
+
+function isAutoFitView(map: MaplibreMap): boolean {
+  return autoFitState.get(map)?.auto ?? true;
+}
+
+function clampViewToNl(
+  map: MaplibreMap,
+  container: HTMLElement,
+  fitPadding: MapFitPadding | undefined,
+  preferNlFill: boolean | undefined,
+  marker: MaplibreMarker | null,
+): void {
+  const fitState = autoFitState.get(map);
+  if (fitState) {
+    fitState.fitting = true;
+  }
+  try {
+    clampViewToNlInner(map, fitPadding, preferNlFill);
+  } finally {
+    if (fitState) {
+      fitState.fitting = false;
+      fitState.auto = true;
+    }
+  }
   syncMapViewDataset(container, map, currentMarkerPoint(marker));
 }
 
@@ -728,6 +799,30 @@ function removeRadarOverlay(map: MaplibreMap): void {
   }
 }
 
+/**
+ * D6-S2: pas de basemapkleuren (alleen OSM-onderlaag + PDOK-laag) aan op het
+ * opgeloste thema. De radarlaag, hillshade, terrain, waarschuwingen, wolken,
+ * atmosfeer en modelgrid blijven onaangeroerd. Vangt een nog niet geladen
+ * style af; de "load"-handler past het thema dan opnieuw toe.
+ */
+function applyBasemapTheme(
+  map: MaplibreMap,
+  theme: BasemapTheme,
+  container: HTMLElement,
+): void {
+  container.dataset.basemapTheme = theme;
+  const paint = basemapPaint(theme);
+  try {
+    for (const [layerId, props] of Object.entries(paint)) {
+      for (const [property, value] of Object.entries(props ?? {})) {
+        map.setPaintProperty(layerId, property, value);
+      }
+    }
+  } catch {
+    // Style not loaded yet — re-applied on the map "load" event.
+  }
+}
+
 export function RainRadarMap({
   latitude,
   longitude,
@@ -754,6 +849,12 @@ export function RainRadarMap({
   const mapRef = useRef<MaplibreMap | null>(null);
   const maplibreRef = useRef<MaplibreModule | null>(null);
   const [mapState, setMapState] = useState<MaplibreMap | null>(null);
+  // D6-S2: het opgeloste thema (data-theme of prefers-color-scheme) bepaalt
+  // de basemapkleuren; via een ref zodat de eenmalige map-setup de
+  // merkbare waarde bij mount gebruikt.
+  const resolvedTheme = useResolvedTheme();
+  const basemapThemeRef = useRef<BasemapTheme>(resolvedTheme);
+  basemapThemeRef.current = resolvedTheme;
   // B1: opt-in 3D mode (tilt + rotate), remembered; 2D stays the default.
   const [map3d, setMap3d] = usePersistentFlag(MAP_3D_KEY, false);
   const map3dRef = useRef(map3d);
@@ -785,6 +886,11 @@ export function RainRadarMap({
   const lastLayoutWidthRef = useRef(0);
   const lastLayoutHeightRef = useRef(0);
   const fitPaddingRef = useRef(fitPadding);
+  const lastFitRef = useRef<{
+    layoutEpoch: number | undefined;
+    padding: MapFitPadding | undefined;
+    preferNlFill: boolean | undefined;
+  } | null>(null);
   const preferNlFillRef = useRef(preferNlFill);
   const onFrameOverlayErrorRef = useRef(onFrameOverlayError);
   const frameUrlRef = useRef<string | null>(frameUrl);
@@ -1558,7 +1664,7 @@ export function RainRadarMap({
 
       map = new maplibregl.Map({
         container,
-        style: buildMapStyle(),
+        style: buildMapStyle(basemapThemeRef.current),
         center: [5.3, 52.2],
         // Zoom values stay on the app scale; convert at the MapLibre
         // boundary (256px raster tiles => MapLibre zoom = app zoom - 1).
@@ -1605,6 +1711,7 @@ export function RainRadarMap({
       mapRef.current = map;
       initialViewAppliedRef.current = false;
       container.dataset.radarFrame = "none";
+      container.dataset.basemapTheme = basemapThemeRef.current;
       setMapState(map);
 
       // Host for the station popover: lives inside the map container so it
@@ -1649,6 +1756,7 @@ export function RainRadarMap({
         syncTerrainLayer(map);
       };
 
+      trackAutoFit(map);
       map.on("moveend", reportView);
       // Panning/zooming never triggers requests; it only recomputes which
       // station markers are inside the view (throttled).
@@ -1675,6 +1783,9 @@ export function RainRadarMap({
         } catch {
           container.dataset.basemapGrey = "false";
         }
+        // Basemapkleuren opnieuw toepassen voor het geval het thema
+        // veranderde terwijl de style laadde.
+        applyBasemapTheme(map, basemapThemeRef.current, container);
         // Radar overlay source/layer above the basemap; apply a frame that
         // arrived while the style was still loading.
         const pendingUrl = pendingFrameUrlRef.current ?? frameUrlRef.current;
@@ -1802,6 +1913,18 @@ export function RainRadarMap({
     syncTerrainLayer,
   ]);
 
+  // D6-S2: themawissel na het aanmaken van de kaart — alleen de basemap
+  // (OSM + PDOK) krijgt nieuwe paint-waarden; radar-, hillshade-, terrain-,
+  // waarschuwings-, wolken-, atmosfeer- en modellagen blijven ongemoeid.
+  useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !container) {
+      return;
+    }
+    applyBasemapTheme(map, resolvedTheme, container);
+  }, [resolvedTheme]);
+
   useEffect(() => {
     const map = mapState;
     const maplibregl = maplibreRef.current;
@@ -1913,6 +2036,20 @@ export function RainRadarMap({
     if (!map || !container || layoutEpoch === undefined) {
       return;
     }
+    const last = lastFitRef.current;
+    if (
+      last &&
+      last.layoutEpoch === layoutEpoch &&
+      last.preferNlFill === preferNlFill &&
+      fitPadding &&
+      last.padding &&
+      sameFitPaddingExceptBottom(last.padding, fitPadding) &&
+      (last.padding.bottom === fitPadding.bottom || !isAutoFitView(map))
+    ) {
+      // Same values, or only the overlay height below changed after the user
+      // moved the map: keep their view (the next real fit uses the new padding).
+      return;
+    }
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         clampViewToNl(
@@ -1922,6 +2059,11 @@ export function RainRadarMap({
           preferNlFillRef.current,
           markerRef.current,
         );
+        lastFitRef.current = {
+          layoutEpoch,
+          padding: fitPaddingRef.current,
+          preferNlFill: preferNlFillRef.current,
+        };
       });
     });
   }, [mapState, layoutEpoch, fitPadding, preferNlFill]);

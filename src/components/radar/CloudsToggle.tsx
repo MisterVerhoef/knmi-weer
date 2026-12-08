@@ -56,7 +56,7 @@ export function CloudsToggle({
     >
       <button
         type="button"
-        className="cloud-layer-toggle focus-ring"
+        className={`cloud-layer-toggle focus-ring ${mapFirst ? "glass-chip" : ""}`}
         aria-pressed={on}
         aria-describedby="cloud-layer-caption"
         aria-label={hour ? `${CLOUDS_LABEL}, ${hour}` : undefined}

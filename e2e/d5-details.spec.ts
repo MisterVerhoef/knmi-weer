@@ -11,6 +11,13 @@ async function open(page: Page, scheme: "light" | "dark", width: number) {
   await registerBaselineMocks(page);
   await page.goto(URL);
   await ensureWeatherDetailsVisible(page);
+  // Mobile: the theme control lives in the «Weergave» menu popover.
+  if (width < 1024) {
+    const menuButton = page.getByTestId("theme-menu-button");
+    await expect(menuButton).toBeVisible();
+    await menuButton.click();
+    await expect(page.getByTestId("theme-menu")).toBeVisible();
+  }
 }
 
 for (const scheme of ["light", "dark"] as const) {

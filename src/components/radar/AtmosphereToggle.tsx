@@ -55,7 +55,7 @@ export function AtmosphereToggle({
     >
       <button
         type="button"
-        className="atmosphere-layer-toggle focus-ring"
+        className={`atmosphere-layer-toggle focus-ring ${mapFirst ? "glass-chip" : ""}`}
         aria-pressed={on}
         aria-describedby="atmosphere-layer-caption"
         aria-label={hour ? `${ATMOSPHERE_LABEL}, ${hour}` : undefined}

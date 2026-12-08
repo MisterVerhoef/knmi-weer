@@ -45,7 +45,17 @@ test.describe("weather pictograms on map markers", () => {
       '[data-testid="station-marker"].station-marker--chip:not(.station-marker--hidden):not([data-condition=""])',
     );
     await expect(withIcon.first()).toBeVisible({ timeout: 15_000 });
-    const marker = withIcon.first();
+    // Mobile (D6): the weather plate may sit over a chip near the place;
+    // test the first chip that is not covered by an overlay.
+    const uncovered = await withIcon.evaluateAll((els) =>
+      els.findIndex((el) => {
+        const r = el.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return hit !== null && el.contains(hit);
+      }),
+    );
+    expect(uncovered, "minstens één stationschip is niet bedekt").toBeGreaterThanOrEqual(0);
+    const marker = withIcon.nth(uncovered);
     await expect(marker.getByTestId("station-marker-icon").locator("svg")).toHaveCount(1);
     await expect(marker).toHaveAttribute("aria-label", /°C, volgens model [a-z]/);
     const glyph = await marker.getAttribute("data-condition");
