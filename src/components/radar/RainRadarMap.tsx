@@ -621,12 +621,10 @@ function keepMarkerClearOfChrome(
  * the app scale, keep the centre inside the padded NL max bounds and sync
  * the dataset.
  */
-function clampViewToNl(
+function clampViewToNlInner(
   map: MaplibreMap,
-  container: HTMLElement,
   fitPadding: MapFitPadding | undefined,
   preferNlFill: boolean | undefined,
-  marker: MaplibreMarker | null,
 ): void {
   map.resize();
   const canvas = map.getCanvas();
@@ -691,6 +689,60 @@ function clampViewToNl(
     map.jumpTo({ center: [clampedLng, clampedLat] });
   }
 
+}
+
+/**
+ * Per map: is the current view still the automatic NL fit? Any camera move
+ * that clampViewToNl did not start (user gesture, zoom button, recenter)
+ * ends it, so a later overlay-only padding change does not undo it.
+ */
+const autoFitState = new WeakMap<MaplibreMap, { fitting: boolean; auto: boolean }>();
+
+export function trackAutoFit(map: MaplibreMap): void {
+  if (autoFitState.has(map)) {
+    return;
+  }
+  autoFitState.set(map, { fitting: false, auto: true });
+  map.on("movestart", () => {
+    const state = autoFitState.get(map);
+    if (state && !state.fitting) {
+      state.auto = false;
+    }
+  });
+}
+
+function sameFitPaddingExceptBottom(a: MapFitPadding, b: MapFitPadding): boolean {
+  return (
+    a.top === b.top &&
+    a.left === b.left &&
+    a.right === b.right &&
+    Boolean(a.centerInPadding) === Boolean(b.centerInPadding)
+  );
+}
+
+function isAutoFitView(map: MaplibreMap): boolean {
+  return autoFitState.get(map)?.auto ?? true;
+}
+
+function clampViewToNl(
+  map: MaplibreMap,
+  container: HTMLElement,
+  fitPadding: MapFitPadding | undefined,
+  preferNlFill: boolean | undefined,
+  marker: MaplibreMarker | null,
+): void {
+  const fitState = autoFitState.get(map);
+  if (fitState) {
+    fitState.fitting = true;
+  }
+  try {
+    clampViewToNlInner(map, fitPadding, preferNlFill);
+  } finally {
+    if (fitState) {
+      fitState.fitting = false;
+      fitState.auto = true;
+    }
+  }
   syncMapViewDataset(container, map, currentMarkerPoint(marker));
 }
 
@@ -834,6 +886,11 @@ export function RainRadarMap({
   const lastLayoutWidthRef = useRef(0);
   const lastLayoutHeightRef = useRef(0);
   const fitPaddingRef = useRef(fitPadding);
+  const lastFitRef = useRef<{
+    layoutEpoch: number | undefined;
+    padding: MapFitPadding | undefined;
+    preferNlFill: boolean | undefined;
+  } | null>(null);
   const preferNlFillRef = useRef(preferNlFill);
   const onFrameOverlayErrorRef = useRef(onFrameOverlayError);
   const frameUrlRef = useRef<string | null>(frameUrl);
@@ -1699,6 +1756,7 @@ export function RainRadarMap({
         syncTerrainLayer(map);
       };
 
+      trackAutoFit(map);
       map.on("moveend", reportView);
       // Panning/zooming never triggers requests; it only recomputes which
       // station markers are inside the view (throttled).
@@ -1978,6 +2036,20 @@ export function RainRadarMap({
     if (!map || !container || layoutEpoch === undefined) {
       return;
     }
+    const last = lastFitRef.current;
+    if (
+      last &&
+      last.layoutEpoch === layoutEpoch &&
+      last.preferNlFill === preferNlFill &&
+      fitPadding &&
+      last.padding &&
+      sameFitPaddingExceptBottom(last.padding, fitPadding) &&
+      (last.padding.bottom === fitPadding.bottom || !isAutoFitView(map))
+    ) {
+      // Same values, or only the overlay height below changed after the user
+      // moved the map: keep their view (the next real fit uses the new padding).
+      return;
+    }
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         clampViewToNl(
@@ -1987,6 +2059,11 @@ export function RainRadarMap({
           preferNlFillRef.current,
           markerRef.current,
         );
+        lastFitRef.current = {
+          layoutEpoch,
+          padding: fitPaddingRef.current,
+          preferNlFill: preferNlFillRef.current,
+        };
       });
     });
   }, [mapState, layoutEpoch, fitPadding, preferNlFill]);

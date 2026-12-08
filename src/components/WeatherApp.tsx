@@ -258,7 +258,9 @@ export function WeatherApp() {
     }
     const id = window.requestAnimationFrame(() => bumpLayout());
     return () => window.cancelAnimationFrame(id);
-  }, [layoutReady, isDesktopLayout, panelOpen, chromeBottomPx, mapFitPadding, bumpLayout]);
+    // Not on mapFitPadding itself: a radar-card height change alone must not
+    // bump the layout (RainRadarMap decides whether that padding refits).
+  }, [layoutReady, isDesktopLayout, panelOpen, chromeBottomPx, plateRightPx, bumpLayout]);
 
   useEffect(() => {
     forecastRef.current = forecast;
