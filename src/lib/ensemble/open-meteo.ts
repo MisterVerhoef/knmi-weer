@@ -1,3 +1,4 @@
+import { upstreamFetch } from "@/lib/http/upstream-fetch";
 import { WEATHER_TIMEZONE } from "@/lib/weather/constants";
 import { WeatherUpstreamError } from "@/lib/weather/errors";
 import { roundCoordinate } from "@/lib/weather/validation";
@@ -131,11 +132,8 @@ async function fetchEnsembleSpread(
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await upstreamFetch(url, {
       signal: AbortSignal.timeout(ENSEMBLE_FETCH_TIMEOUT_MS),
-      // Cached at the CDN via the /api/weather route's Cache-Control header;
-      // keep the upstream fetch out of Vercel's Data Cache.
-      cache: "no-store",
     });
   } catch (error) {
     const isTimeout =
@@ -172,9 +170,6 @@ export async function getEnsembleSpread(
 ): Promise<EnsembleSpreadOk> {
   const latitude = roundCoordinate(lat);
   const longitude = roundCoordinate(lon);
-
-  // No unstable_cache here: the /api/weather route's CDN Cache-Control header
-  // is the single cache layer for this response.
   return fetchEnsembleSpread(latitude, longitude);
 }
 
@@ -193,7 +188,7 @@ export async function getEnsembleSpreadSafe(
   }
 }
 
-/** Exposed for unit tests (bypasses Next.js data cache). */
+/** Exposed for unit tests. */
 export async function fetchEnsembleSpreadForTests(
   lat: number,
   lon: number,

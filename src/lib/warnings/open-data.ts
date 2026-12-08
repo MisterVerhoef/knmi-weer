@@ -1,5 +1,7 @@
 import { unstable_cache } from "next/cache";
 
+import { upstreamFetch } from "@/lib/http/upstream-fetch";
+
 import {
   OPEN_DATA_API_BASE,
   WARNINGS_CACHE_SECONDS,
@@ -52,7 +54,7 @@ function fileUrlEndpoint(filename: string): string {
 }
 
 async function fetchJson(url: string, headers?: HeadersInit): Promise<unknown> {
-  const response = await fetch(url, { headers, cache: "no-store" });
+  const response = await upstreamFetch(url, { headers });
   if (!response.ok) {
     throw new Error(`Open Data request failed (${response.status})`);
   }

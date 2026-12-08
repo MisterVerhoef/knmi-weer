@@ -1,3 +1,4 @@
+import { upstreamFetch } from "@/lib/http/upstream-fetch";
 import {
   CURRENT_PARAMS,
   DAILY_PARAMS,
@@ -203,11 +204,8 @@ async function fetchOpenMeteoForecast(
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await upstreamFetch(url, {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-      // Cached at the CDN via the /api/weather route's Cache-Control header;
-      // keep the upstream fetch out of Vercel's Data Cache.
-      cache: "no-store",
     });
   } catch (error) {
     const isTimeout =
@@ -244,13 +242,10 @@ export async function getWeatherForecast(
 ): Promise<WeatherForecastResponse> {
   const latitude = roundCoordinate(lat);
   const longitude = roundCoordinate(lon);
-
-  // No unstable_cache here: the /api/weather route's CDN Cache-Control header
-  // is the single cache layer for this response.
   return fetchOpenMeteoForecast(latitude, longitude);
 }
 
-/** Exposed for unit tests (bypasses Next.js data cache). */
+/** Exposed for unit tests. */
 export async function fetchWeatherForecastForTests(
   lat: number,
   lon: number,

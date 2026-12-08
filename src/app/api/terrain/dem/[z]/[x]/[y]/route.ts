@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { upstreamFetch } from "@/lib/http/upstream-fetch";
 import { demTileUpstreamUrl, parseDemTileCoords } from "@/lib/radar/dem-tile";
 
 export const runtime = "nodejs";
@@ -20,9 +21,7 @@ export async function GET(
   }
 
   try {
-    const upstream = await fetch(demTileUpstreamUrl(coords.z, coords.x, coords.y), {
-      cache: "no-store",
-    });
+    const upstream = await upstreamFetch(demTileUpstreamUrl(coords.z, coords.x, coords.y));
     if (!upstream.ok) {
       return new NextResponse(null, { status: 502 });
     }

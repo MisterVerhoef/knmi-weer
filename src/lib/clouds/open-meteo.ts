@@ -1,5 +1,7 @@
 import { unstable_cache } from "next/cache";
 
+import { upstreamFetch } from "@/lib/http/upstream-fetch";
+
 import { buildModelGridCoordinates, type GridCoordinate } from "@/lib/model-grid/grid";
 import {
   OPEN_METEO_CUSTOMER_BASE,
@@ -147,9 +149,8 @@ async function fetchCloudsUpstream(points: GridCoordinate[]): Promise<unknown> {
   const url = buildCloudsUrl(points);
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await upstreamFetch(url, {
       signal: AbortSignal.timeout(CLOUDS_FETCH_TIMEOUT_MS),
-      cache: "no-store",
     });
   } catch {
     throw new CloudsUpstreamError("upstream_error", 503, "Open-Meteo request failed");
