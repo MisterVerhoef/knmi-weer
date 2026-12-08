@@ -1,14 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import {
   canAutoStart,
   decidePlaybackTick,
+  initialPlaybackSession,
   loadedIndicesForTimes,
   PLAYBACK_FETCH_CONCURRENCY,
   playbackOrder,
+  playbackSessionReducer,
+  type PlaybackSessionAction,
 } from "@/lib/radar/progressive-playback";
 import { resolveRadarErrorMessage } from "@/lib/radar/errors-client";
 import type { RadarErrorCode } from "@/lib/radar/errors";
@@ -192,14 +195,17 @@ export function RainRadarSection({
   onSharedViewChange,
 }: RainRadarSectionProps) {
   const [pendingSharedTime, setPendingSharedTime] = useState<string | null>(initialTime);
-  /** True only after a shared «t» was found on the timeline, until «Naar nu» or "nu". */
-  const [sharedViewActive, setSharedViewActive] = useState(false);
+  const [playbackSession, dispatchPlayback] = useReducer(
+    playbackSessionReducer,
+    initialPlaybackSession,
+  );
+  const sharedViewActive = playbackSession.sharedView;
+  const playing = playbackSession.playing;
   const onTimeChangeRef = useRef(onTimeChange);
   const onSharedTimeExpiredRef = useRef(onSharedTimeExpired);
   const onSharedViewChangeRef = useRef(onSharedViewChange);
   const [loadState, setLoadState] = useState<RadarLoadState>({ status: "idle" });
   const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(false);
   const [frameUrl, setFrameUrl] = useState<string | null>(null);
   const [frameLoadError, setFrameLoadError] = useState<string | null>(null);
   const [frameLoadErrorCode, setFrameLoadErrorCode] =
@@ -242,21 +248,12 @@ export function RainRadarSection({
 
   const indexRef = useRef(0);
   const playingRef = useRef(false);
-  const setPlayingState = useCallback((next: boolean | ((value: boolean) => boolean)) => {
-    setPlaying((current) => {
-      const value = typeof next === "function" ? next(current) : next;
-      playingRef.current = value;
-      return value;
-    });
-  }, []);
-  const autoStartedRef = useRef(false);
-  /**
-   * Any explicit interaction with the playback controls (scrub, step,
-   * play/pause) counts as "auto-start considered": a late auto-start must
-   * never override a deliberate user action.
-   */
-  const markUserControlled = useCallback(() => {
-    autoStartedRef.current = true;
+  const playbackSessionRef = useRef(playbackSession);
+  const applyPlayback = useCallback((action: PlaybackSessionAction) => {
+    const next = playbackSessionReducer(playbackSessionRef.current, action);
+    playbackSessionRef.current = next;
+    playingRef.current = next.playing;
+    dispatchPlayback(action);
   }, []);
   const loadedOnceRef = useRef(false);
   /** Selected timeline time, so a times refresh keeps the selection by time. */
@@ -470,22 +467,16 @@ export function RainRadarSection({
     }
     const found = findSharedTimeIndex(timeline, pendingSharedTime);
     if (found >= 0) {
-      setPlayingState(false);
+      applyPlayback({ type: "shared-link-landed" });
       setIndex(found);
       setInitialIndex((previous) => previous ?? found);
-      setSharedViewActive(true);
       setPendingSharedTime(null);
-      // A shared link deliberately lands paused: auto-start has been
-      // considered, so leaving the shared view (e.g. «Naar nu») must not
-      // start autoplay.
-      autoStartedRef.current = true;
     } else if (forecastState.status === "ready" || forecastState.status === "unavailable") {
       onSharedTimeExpiredRef.current?.();
-      setSharedViewActive(false);
       setPendingSharedTime(null);
       setInitialIndex((previous) => previous ?? (nowIndexOf(timeline) >= 0 ? nowIndexOf(timeline) : 0));
     }
-  }, [pendingSharedTime, loadState.status, times.length, timeline, forecastState.status]);
+  }, [applyPlayback, pendingSharedTime, loadState.status, times.length, timeline, forecastState.status]);
 
   // Keep the shared URL in step with the frame on screen (not while playing).
   useEffect(() => {
@@ -497,8 +488,9 @@ export function RainRadarSection({
   }, [pendingSharedTime, playing, currentEntry, index, nowIndex]);
 
   useEffect(() => {
-    playingRef.current = playing;
-  }, [playing]);
+    playbackSessionRef.current = playbackSession;
+    playingRef.current = playbackSession.playing;
+  }, [playbackSession]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -832,30 +824,19 @@ export function RainRadarSection({
     };
   }, [timeline, ensureFrame]);
 
-  // Auto-start playback once enough frames are loaded. A user action on the
-  // playback controls before auto-start (scrub/step/play/pause) sets
-  // autoStartedRef via markUserControlled and disables auto-start for good;
-  // likewise a shared link that landed paused and «Naar nu» (handleJumpToNow),
-  // so «Naar nu» keeps the clock on the newest observation.
   useEffect(() => {
-    if (autoStartedRef.current || prefersReducedMotion) {
-      return;
-    }
-    if (pendingSharedTime || sharedViewActive) {
-      return;
-    }
-    if (
-      canAutoStart({
+    applyPlayback({
+      type: "consider-auto-start",
+      framesReady: canAutoStart({
         length: timeline.length,
         currentIndex: index,
         loaded: loadedIndices,
-        sharedView: false,
-      })
-    ) {
-      autoStartedRef.current = true;
-      setPlayingState(true);
-    }
+      }),
+      reducedMotion: prefersReducedMotion,
+      holdForSharedLink: pendingSharedTime !== null || sharedViewActive,
+    });
   }, [
+    applyPlayback,
     index,
     loadedIndices,
     pendingSharedTime,
@@ -1154,11 +1135,7 @@ export function RainRadarSection({
   );
 
   const handleTogglePlay = () => {
-    markUserControlled();
-    if (prefersReducedMotion) {
-      return;
-    }
-    setPlayingState((value) => !value);
+    applyPlayback({ type: "user-toggle-play", reducedMotion: prefersReducedMotion });
   };
 
   const showEmptyWindow =
@@ -1182,19 +1159,16 @@ export function RainRadarSection({
     index,
     playing,
     onIndexChange: (next: number) => {
-      markUserControlled();
-      setPlayingState(false);
+      applyPlayback({ type: "user-seek" });
       setIndex(next);
     },
     onTogglePlay: handleTogglePlay,
     onStepBack: () => {
-      markUserControlled();
-      setPlayingState(false);
+      applyPlayback({ type: "user-seek" });
       setIndex((value) => Math.max(0, value - 1));
     },
     onStepForward: () => {
-      markUserControlled();
-      setPlayingState(false);
+      applyPlayback({ type: "user-seek" });
       setIndex((value) => Math.min(timeline.length - 1, value + 1));
     },
     disabled:
@@ -1218,19 +1192,15 @@ export function RainRadarSection({
     nowIndex >= 0 &&
     index !== nowIndex;
   const handleJumpToNow = useCallback(() => {
-    // «Naar nu» is an explicit pause: mark auto-start as considered so the
-    // auto-start effect does not resume playback once sharedViewActive clears.
-    autoStartedRef.current = true;
-    setPlayingState(false);
-    setSharedViewActive(false);
+    applyPlayback({ type: "jump-to-now" });
     setIndex(nowIndex >= 0 ? nowIndex : Math.max(0, timeline.length - 1));
-  }, [nowIndex, timeline.length]);
+  }, [applyPlayback, nowIndex, timeline.length]);
 
   useEffect(() => {
     if (sharedViewActive && nowIndex >= 0 && index === nowIndex) {
-      setSharedViewActive(false);
+      applyPlayback({ type: "shared-view-ended" });
     }
-  }, [sharedViewActive, index, nowIndex]);
+  }, [applyPlayback, sharedViewActive, index, nowIndex]);
 
   useEffect(() => {
     onSharedViewChangeRef.current?.(
