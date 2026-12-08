@@ -122,7 +122,7 @@ export function RainRadarControls({
       >
         <button
           type="button"
-          className={buttonClass}
+          className={`${buttonClass} radar-step-button`}
           onClick={onStepBack}
           disabled={disabled || index <= 0}
           aria-label="Vorige radarbeeld"
@@ -131,7 +131,7 @@ export function RainRadarControls({
         </button>
         <button
           type="button"
-          className={`${buttonClass} ${mapFirst ? "" : "min-w-[7.5rem]"}`}
+          className={`${buttonClass} radar-play-button ${mapFirst ? "" : "min-w-[7.5rem]"}`}
           onClick={onTogglePlay}
           disabled={disabled || playDisabled || timeline.length < 2}
           aria-pressed={playing}
@@ -142,7 +142,7 @@ export function RainRadarControls({
         </button>
         <button
           type="button"
-          className={buttonClass}
+          className={`${buttonClass} radar-step-button`}
           onClick={onStepForward}
           disabled={disabled || index >= maxIndex}
           aria-label="Volgende radarbeeld"
@@ -266,7 +266,7 @@ export function RainRadarControls({
           ) : null}
         </div>
         <div
-          className={`radar-timeline-clocks justify-between text-xs text-[var(--muted)] ${mapFirst ? "hidden lg:flex" : "flex"}`}
+          className="radar-timeline-clocks flex justify-between text-xs text-[var(--muted)]"
         >
           <span>{timeline[0] ? formatAmsterdamClock(timeline[0].time) : "—"}</span>
           {hasForecast && nowEntry ? (
@@ -274,7 +274,9 @@ export function RainRadarControls({
               {formatAmsterdamClock(nowEntry.time)}
             </span>
           ) : null}
-          <span className="text-right">
+          <span
+            className={`text-right ${hasForecast ? "radar-timeline-clock--end" : ""}`}
+          >
             {timeline[timeline.length - 1]
               ? formatAmsterdamClock(timeline[timeline.length - 1].time)
               : "—"}

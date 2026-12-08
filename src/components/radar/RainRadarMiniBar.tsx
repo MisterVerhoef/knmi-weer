@@ -14,6 +14,8 @@ type RainRadarMiniBarProps = {
   playing: boolean;
   playDisabled: boolean;
   lagNotice?: string | null;
+  /** Rain headline for the pin («Regen verwacht over …»), truncated after the clock. */
+  headline?: string | null;
   onTogglePlay: () => void;
   onExpand: () => void;
   controlsId: string;
@@ -25,6 +27,7 @@ export function RainRadarMiniBar({
   playing,
   playDisabled,
   lagNotice,
+  headline,
   onTogglePlay,
   onExpand,
   controlsId,
@@ -63,6 +66,14 @@ export function RainRadarMiniBar({
           <span className="ml-1.5 text-xs font-medium text-[var(--stale-fg)]">· achter</span>
         ) : null}
       </time>
+      {headline ? (
+        <span
+          className="rain-radar-mini-headline"
+          data-testid="rain-radar-mini-headline"
+        >
+          {headline}
+        </span>
+      ) : null}
       <button
         type="button"
         className="map-first-chrome-icon-button map-first-chrome-icon-button--bottom focus-ring"

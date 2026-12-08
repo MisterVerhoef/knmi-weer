@@ -78,15 +78,17 @@ export async function samplePinBucket(
     return "unknown";
   }
 
-  const pixel = radarPixelForLonLat(lon, lat, bitmap.width, bitmap.height, RADAR_NL_BBOX);
+  // Read the size before close(): a closed ImageBitmap reports 0×0.
+  const { width, height } = bitmap;
+  const pixel = radarPixelForLonLat(lon, lat, width, height, RADAR_NL_BBOX);
   if (!pixel) {
     bitmap.close();
     return null;
   }
 
   const canvas = document.createElement("canvas");
-  canvas.width = bitmap.width;
-  canvas.height = bitmap.height;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) {
     bitmap.close();
@@ -98,8 +100,8 @@ export async function samplePinBucket(
 
   const x0 = Math.max(0, pixel.x - 1);
   const y0 = Math.max(0, pixel.y - 1);
-  const x1 = Math.min(bitmap.width - 1, pixel.x + 1);
-  const y1 = Math.min(bitmap.height - 1, pixel.y + 1);
+  const x1 = Math.min(width - 1, pixel.x + 1);
+  const y1 = Math.min(height - 1, pixel.y + 1);
   const { data } = ctx.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
 
   let highest: number | null = null;

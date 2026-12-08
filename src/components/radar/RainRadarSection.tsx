@@ -1257,6 +1257,12 @@ export function RainRadarSection({
   const radarBarCollapsible = Boolean(mapFirst) && !isDesktopLayout;
   const radarBarCollapsed = radarBarCollapsible && radarBarCollapsedPref;
 
+  // The mm/u legend only makes sense while the radar actually shows rain:
+  // either the latest observation frame has precipitation, or the pin sits
+  // in a rain bucket of that frame.
+  const radarRaining =
+    precipState === "has_precip" || typeof pinRain.now === "number";
+
   // Chip only for a shared link, not when the user simply scrubs the slider.
   const sharedMomentActive =
     sharedViewActive &&
@@ -1438,6 +1444,7 @@ export function RainRadarSection({
                     controlsProps.playDisabled || controlsProps.disabled || timeline.length < 2
                   }
                   lagNotice={frameLagNotice}
+                  headline={pinRain.headline}
                   onTogglePlay={handleTogglePlay}
                   onExpand={() => setRadarBarCollapsedPref(false)}
                   controlsId="rain-radar-chrome"
@@ -1450,12 +1457,26 @@ export function RainRadarSection({
                 data-testid="rain-radar-chrome"
                 data-collapsed={radarBarCollapsible ? "false" : undefined}
               >
+                <p
+                  data-testid="radar-headline"
+                  aria-live="polite"
+                  className="text-base font-semibold lg:hidden"
+                >
+                  {pinRain.headline ?? "Regenradar"}
+                </p>
                 {sharedChip}
-                {modelToggle}
-                {atmosphereToggle}
-                {cloudsToggle}
+                <div className="rain-radar-layer-row">
+                  {modelToggle}
+                  {atmosphereToggle}
+                  {cloudsToggle}
+                </div>
                 {controls}
-                <RainRadarLegend mapFirst atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
+                <RainRadarLegend
+                  mapFirst
+                  rain={radarRaining}
+                  atmosphereOn={atmosphereOn}
+                  cloudsOn={cloudsOn}
+                />
               </div>
             )
           ) : null}

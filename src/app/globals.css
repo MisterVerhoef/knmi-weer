@@ -414,41 +414,17 @@ body {
     max-height: min(62vh, 16rem);
     overflow: auto;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+    /* D6-S5: kopregel eerst, dan de bedieningsrij met tijdlijn, de legenda
+       (incl. inline mm/u-schaal) en de laagschakelaars in één scrollrij. */
     grid-template-areas:
-      "controls controls"
-      "legend toggle"
-      "atmosphere clouds";
+      "headline"
+      "controls"
+      "legend"
+      "layers";
     align-items: center;
-    column-gap: 0.5rem;
-    /* Row-gap 0.35rem (5.6px) dekt de -5px hitbox-marge van de
-       Legenda-/modelknoppen, zodat hun 44px-box de rij eronder niet raakt. */
     row-gap: 0.35rem;
     padding: 0.35rem 0.55rem;
-  }
-
-  /* Give the layer that shows a select the leftover width, so pill +
-     select stay on one line at 44 px instead of wrapping or shrinking
-     the select below the tap target. */
-  .rain-radar-chrome-overlay--map-first:has(.atmosphere-level-select):not(:has(.cloud-band-select)) {
-    grid-template-columns: minmax(0, 1fr) max-content;
-  }
-
-  .rain-radar-chrome-overlay--map-first:has(.cloud-band-select):not(:has(.atmosphere-level-select)) {
-    grid-template-columns: max-content minmax(0, 1fr);
-  }
-
-  /* Legend row: 44 px hitboxes, drawn as ~34 px chips (transparent 5 px
-     top/bottom border + negative margin), so the bar stays short enough to
-     keep the map visible on small phones. */
-  .rain-radar-chrome-overlay--map-first [data-testid="rain-radar-legend"] button,
-  .rain-radar-chrome-overlay--map-first .model-layer--map-first .model-layer-toggle {
-    min-height: 2.75rem;
-    margin-block: -5px;
-    border: 0;
-    border-block: 5px solid transparent;
-    background-clip: padding-box;
-    box-shadow: inset 0 0 0 1px var(--border);
   }
 
   .rain-radar-chrome-overlay--map-first .rain-radar-legend-strip {
@@ -456,8 +432,9 @@ body {
     flex-shrink: 0;
   }
 
-  .rain-radar-chrome-overlay--map-first .model-layer--map-first .model-layer-toggle[aria-pressed="true"] {
-    box-shadow: none;
+  .rain-radar-chrome-overlay--map-first > [data-testid="radar-headline"] {
+    grid-area: headline;
+    margin: 0;
   }
 
   .rain-radar-chrome-overlay--map-first > [data-testid="rain-radar-controls"] {
@@ -470,67 +447,20 @@ body {
     min-width: 0;
   }
 
-  .rain-radar-chrome-overlay--map-first > .model-layer--map-first {
-    grid-area: toggle;
-    justify-self: end;
+  /* D6-S5: alle laagschakelaars in één horizontaal scrollbare rij ná de
+     tijdlijn/legenda. */
+  .rain-radar-chrome-overlay--map-first > .rain-radar-layer-row {
+    grid-area: layers;
   }
 
-  .rain-radar-chrome-overlay--map-first > .atmosphere-layer--map-first {
-    grid-area: atmosphere;
-    min-width: 0;
-  }
-
-  .rain-radar-chrome-overlay--map-first > .cloud-layer--map-first {
-    grid-area: clouds;
-    min-width: 0;
-    width: 100%;
-    justify-content: flex-end;
-    justify-self: stretch;
-  }
-
-  /* Keep the Bewolking chip at the right edge; the band select grows to its left. */
-  .rain-radar-chrome-overlay--map-first > .cloud-layer--map-first .cloud-band-label {
-    order: -1;
-  }
-
-  /* No model pill (e.g. not rendered): the legend takes the whole row. */
-  .rain-radar-chrome-overlay--map-first:not(:has(.model-layer--map-first)) {
-    grid-template-areas:
-      "controls controls"
-      "legend legend"
-      "atmosphere clouds";
-  }
-
-  /* D2: gedeelde tijd actief — de chip krijgt een eigen eerste rij, zodat de
-     bedieningsrij en de compacte bovenbalk niet meeschuiven of overstromen. */
+  /* D2: gedeelde tijd actief — de chip krijgt een eigen rij onder de kop. */
   .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared {
     grid-template-areas:
-      "chip chip"
-      "controls controls"
-      "legend toggle"
-      "atmosphere clouds";
-  }
-
-  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared:not(:has(.model-layer--map-first)) {
-    grid-template-areas:
-      "chip chip"
-      "controls controls"
-      "legend legend"
-      "atmosphere clouds";
-  }
-
-  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared:has(
-      [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
-    ),
-  .rain-radar-chrome-overlay--map-first.rain-radar-chrome-overlay--shared:has(
-      [data-testid="rain-radar-legend"] button[aria-expanded="true"]
-    ) {
-    grid-template-areas:
-      "chip chip"
-      "controls controls"
-      "atmosphere clouds"
-      "toggle toggle"
-      "legend legend";
+      "headline"
+      "chip"
+      "controls"
+      "legend"
+      "layers";
   }
 
   .rain-radar-chrome-overlay--map-first > .shared-time-chip {
@@ -547,10 +477,8 @@ body {
     flex-basis: 100%;
   }
 
-  /* Legenda open: layer pills stay on one row, above the sheet and below
-     the search card. Reserve ~5.5rem of map so Amsterdam stays visible,
-     but keep the bar tall enough that rain + temperature (or cloud) scales
-     still fit without scrolling under the sheet. */
+  /* Legenda open: de balk mag dan taller zijn, zodat de schalen (regen +
+     temperatuur/bewolking) passen zonder onder het sheet te scrollen. */
   .rain-radar-chrome-overlay--map-first:has(
       [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
     ),
@@ -564,11 +492,6 @@ body {
     overflow-y: auto;
     align-items: stretch;
     align-content: start;
-    grid-template-areas:
-      "controls controls"
-      "atmosphere clouds"
-      "toggle toggle"
-      "legend legend";
   }
 
   .map-first-app[data-sheet-snap="expanded"] .rain-radar-chrome-overlay {
@@ -1225,6 +1148,227 @@ body {
   color: var(--radar-timeline-forecast-text);
 }
 
+/* ---------- D6-S5: radar kaart in mockup-stijl (mobiel, map-first) ---------- */
+
+/* Laagschakelaars: op desktop (≥1024px) is de wrapper onzichtbaar en zijn
+   de pills directe flex-children van de chrome, zoals tot nu toe. */
+.rain-radar-layer-row {
+  display: contents;
+}
+
+/* mm/u-legenda in mockup-stijl: label links, 8px balk, ticks op de echte
+   bucketgrenzen (0/50/75/100%). De desktopvariant (LegendFull) hergebruikt
+   dezelfde tick-rij onder de bredere balk. */
+.radar-legend {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 3px;
+  align-items: center;
+  margin: 0;
+  min-width: 0;
+}
+
+.radar-legend-title {
+  grid-row: 1 / span 2;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.radar-legend-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.radar-legend-bar {
+  height: 8px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+
+.radar-legend-labels {
+  position: relative;
+  height: 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-legend-labels--compact {
+  font-size: 10px;
+  height: 10px;
+  line-height: 10px;
+}
+
+.radar-legend-tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.radar-legend-tick[data-at="0"] {
+  transform: none;
+}
+
+.radar-legend-tick[data-at="100"] {
+  transform: translateX(-100%);
+}
+
+/* Headline in de ingeklapte mini-balk: kort na de klok, afgekapt. */
+.rain-radar-mini-headline {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+@media (max-width: 359.98px) {
+  .rain-radar-mini-headline {
+    display: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  /* Bedieningsrij: ronde accent-playknop eerst (48×48), dan de
+     glas-stapknoppen (44×44), de klok rechts (15px/700). */
+  .radar-timeline-scope[data-variant="map-first"] .radar-play-button {
+    order: -1;
+    width: 3rem;
+    height: 3rem;
+    min-width: 3rem;
+    min-height: 3rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] .radar-play-button svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] .radar-step-button {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    border-radius: 999px;
+    background: var(--hour-bg);
+    border: 1px solid var(--glass-border);
+    color: var(--foreground);
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] [data-testid="rain-radar-clock"] {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  /* Tijdlijn: 6px spoor met 3px radius, 18px duim (foreground met card-rand),
+     labels en klokkenrij compact eronder. */
+  .radar-timeline-scope[data-variant="map-first"] {
+    --radar-split-pos: calc(9px + (100% - 18px) * var(--radar-split, 1));
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-track,
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-buffer {
+    border-radius: 3px;
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-range::-webkit-slider-thumb {
+    width: 18px;
+    height: 18px;
+    margin-top: 0;
+    border: 2px solid var(--card);
+    background: var(--foreground);
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-range::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--card);
+    background: var(--foreground);
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-labels {
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-now-text {
+    font-size: 11px;
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-clocks {
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-clock-now {
+    color: var(--foreground);
+  }
+
+  .radar-timeline-scope[data-variant="map-first"] .radar-timeline-clock--end {
+    color: var(--radar-timeline-forecast-text);
+  }
+
+  /* Laagschakelaars als glass-chip pills in één scrollbare rij. */
+  .rain-radar-chrome-overlay--map-first .rain-radar-layer-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    justify-content: flex-end;
+    padding-block: 2px;
+  }
+
+  .rain-radar-layer-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rain-radar-layer-row > * {
+    flex: 0 0 auto;
+  }
+
+  .rain-radar-chrome-overlay--map-first .rain-radar-layer-row .glass-chip {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+    padding: 0 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  .rain-radar-chrome-overlay--map-first .glass-chip[aria-pressed="true"] {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: var(--accent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* Houd de Bewolking-groep rechts geplakt als de rij overloopt (select
+     zichtbaar), zoals de chip daarvoor altijd rechts stond. */
+  .rain-radar-chrome-overlay--map-first .cloud-layer--map-first {
+    position: sticky;
+    right: 0;
+  }
+}
 
 .radar-marker {
   display: flex;
@@ -1940,6 +2084,16 @@ body {
 
 .rain-radar-chrome-overlay--map-first .atmosphere-layer--map-first {
   flex: 1 1 auto;
+}
+
+/* D6-S5: binnen de ene scrollbare laagrij zijn de cellen niet flexibel
+   (anders loopt de rij niet horizontaal maar krimpt een pill). */
+@media (max-width: 1023px) {
+  .rain-radar-chrome-overlay--map-first .rain-radar-layer-row > .model-layer--map-first,
+  .rain-radar-chrome-overlay--map-first .rain-radar-layer-row > .atmosphere-layer--map-first,
+  .rain-radar-chrome-overlay--map-first .rain-radar-layer-row > .cloud-layer--map-first {
+    flex: 0 0 auto;
+  }
 }
 
 
