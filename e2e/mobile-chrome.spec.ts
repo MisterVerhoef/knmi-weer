@@ -105,7 +105,7 @@ test.describe("mobile radar bar (390 px)", () => {
     await expect(visible.first()).toHaveCSS("font-size", "12px");
     // Compact translucent pill, not a solid chip: no border, 85% card background.
     await expect(visible.first()).toHaveCSS("border-top-style", "none");
-    await expect(visible.first()).toHaveCSS("background-color", "color(srgb 1 1 1 / 0.85)");
+    await expect(visible.first()).toHaveCSS("background-color", "color(srgb 1 0.964706 0.917647 / 0.85)");
     await expect(visible.first()).toHaveCSS("border-top-left-radius", "999px");
     // Rotterdam's grid point sits on the place name: skipped on mobile.
     await expect(page.locator('[data-testid="model-grid-label"][data-point-id="51.90_4.50"]')).toHaveCount(0);

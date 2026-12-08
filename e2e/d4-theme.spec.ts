@@ -9,8 +9,8 @@ import {
 const KEY = "knmi-weer:theme";
 const URL = "/?lat=52.37&lon=4.9&naam=Amsterdam";
 
-const DARK_BG = "rgb(15, 20, 25)";
-const LIGHT_BG = "rgb(244, 246, 248)";
+const DARK_BG = "rgb(11, 18, 28)";
+const LIGHT_BG = "rgb(232, 228, 218)";
 
 async function bodyBg(page: Page) {
   return page.evaluate(() => getComputedStyle(document.body).backgroundColor);
@@ -24,10 +24,25 @@ async function dataTheme(page: Page) {
   return page.evaluate(() => document.documentElement.dataset.theme);
 }
 
+function isMobile(page: Page) {
+  return (page.viewportSize()?.width ?? 1280) < 1024;
+}
+
+/** Mobile: the toggle lives in the «Weergave» menu popover, not in the sheet. */
+async function openThemeMenu(page: Page) {
+  const button = page.getByTestId("theme-menu-button");
+  await expect(button).toBeVisible();
+  await button.click();
+  await expect(page.getByTestId("theme-menu")).toBeVisible();
+}
+
 async function openAndFindToggle(page: Page) {
   await registerBaselineMocks(page);
   await page.goto(URL);
   await ensureWeatherDetailsVisible(page);
+  if (isMobile(page)) {
+    await openThemeMenu(page);
+  }
   const toggle = page.locator('[data-testid="theme-toggle"]:visible').first();
   await toggle.scrollIntoViewIfNeeded();
   await expect(toggle).toBeVisible();
@@ -99,6 +114,9 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
       expect(await dataTheme(page)).toBe("dark");
       await page.reload();
       await ensureWeatherDetailsVisible(page);
+      if (isMobile(page)) {
+        await openThemeMenu(page);
+      }
       expect(await dataTheme(page)).toBe("dark");
       expect(await bodyBg(page)).toBe(DARK_BG);
       await expect(visibleOption(page, "dark")).toHaveAttribute("aria-checked", "true");
@@ -117,6 +135,9 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
       expect(await bodyBg(page)).toBe(LIGHT_BG);
       await page.reload();
       await ensureWeatherDetailsVisible(page);
+      if (isMobile(page)) {
+        await openThemeMenu(page);
+      }
       expect(await dataTheme(page)).toBeUndefined();
       expect(await bodyBg(page)).toBe(LIGHT_BG);
       await expect(visibleOption(page, "system")).toHaveAttribute("aria-checked", "true");
@@ -149,5 +170,19 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
       expect(await bodyBg(page)).toBe(LIGHT_BG);
       await expect(visibleWeatherScope(page)).toBeDefined();
     });
+  });
+
+  test("mobiel: het Weergave-menu sluit op Escape en focus keert terug naar de knop", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project");
+    await openAndFindToggle(page);
+    const button = page.getByTestId("theme-menu-button");
+    await expect(page.getByTestId("theme-menu")).toBeVisible();
+    await expect(button).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("theme-menu")).toHaveCount(0);
+    await expect(button).toHaveAttribute("aria-expanded", "false");
+    await expect(button).toBeFocused();
   });
 });

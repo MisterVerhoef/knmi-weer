@@ -58,13 +58,21 @@ const OPTIONS: ThemeOption[] = [
   },
 ];
 
+type ThemeToggleProps = {
+  className?: string;
+  /** "row" (default) is the compact horizontal pill; "stack" is the vertical
+   *  list used inside the mobile «Weergave» menu (44px rows, accent fill). */
+  layout?: "row" | "stack";
+};
+
 /**
  * Three-way appearance control: Systeem (follow the OS) / Licht / Donker.
  * Each option shows its own icon and label, so icon and text always name the
  * same state. Implemented as a radiogroup with roving tabindex: Tab reaches
  * the selected option, arrow keys move and select, Enter/Space activates.
  */
-export function ThemeToggle({ className }: { className?: string }) {
+export function ThemeToggle({ className, layout = "row" }: ThemeToggleProps) {
+  const stack = layout === "stack";
   const [preference, setPreference] = useState<ThemePreference>("system");
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -103,7 +111,11 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label="Weergave"
       data-testid="theme-toggle"
       data-theme-state={preference}
-      className={`inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] p-1 ${className ?? ""}`}
+      className={
+        stack
+          ? `flex w-full flex-col gap-1 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-1 ${className ?? ""}`
+          : `inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--card)] p-1 ${className ?? ""}`
+      }
     >
       {OPTIONS.map((option, index) => {
         const checked = preference === option.id;
@@ -121,7 +133,11 @@ export function ThemeToggle({ className }: { className?: string }) {
             data-testid={`theme-option-${option.id}`}
             onClick={() => select(option.id)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className="focus-ring inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap text-[var(--muted)] hover:bg-[var(--background)] aria-checked:bg-[var(--background)] aria-checked:text-[var(--foreground)] aria-checked:shadow-inner"
+            className={
+              stack
+                ? "focus-ring flex min-h-11 w-full items-center justify-start gap-1.5 rounded-[10px] bg-[var(--hour-bg)] px-3 text-left text-sm font-medium whitespace-nowrap text-[var(--foreground)] aria-checked:bg-[var(--accent)] aria-checked:text-[var(--on-accent)]"
+                : "focus-ring inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium whitespace-nowrap text-[var(--muted)] hover:bg-[var(--background)] aria-checked:bg-[var(--background)] aria-checked:text-[var(--foreground)] aria-checked:shadow-inner"
+            }
           >
             {option.icon}
             <span>{option.label}</span>

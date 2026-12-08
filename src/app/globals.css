@@ -1,23 +1,37 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f6f8;
-  --foreground: #1a2332;
-  --muted: #5c6b7a;
-  --card: #ffffff;
-  --border: #d8dee6;
-  --accent: #0066a1;
+  --background: #e8e4da;
+  --foreground: #1c140e;
+  --muted: #4a4036;
+  --card: #fff6ea;
+  --border: rgba(80, 56, 32, 0.22);
+  --accent: #8b3a12;
+  --on-accent: #fff6ea;
   --error-bg: #fde8e8;
   --error-border: #b42318;
   --error-fg: #5c1010;
   --stale-fg: #7a4e00;
-  /* Radar timeline: observation tint = accent, forecast tint = amber.
+  /* Radar timeline: observation tint = dark neutral, forecast tint = amber.
      Light-theme pending tokens are light tints of the same hue (>= 3:1 vs the
      fill); dark theme uses darker tints instead. */
-  --radar-timeline-obs: #0066a1;
-  --radar-timeline-forecast: #b45309;
-  --radar-timeline-obs-pending: #9fd0e8;
-  --radar-timeline-forecast-pending: #f8d0aa;
+  --radar-timeline-obs: #3f3c39;
+  --radar-timeline-forecast: #c05612;
+  --radar-timeline-obs-pending: #d4d0cb;
+  --radar-timeline-forecast-pending: #f6d2a8;
+  --radar-timeline-forecast-text: #8a3500;
+  /* Glassmorphism surfaces (menu's, chips, hour cells) and rain blue. */
+  --glass-bg: rgba(255, 246, 234, 0.78);
+  --glass-border: rgba(80, 56, 32, 0.14);
+  --glass-blur: blur(20px) saturate(140%);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  --glass-shadow: 0 10px 28px rgba(40, 30, 16, 0.14);
+  --plate-bg: #fff6ea;
+  --chip-bg: rgba(255, 246, 234, 0.88);
+  --chip-fg: #4a4036;
+  --hour-bg: rgba(255, 246, 234, 0.62);
+  --handle: #8a7b68;
+  --rain: #0268c6;
   --warning-yellow: #F6C51B;
   --warning-orange: #E87722;
   --warning-red: #C31F1F;
@@ -25,20 +39,33 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --background: #0f1419;
-    --foreground: #e8edf2;
-    --muted: #9aa8b5;
-    --card: #1a2332;
-    --border: #2d3a4a;
-    --accent: #4da3d9;
+    --background: #0b121c;
+    --foreground: #f4f6fb;
+    --muted: #d8d3c8;
+    --card: #101826;
+    --border: rgba(255, 255, 255, 0.18);
+    --accent: #d6ff3a;
+    --on-accent: #15200a;
     --error-bg: #3a2228;
     --error-border: #f1998f;
     --error-fg: #ffe8e6;
     --stale-fg: #e4b85c;
-    --radar-timeline-obs: #4da3d9;
+    --radar-timeline-obs: #efe6d2;
     --radar-timeline-forecast: #fbbf24;
-    --radar-timeline-obs-pending: #0c3044;
+    --radar-timeline-obs-pending: #3a372f;
     --radar-timeline-forecast-pending: #4a3500;
+    --radar-timeline-forecast-text: #fbbf24;
+    --glass-bg: rgba(16, 22, 32, 0.52);
+    --glass-border: rgba(255, 255, 255, 0.16);
+    --glass-blur: blur(28px) saturate(180%);
+    --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+    --plate-bg: #101826;
+    --chip-bg: rgba(20, 24, 32, 0.72);
+    --chip-fg: #f4f0e6;
+    --hour-bg: rgba(255, 255, 255, 0.08);
+    --handle: rgba(255, 255, 255, 0.28);
+    --rain: #4da3d9;
     --warning-yellow: #F6C51B;
     --warning-orange: #F0923A;
     --warning-red: #E05656;
@@ -46,8 +73,8 @@
 
 
   /* C1: in dark mode the translucent cloud-cover rgba steps fade into the
-     dark legend panel (--card #1a2332). Paint a light, basemap-like underlay
-     (#f4f6f8, the light-mode --background) beneath the legend gradient so the
+     dark legend panel (--card #101826). Paint a light, basemap-like underlay
+     (#f4f6f8, the light basemap tone) beneath the legend gradient so the
      0/25/50/75/100 steps composite exactly as they do on the light basemap.
      The ramp in cloudFillColor is unchanged and stays identical to the map
      cells; the swatch's existing 1px border separates the light scale from
@@ -58,20 +85,33 @@
 }
 
 :root[data-theme="dark"] {
-  --background: #0f1419;
-  --foreground: #e8edf2;
-  --muted: #9aa8b5;
-  --card: #1a2332;
-  --border: #2d3a4a;
-  --accent: #4da3d9;
+  --background: #0b121c;
+  --foreground: #f4f6fb;
+  --muted: #d8d3c8;
+  --card: #101826;
+  --border: rgba(255, 255, 255, 0.18);
+  --accent: #d6ff3a;
+  --on-accent: #15200a;
   --error-bg: #3a2228;
   --error-border: #f1998f;
   --error-fg: #ffe8e6;
   --stale-fg: #e4b85c;
-  --radar-timeline-obs: #4da3d9;
+  --radar-timeline-obs: #efe6d2;
   --radar-timeline-forecast: #fbbf24;
-  --radar-timeline-obs-pending: #0c3044;
+  --radar-timeline-obs-pending: #3a372f;
   --radar-timeline-forecast-pending: #4a3500;
+  --radar-timeline-forecast-text: #fbbf24;
+  --glass-bg: rgba(16, 22, 32, 0.52);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-blur: blur(28px) saturate(180%);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --glass-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  --plate-bg: #101826;
+  --chip-bg: rgba(20, 24, 32, 0.72);
+  --chip-fg: #f4f0e6;
+  --hour-bg: rgba(255, 255, 255, 0.08);
+  --handle: rgba(255, 255, 255, 0.28);
+  --rain: #4da3d9;
   --warning-yellow: #F6C51B;
   --warning-orange: #F0923A;
   --warning-red: #E05656;
@@ -79,8 +119,8 @@
 
 
   /* C1: in dark mode the translucent cloud-cover rgba steps fade into the
-     dark legend panel (--card #1a2332). Paint a light, basemap-like underlay
-     (#f4f6f8, the light-mode --background) beneath the legend gradient so the
+     dark legend panel (--card #101826). Paint a light, basemap-like underlay
+     (#f4f6f8, the light basemap tone) beneath the legend gradient so the
      0/25/50/75/100 steps composite exactly as they do on the light basemap.
      The ramp in cloudFillColor is unchanged and stays identical to the map
      cells; the swatch's existing 1px border separates the light scale from
@@ -229,7 +269,7 @@ body {
   justify-content: center;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 700;
 }
 
@@ -323,7 +363,7 @@ body {
   border: 0;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
@@ -694,16 +734,6 @@ body {
   padding: 0 1rem 1rem;
 }
 
-/* Theme control spans the sheet width so each option gets a wide touch target. */
-.weather-bottom-sheet__body [data-testid="theme-toggle"] {
-  display: flex;
-  width: 100%;
-}
-
-.weather-bottom-sheet__body [data-testid="theme-toggle"] > button {
-  flex: 1 1 0;
-}
-
 /* MapLibre container: inherit the app font; neutral background while tiles load.
    The OSM underlay is greyed via raster-saturation -1 in the map style itself. */
 .maplibregl-map {
@@ -779,7 +809,7 @@ body {
 
 /* C1: in dark mode the stock MapLibre zoom icons are hardcoded #333 SVG
    background images, so `color` cannot recolor them and they nearly vanish
-   on the dark button fill (--card #1a2332). Paint the same glyphs through a
+   on the dark button fill (--card #101826). Paint the same glyphs through a
    mask filled with currentColor instead: the buttons already carry
    `color: var(--foreground)` (#e8edf2 in dark), giving ~13:1 contrast
    against the button fill. The control group also gets a real border and a
@@ -885,20 +915,20 @@ body {
 .maplibregl-ctrl-group button.map-3d-control__button--on,
 .rain-radar-map--fullscreen .maplibregl-ctrl-group button.map-3d-control__button--on {
   background-color: var(--accent);
-  color: var(--card);
+  color: var(--on-accent);
 }
 
 /* MapLibre ships `.maplibregl-ctrl button:not(:disabled):hover/:active`
    (specificity 0,3,1, loaded after this file) which would repaint the
    pressed button light grey while the text stays white. These variants
-   (0,4,1 and up) always win, so the on-state stays blue in every pointer
+   (0,4,1 and up) always win, so the on-state keeps its accent fill in every pointer
    state, with or without the fullscreen wrapper. */
 .maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):hover,
 .maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):active,
 .rain-radar-map--fullscreen .maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):hover,
 .rain-radar-map--fullscreen .maplibregl-ctrl-group button.map-3d-control__button--on:not(:disabled):active {
   background-color: var(--accent);
-  color: var(--card);
+  color: var(--on-accent);
 }
 
 .maplibregl-ctrl-group .map-3d-control__button:focus-visible {
@@ -1145,7 +1175,7 @@ body {
 }
 
 .radar-timeline-label--forecast {
-  color: var(--radar-timeline-forecast);
+  color: var(--radar-timeline-forecast-text);
   font-weight: 600;
 }
 
@@ -1185,7 +1215,7 @@ body {
 }
 
 .radar-timeline-clock--forecast {
-  color: var(--radar-timeline-forecast);
+  color: var(--radar-timeline-forecast-text);
 }
 
 
@@ -1656,7 +1686,7 @@ body {
 .model-layer-toggle[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .model-layer-toggle[aria-pressed="true"] .model-layer-toggle__check {
@@ -1814,7 +1844,7 @@ body {
 .atmosphere-layer-toggle[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .atmosphere-layer-toggle[aria-pressed="true"] .atmosphere-layer-toggle__check {
@@ -1928,7 +1958,7 @@ body {
 .cloud-layer-toggle[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .cloud-layer-toggle[aria-pressed="true"] .cloud-layer-toggle__check {

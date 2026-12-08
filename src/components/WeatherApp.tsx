@@ -46,6 +46,7 @@ import type { WeatherErrorBody, WeatherForecastResponse } from "@/lib/weather/ty
 
 import { IconChevronUp, IconClose, IconSearch } from "./icons/ChromeIcons";
 import { GeolocationAlert } from "./GeolocationAlert";
+import { ThemeMenu } from "./ThemeMenu";
 import { Toast } from "./Toast";
 import { GeolocationButton } from "./GeolocationButton";
 import { LocationSearch } from "./LocationSearch";
@@ -645,6 +646,7 @@ export function WeatherApp() {
                     onShare={() => void handleShare()}
                     variant="icon"
                   />
+                  <ThemeMenu />
                   <button
                     type="button"
                     className="map-first-chrome-icon-button focus-ring"
@@ -687,6 +689,7 @@ export function WeatherApp() {
                     onResult={handleGeoResult}
                     variant="icon"
                   />
+                  <ThemeMenu />
                   {location ? (
                     <button
                       type="button"
