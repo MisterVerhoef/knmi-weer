@@ -17,8 +17,14 @@ export function mapFitPaddingForLayout(options: {
   panelOpen: boolean;
   chromeBottomPx: number;
   viewportWidth: number;
+  /**
+   * Right edge (px from the left viewport edge) of the mobile weather plate.
+   * When > 0 on mobile, the left padding keeps the location pin visible to
+   * the right of the plate instead of underneath it.
+   */
+  plateRightPx?: number;
 }): MapFitPadding {
-  const { isDesktop, chromeBottomPx } = options;
+  const { isDesktop, chromeBottomPx, plateRightPx = 0 } = options;
 
   if (isDesktop) {
     // The side panel already shrinks the map column; padding only reserves overlays.
@@ -34,7 +40,7 @@ export function mapFitPaddingForLayout(options: {
     top: 72,
     right: 12,
     bottom: chromeBottomPx + 72,
-    left: 12,
+    left: plateRightPx > 0 ? plateRightPx + 8 : 12,
   };
 }
 /**

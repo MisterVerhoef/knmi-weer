@@ -688,21 +688,26 @@ body {
   }
 }
 
+/* Sheet-toolbar als één compacte rij: sleepgreep gecentreerd, uitklapknop
+   als kleine pill rechts (beide min. 44×44 klikvlak). */
 .weather-bottom-sheet__toolbar {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.35rem;
-  padding: 0.5rem 1rem 0;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0.35rem 0.75rem 0.25rem;
 }
 
 .weather-bottom-sheet__handle {
+  grid-column: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
   touch-action: none;
   cursor: grab;
-  padding-bottom: 0.15rem;
 }
 
 .weather-bottom-sheet__grab {
@@ -713,13 +718,15 @@ body {
 }
 
 .weather-bottom-sheet__expand-btn {
-  align-self: center;
+  grid-column: 3;
+  justify-self: end;
   border: 1px solid var(--border);
   background: var(--background);
   border-radius: 999px;
-  padding: 0.45rem 1rem;
+  padding: 0.45rem 0.9rem;
   font-size: 0.8rem;
   font-weight: 600;
+  min-width: 2.75rem;
   min-height: 2.75rem;
 }
 
@@ -2266,6 +2273,146 @@ body {
     border-radius: 20px;
     box-shadow: var(--glass-shadow);
     color: var(--foreground);
+  }
+
+  /* 8. Weerplaat (S4): compacte «nu»-plaquette linksboven op de kaart, onder
+     de zoekstack. De anker-doos is net zo breed als de plaat, zodat de
+     rechterkant (plateRightPx) gemeten kan worden voor de kaart-fit. */
+  .weather-now-plate-anchor {
+    position: absolute;
+    left: 0.75rem;
+    top: calc(var(--map-header-bottom, 5.5rem) + 0.5rem);
+    z-index: 2;
+    pointer-events: none;
+    max-width: calc(100vw - 1.5rem);
+  }
+
+  .weather-now-plate-anchor > * {
+    pointer-events: auto;
+  }
+
+  .weather-now-plate {
+    padding: 14px 16px;
+    /* De pin-ruimte rechts van de plaat blijft vrij. */
+    width: min(15.5rem, calc(100vw - 1.5rem - 7rem));
+  }
+
+  /* 9. Favorieten-chips (S4) onder het zoekveld in de uitgeklapte stack. */
+  .favorite-chips {
+    display: flex;
+    gap: 6px;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px;
+  }
+
+  .favorite-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .favorite-chips .glass-chip {
+    position: relative;
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+
+  /* Hit-slop: visueel 36px hoog, klikvlak min. 44×44. */
+  .favorite-chips .glass-chip::after {
+    content: "";
+    position: absolute;
+    inset: -4px -8px;
+  }
+
+  /* 10. Sheet-peek (S4): «Komende uren»-strook + «7 dagen»-rij. */
+  .peek-hours-title {
+    margin: 0.25rem 0 0.5rem;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+
+  .peek-hours {
+    display: flex;
+    gap: 6px;
+    max-width: 100%;
+    margin: 0 -4px;
+    padding: 4px 4px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x mandatory;
+  }
+
+  .peek-hours::-webkit-scrollbar {
+    display: none;
+  }
+
+  .peek-hour {
+    flex: 0 0 54px;
+    width: 54px;
+    min-height: 78px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 8px 4px;
+    border-radius: 16px;
+    background: var(--hour-bg);
+    color: var(--foreground);
+    scroll-snap-align: start;
+  }
+
+  .peek-hour--now {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .peek-hour--now .peek-hour__icon {
+    color: var(--on-accent);
+  }
+
+  .peek-hour__label {
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .peek-hour__icon {
+    color: var(--accent);
+  }
+
+  .peek-hour__temp {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .peek-days {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 48px;
+    margin-top: 4px;
+    padding: 0 4px;
+    border: 0;
+    border-top: 1px solid var(--glass-border);
+    background: transparent;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--foreground);
+    cursor: pointer;
+  }
+
+  /* Korte schermen (bijv. 375×667): alleen de «7 dagen»-rij blijft in de
+     peek, zodat de kaart genoeg hoogte houdt. */
+  @media (max-height: 740px) {
+    .weather-bottom-sheet .peek-hours-title,
+    .weather-bottom-sheet .peek-hours {
+      display: none;
+    }
   }
 
   /* Fallback: geen backdrop-filter-ondersteuning → ondoorzichtig --card. */

@@ -58,6 +58,8 @@ import {
 import { useFavorites } from "@/lib/location/use-favorites";
 import type { FavoritePlace } from "@/lib/location/favorites";
 import type { PinRainState } from "@/lib/radar/pin-rain";
+import { FavoriteChips } from "./FavoriteChips";
+import { WeatherNowPlate } from "./WeatherNowPlate";
 import {
   WeatherBottomSheet,
   type BottomSheetSnap,
@@ -118,8 +120,9 @@ export function WeatherApp() {
   const [warningsStatus, setWarningsStatus] = useState<WarningsStatus | null>(null);
   const [warnings, setWarnings] = useState<WarningView[]>([]);
   const [selectedStation, setSelectedStation] = useState<MapStation | null>(null);
-  // Rain at the pin, sampled from the radar frame pixels (rendered in a later step).
-  const [, setPinRain] = useState<PinRainState | null>(null);
+  // Rain at the pin, sampled from the radar frame pixels; shown on the
+  // mobile weather plate (same source as the radar pixel at the pin).
+  const [pinRain, setPinRain] = useState<PinRainState | null>(null);
   // The map's /api/stations list (same source as the station markers).
   const [stationsList, setStationsList] = useState<StationsResponse | null>(null);
   const stationsRetrievedAt = stationsList?.source.retrievedAt ?? null;
@@ -132,7 +135,11 @@ export function WeatherApp() {
   const forecastRef = useRef<WeatherForecastResponse | null>(null);
   const locationSearchRef = useRef<HTMLInputElement>(null);
   const searchStackRef = useRef<HTMLDivElement>(null);
+  const plateAnchorRef = useRef<HTMLDivElement>(null);
   const [headerBottomPx, setHeaderBottomPx] = useState(88);
+  // Right edge of the mobile weather plate, so the map fit keeps the pin
+  // visible to the right of the plate (0 = plate not shown).
+  const [plateRightPx, setPlateRightPx] = useState(0);
 
   const layoutReady = useSyncExternalStore(
     () => () => {},
@@ -198,6 +205,33 @@ export function WeatherApp() {
     };
   }, [layoutEpoch, sheetSnap, panelOpen, geoError, isDesktopLayout, error]);
 
+  // Mobile weather plate over the map, top-left under the search stack.
+  // Hidden under the same condition as the radar chrome (expanded sheet).
+  const showNowPlate =
+    layoutReady &&
+    !isDesktopLayout &&
+    Boolean(location && forecast) &&
+    sheetSnap !== "expanded";
+
+  useEffect(() => {
+    const anchor = plateAnchorRef.current;
+    if (!showNowPlate || !anchor) {
+      setPlateRightPx(0);
+      return;
+    }
+    const measure = () => {
+      setPlateRightPx(Math.round(anchor.getBoundingClientRect().right));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(anchor);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [showNowPlate, layoutEpoch, headerBottomPx]);
+
   const mapFitPadding = useMemo(() => {
     if (typeof window === "undefined") {
       return mapFitPaddingForLayout({
@@ -212,8 +246,9 @@ export function WeatherApp() {
       panelOpen,
       chromeBottomPx,
       viewportWidth: window.innerWidth,
+      plateRightPx: isDesktopLayout ? 0 : plateRightPx,
     });
-  }, [isDesktopLayout, panelOpen, chromeBottomPx]);
+  }, [isDesktopLayout, panelOpen, chromeBottomPx, plateRightPx]);
 
   useEffect(() => {
     if (!layoutReady) {
@@ -712,6 +747,11 @@ export function WeatherApp() {
                   ) : null}
                 </div>
                 <GeolocationAlert message={geoError} />
+                <FavoriteChips
+                  favorites={favorites}
+                  currentLocation={location}
+                  onSelect={handleSelectFavorite}
+                />
               </>
             )}
             {sharedTimeExpired ? (
@@ -742,6 +782,17 @@ export function WeatherApp() {
               data-testid="map-first-notices-root"
             />
           </div>
+          {showNowPlate && location && forecast ? (
+            <div ref={plateAnchorRef} className="weather-now-plate-anchor">
+              <WeatherNowPlate
+                placeName={location.name}
+                forecast={forecast}
+                pinRain={pinRain}
+                sharedMoment={sharedMoment}
+                warningColor={highestWarningColor(warnings)}
+              />
+            </div>
+          ) : null}
         </div>
 
         <RainRadarLazy
@@ -793,9 +844,11 @@ export function WeatherApp() {
           peek={
             location && forecast ? (
               <WeatherPeekBar
-                placeName={location.name}
                 forecast={forecast}
-                warningColor={highestWarningColor(warnings)}
+                onOpenDays={() => {
+                  setSheetSnap("expanded");
+                  window.requestAnimationFrame(() => bumpLayout());
+                }}
               />
             ) : (
               <p

@@ -23,6 +23,39 @@ describe("mapFitPaddingForLayout", () => {
     });
     expect(padding.bottom).toBeGreaterThan(180);
   });
+
+  it("houdt de pin rechts van de weerplaat op mobiel (plateRightPx)", () => {
+    const zonderPlaat = mapFitPaddingForLayout({
+      isDesktop: false,
+      panelOpen: false,
+      chromeBottomPx: 140,
+      viewportWidth: 375,
+    });
+    expect(zonderPlaat.left).toBe(12);
+
+    const metPlaat = mapFitPaddingForLayout({
+      isDesktop: false,
+      panelOpen: false,
+      chromeBottomPx: 140,
+      viewportWidth: 375,
+      plateRightPx: 251,
+    });
+    expect(metPlaat.left).toBe(251 + 8);
+    // Alleen de linkerkant verandert; top en bottom blijven gelijk.
+    expect(metPlaat.top).toBe(zonderPlaat.top);
+    expect(metPlaat.bottom).toBe(zonderPlaat.bottom);
+  });
+
+  it("negeert plateRightPx op desktop", () => {
+    const padding = mapFitPaddingForLayout({
+      isDesktop: true,
+      panelOpen: true,
+      chromeBottomPx: 112,
+      viewportWidth: 1280,
+      plateRightPx: 251,
+    });
+    expect(padding.left).toBe(12);
+  });
 });
 describe("clampFitPaddingToCanvas", () => {
   const pad = { top: 200, right: 16, bottom: 240, left: 16 };

@@ -1,54 +1,88 @@
-import { describeWeather } from "@/lib/weather/weather-code";
-import { formatIntegerNl } from "@/lib/weather/format";
-import { warningColorLabelNl } from "@/lib/warnings/format";
-import type { WarningColor } from "@/lib/warnings/types";
-import type { WeatherForecastResponse } from "@/lib/weather/types";
+import { takeNextHours } from "@/lib/weather/hourly";
+import { formatTempIntegerNl } from "@/lib/weather/format";
+import { describeWeather, weatherCodeForFrost } from "@/lib/weather/weather-code";
+import type {
+  WeatherConditions,
+  WeatherForecastResponse,
+} from "@/lib/weather/types";
 
+import { IconChevronUp } from "../icons/ChromeIcons";
 import { WeatherConditionIcon } from "../icons/WeatherIcons";
 
+/** Number of upcoming hours in the peek strip. */
+const PEEK_HOUR_COUNT = 6;
+
 type WeatherPeekBarProps = {
-  placeName: string;
   forecast: WeatherForecastResponse;
-  warningColor?: WarningColor | null;
+  /** Opens the expanded sheet (the «7 dagen» details). */
+  onOpenDays: () => void;
 };
 
-export function WeatherPeekBar({ placeName, forecast, warningColor }: WeatherPeekBarProps) {
-  const weather = describeWeather(forecast.current.weatherCode);
-  const temp = formatIntegerNl(forecast.current.temperature2m);
+/**
+ * Peek content of the mobile bottom sheet: the next hours strip and the
+ * «7 dagen» row that expands the sheet. The place/temperature moved to the
+ * weather plate on the map (WeatherNowPlate).
+ */
+export function WeatherPeekBar({ forecast, onOpenDays }: WeatherPeekBarProps) {
+  // The hourly series starts at local midnight: begin at the current hour
+  // (model-local ISO times, compared on "YYYY-MM-DDTHH").
+  const currentHour = forecast.current.time.slice(0, 13);
+  const hours = takeNextHours(
+    forecast.hourly.filter((hour) => hour.time.slice(0, 13) >= currentHour),
+    PEEK_HOUR_COUNT,
+  );
 
   return (
-    <div
-      className="flex min-h-[5.5rem] w-full items-center gap-3 px-4 py-3"
-      data-testid="weather-peek-bar"
-    >
-      <p className="text-3xl font-bold tabular-nums tracking-tight">
-        {temp}
-        <span className="text-xl font-semibold text-[var(--muted)]">°C</span>
-      </p>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 truncate text-sm font-semibold text-[var(--foreground)]">
-          <span className="truncate">{placeName}</span>
-          {warningColor ? (
-            <span
-              className={`weather-warning-badge weather-warning-badge--${warningColor} shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold`}
-              data-testid="weather-peek-warning"
-            >
-              {warningColorLabelNl(warningColor)}
-            </span>
-          ) : null}
-        </p>
-        <p
-          className="flex items-center gap-1.5 truncate text-sm text-[var(--muted)]"
-          data-testid="weather-peek-description"
-        >
-          <WeatherConditionIcon
-            kind={weather.icon}
-            isDay={forecast.current.isDay ?? true}
-            className="shrink-0 text-[var(--accent)]"
-          />
-          <span>{weather.label}</span>
-        </p>
-      </div>
+    <div className="px-4 pb-1 pt-0.5">
+      <h2 className="peek-hours-title">Komende uren</h2>
+      <ol
+        className="peek-hours"
+        aria-label="Komende uren"
+        data-testid="peek-hours"
+      >
+        {hours.map((hour, index) => (
+          <PeekHourCard key={hour.time} hour={hour} isNow={index === 0} />
+        ))}
+      </ol>
+      <button
+        type="button"
+        className="peek-days focus-ring"
+        data-testid="peek-days"
+        onClick={onOpenDays}
+      >
+        <span>7 dagen</span>
+        <IconChevronUp className="h-5 w-5 text-[var(--muted)]" />
+      </button>
     </div>
+  );
+}
+
+function PeekHourCard({
+  hour,
+  isNow,
+}: {
+  hour: WeatherConditions;
+  isNow: boolean;
+}) {
+  const weather = describeWeather(
+    weatherCodeForFrost(hour.weatherCode, hour.temperature2m),
+  );
+  const hourMatch = hour.time.match(/T(\d{2})/);
+  const label = isNow ? "Nu" : `${hourMatch?.[1] ?? "—"}u`;
+
+  return (
+    <li className={`peek-hour${isNow ? " peek-hour--now" : ""}`}>
+      <span className="peek-hour__label tabular-nums">{label}</span>
+      <WeatherConditionIcon
+        kind={weather.icon}
+        isDay={hour.isDay ?? true}
+        size={26}
+        className="peek-hour__icon"
+      />
+      <span className="peek-hour__temp">
+        {formatTempIntegerNl(hour.temperature2m)}
+      </span>
+      <span className="sr-only">{weather.label}</span>
+    </li>
   );
 }
