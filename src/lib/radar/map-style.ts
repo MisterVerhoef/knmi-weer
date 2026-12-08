@@ -1,5 +1,6 @@
 import type {
   Coordinates,
+  RasterLayerSpecification,
   RasterSourceSpecification,
   StyleSpecification,
 } from "maplibre-gl";
@@ -90,12 +91,57 @@ export function radarImageCoordinates(): Coordinates {
   ];
 }
 
+export type BasemapTheme = "light" | "dark";
+
+type RasterPaint = RasterLayerSpecification["paint"];
+
+/**
+ * Paint values for the two basemap layers (OSM underlay + PDOK BRT grijs).
+ * Light keeps the original grey map; dark inverts brightness (min > max) so
+ * the white land of the light basemap becomes near-black while staying grey.
+ */
+export function basemapPaint(theme: BasemapTheme): {
+  [OSM_LAYER_ID]: RasterPaint;
+  [PDOK_LAYER_ID]: RasterPaint;
+} {
+  if (theme === "dark") {
+    return {
+      [OSM_LAYER_ID]: {
+        "raster-saturation": -1,
+        "raster-brightness-min": 0.92,
+        "raster-brightness-max": 0.08,
+        "raster-contrast": -0.1,
+      },
+      [PDOK_LAYER_ID]: {
+        "raster-opacity": 0.9,
+        "raster-saturation": -1,
+        "raster-brightness-min": 0.9,
+        "raster-brightness-max": 0.1,
+        "raster-contrast": -0.05,
+      },
+    };
+  }
+  return {
+    [OSM_LAYER_ID]: {
+      // Fully grey underlay (replaces the old CSS filter on the basemap pane).
+      "raster-saturation": -1,
+      "raster-brightness-min": 0.1,
+      "raster-brightness-max": 1,
+      "raster-contrast": -0.12,
+    },
+    [PDOK_LAYER_ID]: {
+      "raster-opacity": 0.9,
+    },
+  };
+}
+
 /**
  * Inline basemap style: grey OSM underlay with PDOK BRT grijs on top.
  * No external style URL and no per-source attribution (a single custom
  * AttributionControl line is used instead).
  */
-export function buildMapStyle(): StyleSpecification {
+export function buildMapStyle(theme: BasemapTheme = "light"): StyleSpecification {
+  const paint = basemapPaint(theme);
   const osmSource: RasterSourceSpecification = {
     type: "raster",
     tiles: [OSM_TILE_URL],
@@ -120,21 +166,13 @@ export function buildMapStyle(): StyleSpecification {
         id: OSM_LAYER_ID,
         type: "raster",
         source: OSM_SOURCE_ID,
-        paint: {
-          // Fully grey underlay (replaces the old CSS filter on the basemap pane).
-          "raster-saturation": -1,
-          "raster-brightness-min": 0.1,
-          "raster-brightness-max": 1,
-          "raster-contrast": -0.12,
-        },
+        paint: paint[OSM_LAYER_ID],
       },
       {
         id: PDOK_LAYER_ID,
         type: "raster",
         source: PDOK_SOURCE_ID,
-        paint: {
-          "raster-opacity": 0.9,
-        },
+        paint: paint[PDOK_LAYER_ID],
       },
     ],
   };

@@ -2110,3 +2110,191 @@ body {
 .map-first-app .map-first-chrome-layer--app {
   z-index: 3;
 }
+
+/* ---------- D6-S2: liquid glass op mobiel (onder 1024px) ---------- */
+
+@media (max-width: 1023.98px) {
+  /* 1. De zoekstack zelf geen kaart meer: zoekveld en iconknoppen zweven
+     als losse glazen stukken op de kaart. Positie en pointer-events van
+     de stack blijven ongewijzigd. */
+  .map-first-search-stack {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+
+  /* 2. Zoekveld als glazen pil. */
+  .map-first-search-stack [data-testid="location-search-input"] {
+    height: 44px;
+    border-radius: 999px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    color: var(--foreground);
+  }
+
+  .map-first-search-stack [data-testid="location-search-input"]::placeholder {
+    color: var(--muted);
+  }
+
+  /* De suggestielijst en favorietenlijst blijven ondoorzichtig (--card),
+     zodat de tekst leesbaar blijft boven de kaart. */
+  .map-first-search-stack [data-testid="location-suggestions"],
+  .map-first-search-stack [data-testid="favorites-list"] {
+    background: var(--card);
+  }
+
+  /* 3. Iconknoppen (44×44, rond, glas) in de zoekstack en de radarbalk. */
+  .map-first-search-stack .map-first-chrome-icon-button,
+  .map-first-search-stack .geolocation-button--icon,
+  .rain-radar-chrome-overlay .map-first-chrome-icon-button {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 999px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+    color: var(--foreground);
+  }
+
+  /* 4. Ingeklapte bovenbalk: transparante wrapper, plaatsnaam als glazen pil. */
+  .map-first-compact-bar {
+    background: transparent;
+  }
+
+  .map-first-compact-bar__place {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* 5. Zwevende radarbalk als glazen paneel. Knoppen met bg-[var(--card)]
+     binnen de balk mogen --card houden (blijven leesbaar). */
+  .rain-radar-chrome-overlay {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 22px;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+  }
+
+  .rain-radar-chrome-overlay--map-first {
+    border-radius: 22px;
+  }
+
+  /* 6. Bottom sheet: glass in de peek-stand, ondoorzichtig (--card)
+     in de uitgeklapte stand (lange tekst staat niet op glas). */
+  .weather-bottom-sheet {
+    background: var(--glass-bg);
+    border-top: 1px solid var(--glass-border);
+    border-radius: 24px 24px 0 0;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: 0 -10px 30px rgb(0 0 0 / 18%), var(--glass-highlight);
+  }
+
+  .weather-bottom-sheet--expanded {
+    background: var(--card);
+  }
+
+  .weather-bottom-sheet__grab {
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--handle);
+    color: var(--handle);
+  }
+
+  /* 7. Generieke utility-klassen voor latere D6-stappen (S4/S5). */
+  .glass-panel {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-shadow), var(--glass-highlight);
+    color: var(--foreground);
+  }
+
+  .glass-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--chip-bg);
+    color: var(--chip-fg);
+    border: 1px solid var(--glass-border);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .glass-chip[aria-current="true"],
+  .glass-chip--active {
+    background: var(--accent);
+    color: var(--on-accent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .plate-panel {
+    background: var(--plate-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 20px;
+    box-shadow: var(--glass-shadow);
+    color: var(--foreground);
+  }
+
+  /* Fallback: geen backdrop-filter-ondersteuning → ondoorzichtig --card. */
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .map-first-search-stack [data-testid="location-search-input"],
+    .map-first-search-stack .map-first-chrome-icon-button,
+    .map-first-search-stack .geolocation-button--icon,
+    .rain-radar-chrome-overlay .map-first-chrome-icon-button,
+    .map-first-compact-bar__place,
+    .rain-radar-chrome-overlay,
+    .weather-bottom-sheet,
+    .glass-panel,
+    .glass-chip {
+      background: var(--card);
+    }
+  }
+
+  /* Fallback: verminderde transparantie → idem, ondoorzichtig --card. */
+  @media (prefers-reduced-transparency: reduce) {
+    .map-first-search-stack [data-testid="location-search-input"],
+    .map-first-search-stack .map-first-chrome-icon-button,
+    .map-first-search-stack .geolocation-button--icon,
+    .rain-radar-chrome-overlay .map-first-chrome-icon-button,
+    .map-first-compact-bar__place,
+    .rain-radar-chrome-overlay,
+    .weather-bottom-sheet,
+    .glass-panel,
+    .glass-chip {
+      background: var(--card);
+    }
+  }
+}

@@ -186,3 +186,26 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
     await expect(button).toBeFocused();
   });
 });
+
+test.describe("D6-S2: basemap volgt het aufgeloste thema", () => {
+  test.use({ colorScheme: "dark" });
+
+  test('donker systeem zonder keuze → data-basemap-theme="dark"; «Licht» wisselt naar "light"', async ({
+    page,
+  }) => {
+    await registerBaselineMocks(page);
+    await page.goto(URL);
+    await ensureWeatherDetailsVisible(page);
+    const map = page.getByTestId("rain-radar-map");
+    // Zonder opgeslagen keuze volgt de kaart het donkere systeem.
+    await expect(map).toHaveAttribute("data-basemap-theme", "dark");
+    // De OSM-onderlaag blijft in beide thema's grijs.
+    await expect(map).toHaveAttribute("data-basemap-grey", "true");
+
+    if (isMobile(page)) {
+      await openThemeMenu(page);
+    }
+    await (visibleOption(page, "light")).click();
+    await expect(map).toHaveAttribute("data-basemap-theme", "light");
+  });
+});

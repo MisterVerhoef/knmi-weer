@@ -4,6 +4,7 @@ import { RADAR_NL_BBOX } from "./constants";
 import {
   APP_TO_MAPLIBRE_ZOOM_OFFSET,
   appZoomToMaplibre,
+  basemapPaint,
   buildMapStyle,
   maplibreZoomToApp,
   MAP_ATTRIBUTION,
@@ -16,6 +17,20 @@ import {
   PDOK_BRT_TILE_URL,
   radarImageCoordinates,
 } from "./map-style";
+
+type Paint = Record<string, number>;
+
+function asNums(paint: unknown): Paint {
+  return paint as Paint;
+}
+
+function layerPaint(
+  style: ReturnType<typeof buildMapStyle>,
+  layerId: string,
+): Paint {
+  const layers = style.layers as { id: string; paint?: Paint }[];
+  return layers.find((layer) => layer.id === layerId)?.paint ?? {};
+}
 
 describe("buildMapStyle", () => {
   const style = buildMapStyle();
@@ -83,6 +98,54 @@ describe("buildMapStyle", () => {
     expect(style).not.toHaveProperty("sprite");
     const serialized = JSON.stringify(style);
     expect(serialized).not.toMatch(/https?:\/\/(?!tile\.openstreetmap\.org|service\.pdok\.nl)/);
+  });
+});
+
+describe("basemapPaint", () => {
+  it("light is exact de oude waarden (ongewijzigd grijs kaartbeeld)", () => {
+    const raw = basemapPaint("light");
+    const paint = {
+      [OSM_LAYER_ID]: asNums(raw[OSM_LAYER_ID]),
+      [PDOK_LAYER_ID]: asNums(raw[PDOK_LAYER_ID]),
+    };
+    expect(paint[OSM_LAYER_ID]).toEqual({
+      "raster-saturation": -1,
+      "raster-brightness-min": 0.1,
+      "raster-brightness-max": 1,
+      "raster-contrast": -0.12,
+    });
+    expect(paint[PDOK_LAYER_ID]).toEqual({
+      "raster-opacity": 0.9,
+    });
+    // Light theme van buildMapStyle moet exact gelijk zijn aan de oude style.
+    expect(layerPaint(buildMapStyle("light"), OSM_LAYER_ID)).toEqual(
+      paint[OSM_LAYER_ID],
+    );
+    expect(layerPaint(buildMapStyle("light"), PDOK_LAYER_ID)).toEqual(
+      paint[PDOK_LAYER_ID],
+    );
+    expect(layerPaint(buildMapStyle(), OSM_LAYER_ID)).toEqual(
+      paint[OSM_LAYER_ID],
+    );
+  });
+
+  it("dark inverteert de helderheid (min > max) en houdt de kaart grijs", () => {
+    const raw = basemapPaint("dark");
+    const osm = asNums(raw[OSM_LAYER_ID]);
+    const pdok = asNums(raw[PDOK_LAYER_ID]);
+    expect(osm["raster-saturation"]).toBe(-1);
+    expect(osm["raster-brightness-min"]).toBeGreaterThan(osm["raster-brightness-max"]);
+    expect(osm["raster-brightness-min"]).toBeCloseTo(0.92);
+    expect(osm["raster-brightness-max"]).toBeCloseTo(0.08);
+    expect(osm["raster-contrast"]).toBeCloseTo(-0.1);
+    expect(pdok["raster-opacity"]).toBeCloseTo(0.9);
+    expect(pdok["raster-saturation"]).toBe(-1);
+    expect(pdok["raster-brightness-min"]).toBeGreaterThan(pdok["raster-brightness-max"]);
+    expect(pdok["raster-brightness-min"]).toBeCloseTo(0.9);
+    expect(pdok["raster-brightness-max"]).toBeCloseTo(0.1);
+    expect(pdok["raster-contrast"]).toBeCloseTo(-0.05);
+    // Ook in dark blijft de OSM-onderlaag grijs (data-basemap-grey).
+    expect(layerPaint(buildMapStyle("dark"), OSM_LAYER_ID)["raster-saturation"]).toBe(-1);
   });
 });
 
