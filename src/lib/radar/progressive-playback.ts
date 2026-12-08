@@ -78,6 +78,82 @@ export function canAutoStart(input: {
   return nextLoadedAfter(input.currentIndex, input.loaded, input.length) !== null;
 }
 
+export type PlaybackSession = {
+  playing: boolean;
+  userControlled: boolean;
+  sharedView: boolean;
+};
+
+export const initialPlaybackSession: PlaybackSession = {
+  playing: false,
+  userControlled: false,
+  sharedView: false,
+};
+
+export type PlaybackSessionAction =
+  | {
+      type: "consider-auto-start";
+      framesReady: boolean;
+      reducedMotion: boolean;
+      /** True while a shared `t` is pending or the shared view is on screen. */
+      holdForSharedLink: boolean;
+    }
+  | { type: "shared-link-landed" }
+  | { type: "shared-view-ended" }
+  | { type: "user-seek" }
+  | { type: "user-toggle-play"; reducedMotion: boolean }
+  | { type: "jump-to-now" };
+
+export function playbackSessionReducer(
+  state: PlaybackSession,
+  action: PlaybackSessionAction,
+): PlaybackSession {
+  switch (action.type) {
+    case "consider-auto-start": {
+      if (
+        state.userControlled ||
+        state.playing ||
+        action.reducedMotion ||
+        action.holdForSharedLink ||
+        !action.framesReady
+      ) {
+        return state;
+      }
+      return { ...state, playing: true, userControlled: true };
+    }
+    case "shared-link-landed":
+      return { playing: false, userControlled: true, sharedView: true };
+    case "shared-view-ended":
+      if (!state.sharedView) {
+        return state;
+      }
+      return { ...state, sharedView: false };
+    case "user-seek":
+      if (!state.playing && state.userControlled) {
+        return state;
+      }
+      return { ...state, playing: false, userControlled: true };
+    case "user-toggle-play": {
+      if (action.reducedMotion) {
+        if (state.userControlled) {
+          return state;
+        }
+        return { ...state, userControlled: true };
+      }
+      return { ...state, playing: !state.playing, userControlled: true };
+    }
+    case "jump-to-now":
+      if (!state.playing && state.userControlled && !state.sharedView) {
+        return state;
+      }
+      return { playing: false, userControlled: true, sharedView: false };
+    default: {
+      const unreachable: never = action;
+      return unreachable;
+    }
+  }
+}
+
 export function decidePlaybackTick(input: {
   currentIndex: number;
   length: number;
