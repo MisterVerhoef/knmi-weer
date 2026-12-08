@@ -265,7 +265,7 @@ export async function registerRadarForecastMocks(page: Page) {
       await route.fulfill({
         status: 200,
         contentType: "image/png",
-        body: precipPng,
+        body: dryRadarPng,
       });
     }),
   ]);
@@ -585,6 +585,12 @@ export const precipPng = readFileSync(
   join(process.cwd(), "e2e/fixtures/radar-frame.png"),
 );
 
+/** Fully transparent tile: dry radar at any pin (D6 plate stays aligned with model tests). */
+export const dryRadarPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAD0lEQVQ42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 export const amsterdamSuggestion = {
   id: "wpl-test",
   label: "Amsterdam, Amsterdam, Noord-Holland",
@@ -831,7 +837,7 @@ export async function registerBaselineMocks(
       await route.fulfill({
         status: 200,
         contentType: "image/png",
-        body: precipPng,
+        body: dryRadarPng,
       });
     }),
     page.route("**/api/terrain/dem/**", async (route) => {
@@ -910,7 +916,7 @@ export async function openAmsterdamOnMap(
     await route.fulfill({
       status: 200,
       contentType: "image/png",
-      body: precipPng,
+      body: dryRadarPng,
     });
   });
   await registerRadarForecastMocks(page);

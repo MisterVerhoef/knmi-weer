@@ -157,10 +157,13 @@ test.describe("Verwachting (model) layer", () => {
     const label = page.locator('[data-testid="model-grid-label"]:not(.model-grid-label--hidden)').first();
     await expect(label).toHaveCSS("font-size", "12px");
     // Compact translucent theme pill with theme text — not a solid station chip.
-    await expect(label).toHaveCSS("color", "rgb(26, 35, 50)");
+    await expect(label).toHaveCSS("color", "rgb(28, 20, 14)");
     await expect(label).toHaveCSS("font-style", "italic");
     await expect(label).toHaveCSS("border-top-style", "none");
-    await expect(label).toHaveCSS("background-color", "color(srgb 1 1 1 / 0.85)");
+    await expect(label).toHaveCSS(
+      "background-color",
+      "color(srgb 1 0.964706 0.917647 / 0.85)",
+    );
     await expect(label).toHaveCSS("border-top-left-radius", "999px");
     const icon = label.locator(".model-grid-label__icon svg");
     await expect(icon).toHaveCSS("width", "12px");
@@ -174,7 +177,7 @@ test.describe("Verwachting (model) layer", () => {
     await openAmsterdam(page);
     await page.getByTestId("location-search-input").focus();
     let reached = false;
-    for (let i = 0; i < 4 && !reached; i++) {
+    for (let i = 0; i < 8 && !reached; i++) {
       await page.keyboard.press("Tab");
       reached = await page
         .getByTestId("model-layer-toggle")

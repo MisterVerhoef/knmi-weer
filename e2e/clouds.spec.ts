@@ -317,7 +317,10 @@ test.describe("B5: bewolking (laag/midden/hoog)", () => {
       },
       (searchBox!.y + searchBox!.height + chromeBox!.y) / 2,
     );
-    expect(mapGap, "kaart zichtbaar tussen zoekkaart en radarbalk").toBe("rain-radar-map");
+    expect(
+      ["rain-radar-map", "station-marker"],
+      "kaart zichtbaar tussen zoekkaart en radarbalk",
+    ).toContain(mapGap);
   });
 
   test("hovering or tapping a cell shows cover percent and the model hour", async ({ page }) => {

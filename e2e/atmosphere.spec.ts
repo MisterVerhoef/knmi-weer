@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { zoomUntil } from "./helpers/map-zoom";
-import { openAmsterdamOnMap } from "./helpers/weather-mocks";
+import { openAmsterdamOnMap, precipPng } from "./helpers/weather-mocks";
 
 const map = (page: Page) => page.getByTestId("rain-radar-map");
 
@@ -320,6 +320,13 @@ test.describe("B4: atmosfeer op hoogte", () => {
   }, testInfo) => {
     test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project (390 px)");
     await openAmsterdamOnMap(page);
+    await page.route("**/api/radar/frame?*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        body: precipPng,
+      });
+    });
     const toggle = page.getByTestId("atmosphere-toggle");
     if ((await toggle.getAttribute("aria-pressed")) !== "true") {
       await toggle.click();

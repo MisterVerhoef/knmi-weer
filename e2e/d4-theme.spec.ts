@@ -24,6 +24,18 @@ async function dataTheme(page: Page) {
   return page.evaluate(() => document.documentElement.dataset.theme);
 }
 
+async function openThemeMenu(page: Page) {
+  const width = page.viewportSize()?.width ?? 1280;
+  if (width < 1024) {
+    await page.getByTestId("theme-appearance-trigger").waitFor({ state: "visible" });
+    await page.getByTestId("theme-appearance-trigger").click();
+  }
+  const toggle = page.locator('[data-testid="theme-toggle"]:visible').first();
+  await toggle.scrollIntoViewIfNeeded();
+  await expect(toggle).toBeVisible();
+  return toggle;
+}
+
 async function openAndFindToggle(page: Page) {
   await registerBaselineMocks(page);
   await page.goto(URL);
@@ -32,14 +44,8 @@ async function openAndFindToggle(page: Page) {
     await ensureWeatherDetailsVisible(page);
   } else {
     await page.getByTestId("weather-bottom-sheet").waitFor({ state: "visible" });
-    const trigger = page.getByTestId("theme-appearance-trigger");
-    await trigger.click();
   }
-
-  const toggle = page.locator('[data-testid="theme-toggle"]:visible').first();
-  await toggle.scrollIntoViewIfNeeded();
-  await expect(toggle).toBeVisible();
-  return toggle;
+  return openThemeMenu(page);
 }
 
 function visibleOption(page: Page, id: string) {
@@ -106,7 +112,8 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
       expect(await storedTheme(page)).toBe("dark");
       expect(await dataTheme(page)).toBe("dark");
       await page.reload();
-      await openAndFindToggle(page);
+      await page.getByTestId("weather-app").waitFor({ state: "visible" });
+      await openThemeMenu(page);
       expect(await dataTheme(page)).toBe("dark");
       expect(await bodyBg(page)).toBe(DARK_BG);
       await expect(visibleOption(page, "dark")).toHaveAttribute("aria-checked", "true");
@@ -124,7 +131,8 @@ test.describe("D4: weergave (systeem/licht/donker)", () => {
       // colorScheme is light in this block: the page follows the system again.
       expect(await bodyBg(page)).toBe(LIGHT_BG);
       await page.reload();
-      await openAndFindToggle(page);
+      await page.getByTestId("weather-app").waitFor({ state: "visible" });
+      await openThemeMenu(page);
       expect(await dataTheme(page)).toBeUndefined();
       expect(await bodyBg(page)).toBe(LIGHT_BG);
       await expect(visibleOption(page, "system")).toHaveAttribute("aria-checked", "true");

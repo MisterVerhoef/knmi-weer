@@ -761,7 +761,7 @@ export function WeatherApp() {
           </div>
         </div>
 
-        {!isDesktopLayout && location && forecast ? (
+        {!isDesktopLayout && location && forecast && sheetSnap !== "expanded" ? (
           <WeatherCompactPlate
             placeName={location.name}
             forecast={forecast}
