@@ -46,6 +46,26 @@ describe("mapFitPaddingForLayout", () => {
     expect(metPlaat.bottom).toBe(zonderPlaat.bottom);
   });
 
+  it("reserveert de gemeten radarkaart onderin op mobiel (radarChromePx)", () => {
+    const padding = mapFitPaddingForLayout({
+      isDesktop: false,
+      panelOpen: false,
+      chromeBottomPx: 140,
+      viewportWidth: 390,
+      radarChromePx: 230,
+    });
+    expect(padding.bottom).toBe(140 + 230 + 24);
+    expect(padding.centerInPadding).toBe(true);
+    const desktop = mapFitPaddingForLayout({
+      isDesktop: true,
+      panelOpen: true,
+      chromeBottomPx: 112,
+      viewportWidth: 1280,
+      radarChromePx: 230,
+    });
+    expect(desktop.bottom).toBe(220);
+  });
+
   it("negeert plateRightPx op desktop", () => {
     const padding = mapFitPaddingForLayout({
       isDesktop: true,

@@ -72,7 +72,7 @@ import { AtmosphereToggle, type AtmosphereLayerStatus } from "./AtmosphereToggle
 import { CloudsToggle, type CloudsLayerStatus } from "./CloudsToggle";
 import { ModelLayerToggle, type ModelLayerStatus } from "./ModelLayerToggle";
 import { RainRadarControls } from "./RainRadarControls";
-import { RainRadarLegend } from "./RainRadarLegend";
+import { RainRadarLegend, RainRadarRainScale } from "./RainRadarLegend";
 import { RainRadarMap } from "./RainRadarMap";
 import { RainRadarMiniBar } from "./RainRadarMiniBar";
 import { SharedTimeChip } from "./SharedTimeChip";
@@ -102,6 +102,8 @@ type RainRadarSectionProps = {
   onSharedViewChange?: (time: string | null) => void;
   /** Called when the pin rain (now + headline, sampled from the radar frames) changes. */
   onPinRainChange?: (state: PinRainState) => void;
+  /** Height (px) of the floating radar card (#rain-radar-chrome); 0 when absent. */
+  onChromeHeightChange?: (px: number) => void;
 };
 
 type RadarLoadState =
@@ -197,6 +199,7 @@ export function RainRadarSection({
   onSharedTimeExpired,
   onSharedViewChange,
   onPinRainChange,
+  onChromeHeightChange,
 }: RainRadarSectionProps) {
   const [pendingSharedTime, setPendingSharedTime] = useState<string | null>(initialTime);
   const [playbackSession, dispatchPlayback] = useReducer(
@@ -294,6 +297,41 @@ export function RainRadarSection({
   useEffect(() => {
     onPinRainChangeRef.current = onPinRainChange;
   }, [onPinRainChange]);
+
+  const onChromeHeightChangeRef = useRef(onChromeHeightChange);
+  useEffect(() => {
+    onChromeHeightChangeRef.current = onChromeHeightChange;
+  }, [onChromeHeightChange]);
+  const chromeObserverRef = useRef<ResizeObserver | null>(null);
+  const lastChromeHeightRef = useRef(-1);
+  const reportChromeHeight = useCallback((px: number) => {
+    const rounded = Math.round(px);
+    if (Math.abs(rounded - lastChromeHeightRef.current) < 2) {
+      return;
+    }
+    lastChromeHeightRef.current = rounded;
+    onChromeHeightChangeRef.current?.(rounded);
+  }, []);
+  const chromeRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      chromeObserverRef.current?.disconnect();
+      chromeObserverRef.current = null;
+      if (!el) {
+        reportChromeHeight(0);
+        return;
+      }
+      reportChromeHeight(el.getBoundingClientRect().height);
+      if (typeof ResizeObserver === "undefined") {
+        return;
+      }
+      const observer = new ResizeObserver(() => {
+        reportChromeHeight(el.getBoundingClientRect().height);
+      });
+      observer.observe(el);
+      chromeObserverRef.current = observer;
+    },
+    [reportChromeHeight],
+  );
 
   /**
    * Sample one frame blob at the pin (fire-and-forget: never blocks or delays
@@ -1432,6 +1470,7 @@ export function RainRadarSection({
             radarBarCollapsed ? (
               <div
                 id="rain-radar-chrome"
+                ref={chromeRef}
                 className={`rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first rain-radar-chrome-overlay--mini ${sharedChromeClass}`}
                 data-testid="rain-radar-chrome"
                 data-collapsed="true"
@@ -1453,6 +1492,7 @@ export function RainRadarSection({
             ) : (
               <div
                 id="rain-radar-chrome"
+                ref={chromeRef}
                 className={`rain-radar-chrome-overlay rain-radar-chrome-overlay--map-first ${sharedChromeClass}`}
                 data-testid="rain-radar-chrome"
                 data-collapsed={radarBarCollapsible ? "false" : undefined}
@@ -1460,17 +1500,20 @@ export function RainRadarSection({
                 <p
                   data-testid="radar-headline"
                   aria-live="polite"
-                  className="text-base font-semibold lg:hidden"
+                  className="text-[15px] font-semibold leading-5 lg:hidden"
                 >
                   {pinRain.headline ?? "Regenradar"}
                 </p>
                 {sharedChip}
-                <div className="rain-radar-layer-row">
-                  {modelToggle}
-                  {atmosphereToggle}
-                  {cloudsToggle}
-                </div>
+                {modelToggle}
+                {atmosphereToggle}
+                {cloudsToggle}
                 {controls}
+                {radarRaining ? (
+                  <div className="rain-radar-scale-row lg:hidden">
+                    <RainRadarRainScale />
+                  </div>
+                ) : null}
                 <RainRadarLegend
                   mapFirst
                   rain={radarRaining}

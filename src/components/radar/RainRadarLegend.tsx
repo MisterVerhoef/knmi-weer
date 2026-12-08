@@ -111,7 +111,7 @@ function LegendRainTicks({ compact }: { compact?: boolean }) {
  * Inline mm/u scale of the mobile radar card (mockup style): «mm/u» label
  * left, 8px bar with the KNMI palette, ticks at the real bucket boundaries.
  */
-function LegendRainScale() {
+export function RainRadarRainScale() {
   const gradient = buildRadarLegendGradient();
   return (
     <div className="radar-legend" data-testid="rain-radar-legend-scale">
@@ -214,7 +214,6 @@ export function RainRadarLegend({
           </>
         ) : (
           <>
-            {rain ? <LegendRainScale /> : null}
             {showLegendToggle ? (
               <div className="flex items-center gap-2">
                 {rain || cloudsOn ? (

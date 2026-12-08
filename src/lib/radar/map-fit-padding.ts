@@ -3,6 +3,11 @@ export type MapFitPadding = {
   right: number;
   bottom: number;
   left: number;
+  /**
+   * Mobile: centre the framed area in the padded box (not only use the
+   * padding for the zoom), so overlays never cover the framed centre.
+   */
+  centerInPadding?: boolean;
 };
 
 export const DEFAULT_MAP_FIT_PADDING: MapFitPadding = {
@@ -23,8 +28,14 @@ export function mapFitPaddingForLayout(options: {
    * the right of the plate instead of underneath it.
    */
   plateRightPx?: number;
+  /**
+   * Measured height of the floating mobile radar card. When > 0 the bottom
+   * padding reserves exactly that card (plus a margin) instead of a fixed guess,
+   * so the pin never ends up underneath it.
+   */
+  radarChromePx?: number;
 }): MapFitPadding {
-  const { isDesktop, chromeBottomPx, plateRightPx = 0 } = options;
+  const { isDesktop, chromeBottomPx, plateRightPx = 0, radarChromePx = 0 } = options;
 
   if (isDesktop) {
     // The side panel already shrinks the map column; padding only reserves overlays.
@@ -39,8 +50,9 @@ export function mapFitPaddingForLayout(options: {
   return {
     top: 72,
     right: 12,
-    bottom: chromeBottomPx + 72,
+    bottom: chromeBottomPx + (radarChromePx > 0 ? radarChromePx + 24 : 72),
     left: plateRightPx > 0 ? plateRightPx + 8 : 12,
+    centerInPadding: true,
   };
 }
 /**
@@ -69,5 +81,5 @@ export function clampFitPaddingToCanvas(
   };
   const [top, bottom] = scaleAxis(padding.top, padding.bottom, height);
   const [left, right] = scaleAxis(padding.left, padding.right, width);
-  return { top, right, bottom, left };
+  return { top, right, bottom, left, centerInPadding: padding.centerInPadding };
 }

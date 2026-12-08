@@ -661,6 +661,22 @@ function clampViewToNl(
     zoom: appZoomToMaplibre(desiredZoom),
   });
 
+  // Mobile (D6): centre NL in the free map area between the overlays (plate
+  // left, radar card + sheet below) instead of the canvas centre, so the
+  // place pin is not hidden under the plate or the radar card.
+  if (fitPadding?.centerInPadding) {
+    const dx = (pad.right - pad.left) / 2;
+    const dy = (pad.bottom - pad.top) / 2;
+    if (dx !== 0 || dy !== 0) {
+      map.jumpTo({
+        center: map.unproject([
+          canvas.clientWidth / 2 + dx,
+          canvas.clientHeight / 2 + dy,
+        ]),
+      });
+    }
+  }
+
   // Keep the centre inside the padded NL max bounds.
   const center = map.getCenter();
   const clampedLng = Math.min(

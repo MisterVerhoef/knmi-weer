@@ -1,14 +1,21 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { RainRadarLegend } from "./RainRadarLegend";
+import { RainRadarLegend, RainRadarRainScale } from "./RainRadarLegend";
 
 afterEach(cleanup);
 
 describe("RainRadarLegend (map-first, ingeklapt)", () => {
   it("toont bij regen de inline mm/u-schaal én de mini-strip bij de Legenda-knop", () => {
-    render(<RainRadarLegend mapFirst cloudsOn />);
+    // D6-S6: de inline schaal is een eigen rij in de radarkaart (RainRadarRainScale).
+    render(
+      <>
+        <RainRadarRainScale />
+        <RainRadarLegend mapFirst cloudsOn />
+      </>,
+    );
     const scale = screen.getByTestId("rain-radar-legend-scale");
+    expect(screen.getByTestId("rain-radar-legend").contains(scale)).toBe(false);
     const rainStrip = screen.getByTestId("rain-radar-legend-strip");
     const cloudsStrip = screen.getByTestId("rain-radar-legend-clouds-strip");
     const toggle = screen.getByTestId("rain-radar-legend-toggle");
@@ -39,7 +46,6 @@ describe("RainRadarLegend (map-first, ingeklapt)", () => {
 
   it("toont zonder bewolkingslaag alleen de neerslagschalen", () => {
     render(<RainRadarLegend mapFirst cloudsOn={false} />);
-    expect(screen.getByTestId("rain-radar-legend-scale")).toBeTruthy();
     expect(screen.getByTestId("rain-radar-legend-strip")).toBeTruthy();
     expect(screen.queryByTestId("rain-radar-legend-clouds-strip")).toBeNull();
     expect(screen.getByTestId("rain-radar-legend-toggle")).toBeTruthy();

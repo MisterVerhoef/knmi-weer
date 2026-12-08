@@ -77,36 +77,38 @@ export function WeatherNowPlate({
     >
       {/* The e2e "peek bar» lives on the plate now that the sheet peek moved. */}
       <div data-testid="weather-peek-bar">
-        <p className="flex items-center gap-2 text-[16px] font-bold leading-tight text-[var(--foreground)]">
+        <p className="flex min-w-0 items-center gap-1.5 text-[15px] font-bold leading-tight text-[var(--foreground)]">
           <span className="truncate">{placeName}</span>
           {warningColor ? (
             <span
-              className={`weather-warning-badge weather-warning-badge--${warningColor} shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold`}
+              className={`weather-warning-badge weather-warning-badge--${warningColor} shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold`}
               data-testid="weather-peek-warning"
             >
               {warningColorLabelNl(warningColor)}
             </span>
           ) : null}
         </p>
-        <p className="mt-0.5 text-xs text-[var(--muted)]">{dateTime}</p>
-        <div className="mt-1 flex min-w-0 items-center gap-2">
-          <p className="text-[56px] font-bold leading-none tracking-[-0.04em] tabular-nums text-[var(--foreground)]">
+        <p className="weather-now-plate__date mt-0.5 truncate text-[11.5px] text-[var(--muted)]">
+          {dateTime}
+        </p>
+        <div className="mt-1 flex min-w-0 items-center gap-1.5">
+          <p className="weather-now-plate__temp font-bold leading-none tracking-[-0.04em] tabular-nums text-[var(--foreground)]">
             {temp}
           </p>
-          <p
-            className="flex min-w-0 items-center gap-1.5 text-[15px] font-semibold text-[var(--foreground)]"
-            data-testid="weather-peek-description"
-          >
-            <WeatherConditionIcon
-              kind={weather.icon}
-              isDay={current.isDay ?? true}
-              size={28}
-              className="shrink-0 text-[var(--accent)]"
-            />
-            <span className="truncate">{weather.label}</span>
-          </p>
+          <WeatherConditionIcon
+            kind={weather.icon}
+            isDay={current.isDay ?? true}
+            size={30}
+            className="shrink-0 text-[var(--accent)]"
+          />
         </div>
-        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12.5px] font-semibold text-[var(--foreground)]">
+        <p
+          className="mt-1 truncate text-[13px] font-semibold text-[var(--foreground)]"
+          data-testid="weather-peek-description"
+        >
+          {weather.label}
+        </p>
+        <ul className="weather-now-plate__meta mt-1.5 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[12px] font-semibold text-[var(--foreground)]">
           <li className="inline-flex items-center gap-1.5">
             <IconWind className="h-3.5 w-3.5 text-[var(--muted)]" />
             <span className="whitespace-nowrap">{windLabel}</span>

@@ -140,6 +140,7 @@ export function WeatherApp() {
   // Right edge of the mobile weather plate, so the map fit keeps the pin
   // visible to the right of the plate (0 = plate not shown).
   const [plateRightPx, setPlateRightPx] = useState(0);
+  const [radarChromePx, setRadarChromePx] = useState(0);
 
   const layoutReady = useSyncExternalStore(
     () => () => {},
@@ -247,8 +248,9 @@ export function WeatherApp() {
       chromeBottomPx,
       viewportWidth: window.innerWidth,
       plateRightPx: isDesktopLayout ? 0 : plateRightPx,
+      radarChromePx: isDesktopLayout ? 0 : radarChromePx,
     });
-  }, [isDesktopLayout, panelOpen, chromeBottomPx, plateRightPx]);
+  }, [isDesktopLayout, panelOpen, chromeBottomPx, plateRightPx, radarChromePx]);
 
   useEffect(() => {
     if (!layoutReady) {
@@ -812,6 +814,7 @@ export function WeatherApp() {
           onSharedTimeExpired={() => setSharedTimeExpired(true)}
           onSharedViewChange={setSharedMoment}
           onPinRainChange={setPinRain}
+          onChromeHeightChange={setRadarChromePx}
         />
       </div>
 
