@@ -1,3 +1,5 @@
+import { upstreamFetch } from "@/lib/http/upstream-fetch";
+
 import { LocationUpstreamError } from "./errors";
 import {
   buildSuggestionFromWeergavenaam,
@@ -31,11 +33,8 @@ async function fetchPdok(
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
 
   try {
-    const response = await fetch(url, {
+    const response = await upstreamFetch(url, {
       signal: controller.signal,
-      // Cached at the CDN via the /api/locations route's Cache-Control
-      // headers; keep the upstream fetch out of Vercel's Data Cache.
-      cache: "no-store",
     });
 
     if (!response.ok) {
@@ -120,9 +119,6 @@ async function fetchLookupUncached(id: string): Promise<ResolvedLocation> {
   };
 }
 
-// No unstable_cache here: the /api/locations route's CDN Cache-Control
-// headers (s-maxage=300 suggest, s-maxage=86400 lookup) are the single
-// cache layer for these responses.
 export function getLocationSuggestions(
   q: string,
 ): Promise<LocationSuggestion[]> {

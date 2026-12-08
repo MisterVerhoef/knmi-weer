@@ -1,5 +1,7 @@
 import { unstable_cache } from "next/cache";
 
+import { upstreamFetch } from "@/lib/http/upstream-fetch";
+
 import {
   FORECAST_DATASET,
   FORECAST_LAYER,
@@ -129,12 +131,9 @@ async function fetchWmsCapabilitiesXml(
 
   let response: Response;
   try {
-    response = await fetch(url.toString(), {
+    response = await upstreamFetch(url.toString(), {
       headers: auth.headers,
       signal: AbortSignal.timeout(RADAR_WMS_FETCH_TIMEOUT_MS),
-      // Always bypass the fetch cache: the unstable_cache layer on the times
-      // list is the single Data Cache entry for GetCapabilities.
-      cache: "no-store",
     });
   } catch {
     throw new RadarUpstreamError("upstream_error", 503);
@@ -367,11 +366,8 @@ async function fetchWmsGetMapForAuth(
 
   let response: Response;
   try {
-    response = await fetch(url.toString(), {
+    response = await upstreamFetch(url.toString(), {
       headers: auth.headers,
-      // Frames are immutable per timestamp; never let them enter Next's data
-      // cache (the Vercel Data Cache write quota is exhausted by these).
-      cache: "no-store",
       signal: AbortSignal.timeout(RADAR_WMS_FETCH_TIMEOUT_MS),
     });
   } catch {
@@ -470,7 +466,7 @@ async function fetchRadarLegendForAuth(
 
   let response: Response;
   try {
-    response = await fetch(url.toString(), {
+    response = await upstreamFetch(url.toString(), {
       headers: auth.headers,
       signal: AbortSignal.timeout(RADAR_WMS_FETCH_TIMEOUT_MS),
     });

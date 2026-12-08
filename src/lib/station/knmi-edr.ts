@@ -1,5 +1,7 @@
 import { unstable_cache } from "next/cache";
 
+import { upstreamFetch } from "@/lib/http/upstream-fetch";
+
 import {
   KNMI_EDR_BASE,
   STATION_COLLECTION,
@@ -50,7 +52,7 @@ async function fetchKnmiEdr(
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await upstreamFetch(url, {
       headers: { Authorization: apiKey },
       signal: AbortSignal.timeout(STATION_FETCH_TIMEOUT_MS),
     });

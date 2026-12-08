@@ -22,8 +22,6 @@ describe("GET /api/radar/frame via de in-process geheugen-cache", () => {
   });
 
   it("geeft byte-identieke PNG's bij herhaalverzoeken en raakt KNMI maar één keer", async () => {
-    // Frames worden niet meer in Next's data cache geschreven; een herhaalverzoek
-    // voor hetzelfde frame is een exacte geheugen-hit.
     const url = "http://localhost/api/radar/frame?time=2026-11-19T18:50:00Z&v=3";
     for (let i = 0; i < 3; i++) {
       const response = await GET(new Request(url));

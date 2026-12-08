@@ -1,5 +1,7 @@
 import { unstable_cache } from "next/cache";
 
+import { upstreamFetch } from "@/lib/http/upstream-fetch";
+
 import {
   OPEN_METEO_CUSTOMER_BASE,
   OPEN_METEO_PUBLIC_BASE,
@@ -125,9 +127,8 @@ async function fetchModelGrid(): Promise<ModelGridResponse> {
 
   let response: Response;
   try {
-    response = await fetch(url, {
+    response = await upstreamFetch(url, {
       signal: AbortSignal.timeout(MODEL_GRID_FETCH_TIMEOUT_MS),
-      cache: "no-store",
     });
   } catch {
     throw new ModelGridUpstreamError("upstream_error", 503, "Open-Meteo request failed");

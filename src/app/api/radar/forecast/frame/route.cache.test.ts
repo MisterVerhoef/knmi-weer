@@ -26,8 +26,6 @@ describe("GET /api/radar/forecast/frame via de in-process geheugen-cache", () =>
   });
 
   it("geeft byte-identieke PNG's bij herhaalverzoeken en raakt KNMI maar één keer", async () => {
-    // Frames worden niet meer in Next's data cache geschreven; een herhaalverzoek
-    // voor hetzelfde frame is een exacte geheugen-hit.
     const reference = gridIso(Date.now() - 10 * 60 * 1000);
     const time = gridIso(new Date(reference).getTime() + 30 * 60 * 1000);
     const url = `http://localhost/api/radar/forecast/frame?reference=${encodeURIComponent(reference)}&time=${encodeURIComponent(time)}&v=3`;
