@@ -57,6 +57,7 @@ import {
 } from "./PlaceActions";
 import { useFavorites } from "@/lib/location/use-favorites";
 import type { FavoritePlace } from "@/lib/location/favorites";
+import type { PinRainState } from "@/lib/radar/pin-rain";
 import {
   WeatherBottomSheet,
   type BottomSheetSnap,
@@ -117,6 +118,8 @@ export function WeatherApp() {
   const [warningsStatus, setWarningsStatus] = useState<WarningsStatus | null>(null);
   const [warnings, setWarnings] = useState<WarningView[]>([]);
   const [selectedStation, setSelectedStation] = useState<MapStation | null>(null);
+  // Rain at the pin, sampled from the radar frame pixels (rendered in a later step).
+  const [, setPinRain] = useState<PinRainState | null>(null);
   // The map's /api/stations list (same source as the station markers).
   const [stationsList, setStationsList] = useState<StationsResponse | null>(null);
   const stationsRetrievedAt = stationsList?.source.retrievedAt ?? null;
@@ -469,6 +472,7 @@ export function WeatherApp() {
       setStale(false);
       setStationData(null);
       setStationNotice(null);
+      setPinRain(null);
     }
     applyLocation({
       name: next.name,
@@ -756,6 +760,7 @@ export function WeatherApp() {
           onTimeChange={handleRadarTimeChange}
           onSharedTimeExpired={() => setSharedTimeExpired(true)}
           onSharedViewChange={setSharedMoment}
+          onPinRainChange={setPinRain}
         />
       </div>
 

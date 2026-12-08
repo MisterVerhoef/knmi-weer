@@ -16,7 +16,8 @@ import {
 import { resolveRadarErrorMessage } from "@/lib/radar/errors-client";
 import type { RadarErrorCode } from "@/lib/radar/errors";
 import { RADAR_FRAME_URL_VERSION } from "@/lib/radar/frame-data-cache";
-import { radarBlobHasPrecipitation } from "@/lib/radar/frame-precipitation";
+import { radarBlobHasPrecipitation, samplePinBucket } from "@/lib/radar/frame-precipitation";
+import { summarizePinRain, type PinRainState } from "@/lib/radar/pin-rain";
 import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
 import {
   buildRadarTimeline,
@@ -99,6 +100,8 @@ type RainRadarSectionProps = {
   onSharedTimeExpired?: () => void;
   /** The shared moment currently being viewed (null = not in a shared-link session). */
   onSharedViewChange?: (time: string | null) => void;
+  /** Called when the pin rain (now + headline, sampled from the radar frames) changes. */
+  onPinRainChange?: (state: PinRainState) => void;
 };
 
 type RadarLoadState =
@@ -193,6 +196,7 @@ export function RainRadarSection({
   onTimeChange,
   onSharedTimeExpired,
   onSharedViewChange,
+  onPinRainChange,
 }: RainRadarSectionProps) {
   const [pendingSharedTime, setPendingSharedTime] = useState<string | null>(initialTime);
   const [playbackSession, dispatchPlayback] = useReducer(
@@ -263,6 +267,12 @@ export function RainRadarSection({
   const frameRecoveryAtMsRef = useRef(0);
   const fetchTimesRef = useRef<() => Promise<void>>(async () => {});
   const frameCacheRef = useRef(new Map<string, Blob>());
+  /** Pin bucket per frame URL, sampled from the frame pixels at the current pin. */
+  const pinSamplesRef = useRef(new Map<string, number | null | "unknown">());
+  const pinRef = useRef({ latitude, longitude });
+  const [pinSampleVersion, setPinSampleVersion] = useState(0);
+  const lastReportedPinRainRef = useRef<PinRainState | null>(null);
+  const onPinRainChangeRef = useRef(onPinRainChange);
   /** One stable blob: URL per frame URL, so re-showing a frame never churns URLs. */
   const frameObjectUrlsRef = useRef(new Map<string, string>());
   const frameInFlightRef = useRef(new Map<string, Promise<EnsureFrameResult>>());
@@ -280,6 +290,41 @@ export function RainRadarSection({
   useEffect(() => {
     onStationsLoadedRef.current = onStationsLoaded;
   }, [onStationsLoaded]);
+
+  useEffect(() => {
+    onPinRainChangeRef.current = onPinRainChange;
+  }, [onPinRainChange]);
+
+  /**
+   * Sample one frame blob at the pin (fire-and-forget: never blocks or delays
+   * frame display). Each frame URL is sampled at most once per pin.
+   */
+  const sampleFrameForPin = useCallback((url: string, blob: Blob) => {
+    if (pinSamplesRef.current.has(url)) {
+      return;
+    }
+    const pin = pinRef.current;
+    samplePinBucket(blob, pin.longitude, pin.latitude)
+      .then((bucket) => {
+        pinSamplesRef.current.set(url, bucket);
+        setPinSampleVersion((value) => value + 1);
+      })
+      .catch(() => {
+        pinSamplesRef.current.set(url, "unknown");
+        setPinSampleVersion((value) => value + 1);
+      });
+  }, []);
+
+  // A new pin clears the sampled buckets and re-samples the frames that are
+  // already in the cache (no new frame loads, sampling only).
+  useEffect(() => {
+    pinRef.current = { latitude, longitude };
+    pinSamplesRef.current.clear();
+    setPinSampleVersion((value) => value + 1);
+    for (const [url, blob] of frameCacheRef.current) {
+      sampleFrameForPin(url, blob);
+    }
+  }, [latitude, longitude, sampleFrameForPin]);
 
   /**
    * Fetch all KNMI stations once on mount and refresh every 10 minutes while
@@ -365,6 +410,32 @@ export function RainRadarSection({
     [timeline, loadedFrameTimes],
   );
 
+  // Rain at the pin, derived from the same radar frame pixels the map shows.
+  const pinRain = useMemo<PinRainState>(() => {
+    void pinSampleVersion;
+    return summarizePinRain(
+      timeline.map((entry) => ({
+        time: entry.time,
+        phase: entry.phase,
+        bucket: pinSamplesRef.current.get(buildFrameUrl(entry)),
+      })),
+      nowIndex,
+      Date.now(),
+    );
+  }, [timeline, nowIndex, pinSampleVersion]);
+
+  useEffect(() => {
+    const last = lastReportedPinRainRef.current;
+    if (last && last.now === pinRain.now && last.headline === pinRain.headline) {
+      return;
+    }
+    lastReportedPinRainRef.current = pinRain;
+    onPinRainChangeRef.current?.(pinRain);
+  }, [pinRain]);
+
+  const pinRainNowAttr =
+    typeof pinRain.now === "number" ? String(pinRain.now) : pinRain.now === null ? "none" : "unknown";
+
   const markFrameLoaded = useCallback((time: string) => {
     if (loadedFrameTimesRef.current.has(time)) {
       return;
@@ -421,6 +492,9 @@ export function RainRadarSection({
           frameCacheRef.current.set(url, blob);
           evictOldestCachedFrame(url);
           markFrameLoaded(entry.time);
+          // Sample the pin bucket from the frame pixels, after the existing
+          // logic, without delaying the frame display.
+          sampleFrameForPin(url, blob);
           return {
             ok: true,
             blob,
@@ -435,7 +509,7 @@ export function RainRadarSection({
       frameInFlightRef.current.set(url, request);
       return request;
     },
-    [evictOldestCachedFrame, markFrameLoaded],
+    [evictOldestCachedFrame, markFrameLoaded, sampleFrameForPin],
   );
 
   useEffect(() => {
@@ -1339,6 +1413,8 @@ export function RainRadarSection({
         aria-labelledby="radar-heading"
         className="rain-radar-section--map-first"
         data-testid="rain-radar-section"
+        data-pin-rain-now={pinRainNowAttr}
+        data-pin-rain-headline={pinRain.headline ?? ""}
       >
         <h2 id="radar-heading" className="sr-only">
           Regenradar
@@ -1402,6 +1478,8 @@ export function RainRadarSection({
       aria-labelledby="radar-heading"
       className="flex flex-col gap-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm"
       data-testid="rain-radar-section"
+      data-pin-rain-now={pinRainNowAttr}
+      data-pin-rain-headline={pinRain.headline ?? ""}
     >
       <header className="flex flex-col gap-1">
         <h2 id="radar-heading" className="text-base font-semibold">
