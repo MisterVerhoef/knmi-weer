@@ -1,6 +1,7 @@
 import type { MapStation, StationObservationResponse } from "@/lib/station/types";
 import { formatDistanceKmNl } from "@/lib/weather/format";
 import type { WarningView, WarningsStatus } from "@/lib/warnings/types";
+import type { RadarPinIntensity } from "@/lib/radar/radar-pin-intensity";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
 
 import { AirQualityCard } from "../AirQualityCard";
@@ -41,6 +42,7 @@ type WeatherDetailsContentProps = {
   warnings?: WarningView[];
   /** Shared radar moment («t») on screen; the card is not «Nu» then. */
   sharedMoment?: string | null;
+  pinIntensity?: RadarPinIntensity | null;
 };
 
 export function WeatherDetailsContent({
@@ -61,6 +63,7 @@ export function WeatherDetailsContent({
   warningsStatus = null,
   warnings = [],
   sharedMoment = null,
+  pinIntensity = null,
 }: WeatherDetailsContentProps) {
   const showSkeleton = location && loading && !forecast;
   const showContent = location && forecast;
@@ -118,6 +121,7 @@ export function WeatherDetailsContent({
             placeName={location.name}
             forecast={forecast}
             sharedMoment={sharedMoment}
+            pinIntensity={pinIntensity}
           />
           {showSelectedStationNote && selectedStation && location ? (
             <div

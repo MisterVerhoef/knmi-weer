@@ -61,9 +61,13 @@ import {
   type BottomSheetSnap,
 } from "./layout/WeatherBottomSheet";
 import { WeatherDetailsContent } from "./layout/WeatherDetailsContent";
+import { FavoriteLocationChips } from "./layout/FavoriteLocationChips";
+import { WeatherCompactPlate } from "./layout/WeatherCompactPlate";
 import { WeatherPeekBar } from "./layout/WeatherPeekBar";
 import { WeatherSidePanel } from "./layout/WeatherSidePanel";
 import { RainRadarLazy } from "./radar/RainRadarLazy";
+import { ThemeAppearanceMenu } from "./ThemeAppearanceMenu";
+import type { RadarPinIntensity } from "@/lib/radar/radar-pin-intensity";
 
 const NL_MAP_LAT = 52.2;
 const NL_MAP_LON = 5.3;
@@ -124,6 +128,7 @@ export function WeatherApp() {
   const [sheetSnap, setSheetSnap] = useState<BottomSheetSnap>("peek");
   const [layoutEpoch, setLayoutEpoch] = useState(0);
   const [chromeBottomPx, setChromeBottomPx] = useState(DEFAULT_CHROME_BOTTOM_PX);
+  const [pinIntensity, setPinIntensity] = useState<RadarPinIntensity | null>(null);
 
   const forecastRef = useRef<WeatherForecastResponse | null>(null);
   const locationSearchRef = useRef<HTMLInputElement>(null);
@@ -549,6 +554,7 @@ export function WeatherApp() {
     warningsStatus,
     warnings,
     sharedMoment,
+    pinIntensity,
   } as const;
 
   const placeActions = (
@@ -654,6 +660,7 @@ export function WeatherApp() {
                   >
                     <IconSearch />
                   </button>
+                  <ThemeAppearanceMenu />
                   <button
                     type="button"
                     className="map-first-chrome-icon-button map-first-chrome-icon-button--expand focus-ring"
@@ -687,6 +694,18 @@ export function WeatherApp() {
                     onResult={handleGeoResult}
                     variant="icon"
                   />
+                  <FavoriteToggleButton
+                    location={location}
+                    favorites={favorites}
+                    onToggle={handleToggleFavorite}
+                    variant="icon"
+                  />
+                  <ShareLinkButton
+                    disabled={!location}
+                    onShare={() => void handleShare()}
+                    variant="icon"
+                  />
+                  <ThemeAppearanceMenu />
                   {location ? (
                     <button
                       type="button"
@@ -704,6 +723,11 @@ export function WeatherApp() {
                     </button>
                   ) : null}
                 </div>
+                <FavoriteLocationChips
+                  favorites={favorites}
+                  location={location}
+                  onSelect={handleSelectFavorite}
+                />
                 <GeolocationAlert message={geoError} />
               </>
             )}
@@ -737,6 +761,15 @@ export function WeatherApp() {
           </div>
         </div>
 
+        {!isDesktopLayout && location && forecast ? (
+          <WeatherCompactPlate
+            placeName={location.name}
+            forecast={forecast}
+            pinIntensity={pinIntensity}
+            sharedMoment={sharedMoment}
+          />
+        ) : null}
+
         <RainRadarLazy
           latitude={mapLatitude}
           longitude={mapLongitude}
@@ -753,6 +786,7 @@ export function WeatherApp() {
           onTimeChange={handleRadarTimeChange}
           onSharedTimeExpired={() => setSharedTimeExpired(true)}
           onSharedViewChange={setSharedMoment}
+          onPinIntensityChange={setPinIntensity}
         />
       </div>
 

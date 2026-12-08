@@ -14,6 +14,10 @@ import { resolveRadarErrorMessage } from "@/lib/radar/errors-client";
 import type { RadarErrorCode } from "@/lib/radar/errors";
 import { RADAR_FRAME_URL_VERSION } from "@/lib/radar/frame-data-cache";
 import { radarBlobHasPrecipitation } from "@/lib/radar/frame-precipitation";
+import {
+  radarPinIntensityFromBlob,
+  type RadarPinIntensity,
+} from "@/lib/radar/radar-pin-intensity";
 import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
 import {
   buildRadarTimeline,
@@ -96,6 +100,8 @@ type RainRadarSectionProps = {
   onSharedTimeExpired?: () => void;
   /** The shared moment currently being viewed (null = not in a shared-link session). */
   onSharedViewChange?: (time: string | null) => void;
+  /** Latest radar intensity at the map pin (observation «nu» frame). */
+  onPinIntensityChange?: (value: RadarPinIntensity | null) => void;
 };
 
 type RadarLoadState =
@@ -190,6 +196,7 @@ export function RainRadarSection({
   onTimeChange,
   onSharedTimeExpired,
   onSharedViewChange,
+  onPinIntensityChange,
 }: RainRadarSectionProps) {
   const [pendingSharedTime, setPendingSharedTime] = useState<string | null>(initialTime);
   /** True only after a shared «t» was found on the timeline, until «Naar nu» or "nu". */
@@ -197,6 +204,9 @@ export function RainRadarSection({
   const onTimeChangeRef = useRef(onTimeChange);
   const onSharedTimeExpiredRef = useRef(onSharedTimeExpired);
   const onSharedViewChangeRef = useRef(onSharedViewChange);
+  const onPinIntensityChangeRef = useRef(onPinIntensityChange);
+  const [frameHasPrecip, setFrameHasPrecip] = useState(false);
+  const [pinHasPrecip, setPinHasPrecip] = useState(false);
   const [loadState, setLoadState] = useState<RadarLoadState>({ status: "idle" });
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -461,6 +471,10 @@ export function RainRadarSection({
     onSharedViewChangeRef.current = onSharedViewChange;
   }, [onSharedViewChange]);
 
+  useEffect(() => {
+    onPinIntensityChangeRef.current = onPinIntensityChange;
+  }, [onPinIntensityChange]);
+
   // A shared link asks for a specific frame: jump to it once it is on the
   // timeline. When it is not there (aged out of the radar window, or not a
   // known step) the radar stays on "now" and the caller is told why.
@@ -695,15 +709,27 @@ export function RainRadarSection({
 
         const blob = result.blob;
 
+        const hasPrecipInFrame = await radarBlobHasPrecipitation(blob);
+        if (!cancelled) {
+          setFrameHasPrecip(hasPrecipInFrame);
+        }
+
+        const pinSample = await radarPinIntensityFromBlob(blob, longitude, latitude);
+        if (!cancelled) {
+          setPinHasPrecip(pinSample.hasPrecip);
+          if (indexRef.current === nowIndex && phase === "observation") {
+            onPinIntensityChangeRef.current?.(pinSample);
+          }
+        }
+
         // Precipitation window stays based on the latest observation frame only.
         if (
           phase === "observation" &&
           indexRef.current === nowIndex &&
           precipState === "unknown"
         ) {
-          const hasPrecip = await radarBlobHasPrecipitation(blob);
           if (!cancelled) {
-            setPrecipState(hasPrecip ? "has_precip" : "empty");
+            setPrecipState(hasPrecipInFrame ? "has_precip" : "empty");
           }
         }
 
@@ -731,7 +757,7 @@ export function RainRadarSection({
     return () => {
       cancelled = true;
     };
-  }, [currentTime, currentEntry, nowIndex, precipState, ensureFrame]);
+  }, [currentTime, currentEntry, nowIndex, precipState, ensureFrame, latitude, longitude]);
 
   // Blob URLs live as long as their cached frame; revoke them all on unmount.
   useEffect(() => {
@@ -1165,6 +1191,9 @@ export function RainRadarSection({
     loadState.status === "ready" &&
     (times.length === 0 || precipState === "empty");
 
+  const showRainLegend =
+    !mapFirst || isDesktopLayout || frameHasPrecip || pinHasPrecip;
+
   const showForecastNote =
     loadState.status === "ready" && forecastState.status === "unavailable";
   // "Radar loopt achter" is based on the latest OBSERVATION time, regardless
@@ -1409,7 +1438,12 @@ export function RainRadarSection({
                 {atmosphereToggle}
                 {cloudsToggle}
                 {controls}
-                <RainRadarLegend mapFirst atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
+                <RainRadarLegend
+                  mapFirst
+                  atmosphereOn={atmosphereOn}
+                  cloudsOn={cloudsOn}
+                  showPrecipLegend={showRainLegend}
+                />
               </div>
             )
           ) : null}
@@ -1446,7 +1480,11 @@ export function RainRadarSection({
         <>
           {mapNode}
           {controls}
-          <RainRadarLegend atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
+          <RainRadarLegend
+            atmosphereOn={atmosphereOn}
+            cloudsOn={cloudsOn}
+            showPrecipLegend={showRainLegend}
+          />
           {modelToggle}
           {atmosphereToggle}
           {cloudsToggle}

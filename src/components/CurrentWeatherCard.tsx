@@ -9,6 +9,7 @@ import {
   isWindstil,
   windDirectionToCompass,
 } from "@/lib/weather/format";
+import type { RadarPinIntensity } from "@/lib/radar/radar-pin-intensity";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
 import { describeWeather } from "@/lib/weather/weather-code";
 
@@ -26,21 +27,30 @@ type CurrentWeatherCardProps = {
   forecast: WeatherForecastResponse;
   /** Shared radar moment («t») on screen; the card is not «Nu» then. */
   sharedMoment?: string | null;
+  pinIntensity?: RadarPinIntensity | null;
 };
 
 export function CurrentWeatherCard({
   placeName,
   forecast,
   sharedMoment = null,
+  pinIntensity = null,
 }: CurrentWeatherCardProps) {
   const { current } = forecast;
   const temp = formatIntegerNl(current.temperature2m);
-  const precip = formatMmNl(current.precipitation);
+  const precip =
+    pinIntensity && !sharedMoment
+      ? pinIntensity.label
+      : formatMmNl(current.precipitation);
   const wind = formatWindForceNl(current.windSpeed10m);
   const calm = isWindstil(current.windSpeed10m);
   const compass = windDirectionToCompass(current.windDirection10m);
   const updated = formatUpdatedClock(current.time);
-  const weather = describeWeather(current.weatherCode);
+  const modelWeather = describeWeather(current.weatherCode);
+  const raining = pinIntensity?.hasPrecip === true && !sharedMoment;
+  const weather = raining
+    ? { label: "Regen", icon: "rain" as const }
+    : modelWeather;
 
   return (
     <section

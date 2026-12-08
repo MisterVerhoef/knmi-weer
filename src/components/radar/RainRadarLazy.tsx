@@ -23,6 +23,7 @@ const RainRadarSection = dynamic(
 );
 
 import type { MapFitPadding } from "@/lib/radar/map-fit-padding";
+import type { RadarPinIntensity } from "@/lib/radar/radar-pin-intensity";
 import type { WarningView } from "@/lib/warnings/types";
 import type { MapStation } from "@/lib/station/types";
 
@@ -42,6 +43,7 @@ type RainRadarLazyProps = {
   onTimeChange?: (time: string | null) => void;
   onSharedTimeExpired?: () => void;
   onSharedViewChange?: (time: string | null) => void;
+  onPinIntensityChange?: (value: RadarPinIntensity | null) => void;
 };
 
 export function RainRadarLazy({
@@ -60,6 +62,7 @@ export function RainRadarLazy({
   onTimeChange,
   onSharedTimeExpired,
   onSharedViewChange,
+  onPinIntensityChange,
 }: RainRadarLazyProps) {
   return (
     <RainRadarSection
@@ -78,6 +81,7 @@ export function RainRadarLazy({
       onTimeChange={onTimeChange}
       onSharedTimeExpired={onSharedTimeExpired}
       onSharedViewChange={onSharedViewChange}
+      onPinIntensityChange={onPinIntensityChange}
     />
   );
 }

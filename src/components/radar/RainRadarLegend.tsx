@@ -21,6 +21,8 @@ type RainRadarLegendProps = {
   atmosphereOn?: boolean;
   /** Cloud cover layer on: also show the Bewolking (%) scale. */
   cloudsOn?: boolean;
+  /** When false, hide the mm/u scale (D6: only when rain is in view or at the pin). */
+  showPrecipLegend?: boolean;
 };
 
 /** Compact °C scale matching the atmosphere arrow colours (blue → red). */
@@ -125,22 +127,49 @@ function LegendFull({
   );
 }
 
-export function RainRadarLegend({ mapFirst, atmosphereOn, cloudsOn }: RainRadarLegendProps) {
+export function RainRadarLegend({
+  mapFirst,
+  atmosphereOn,
+  cloudsOn,
+  showPrecipLegend = true,
+}: RainRadarLegendProps) {
   const [open, setOpen] = useState(false);
   const gradient = buildRadarLegendGradient();
+  const layerLegendsOnly = !showPrecipLegend && (atmosphereOn || cloudsOn);
 
   if (!mapFirst) {
+    if (!showPrecipLegend && !layerLegendsOnly) {
+      return null;
+    }
     return (
       <figure className="flex flex-col gap-2" data-testid="rain-radar-legend">
-        <LegendFull atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
+        {showPrecipLegend ? (
+          <LegendFull atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
+        ) : (
+          <>
+            {atmosphereOn ? <LegendAtmosphere /> : null}
+            {cloudsOn ? <LegendClouds /> : null}
+          </>
+        )}
       </figure>
     );
+  }
+
+  if (!showPrecipLegend && !layerLegendsOnly) {
+    return null;
   }
 
   return (
     <figure className="flex flex-col gap-2" data-testid="rain-radar-legend">
       <div className="hidden lg:contents">
-        <LegendFull atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
+        {showPrecipLegend ? (
+          <LegendFull atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
+        ) : (
+          <>
+            {atmosphereOn ? <LegendAtmosphere /> : null}
+            {cloudsOn ? <LegendClouds /> : null}
+          </>
+        )}
       </div>
       <div className="flex flex-col gap-1.5 lg:hidden">
         {open ? (
@@ -156,7 +185,14 @@ export function RainRadarLegend({ mapFirst, atmosphereOn, cloudsOn }: RainRadarL
                 Sluiten
               </button>
             </div>
-            <LegendFull compact atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
+            {showPrecipLegend ? (
+              <LegendFull compact atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} />
+            ) : (
+              <>
+                {atmosphereOn ? <LegendAtmosphere compact /> : null}
+                {cloudsOn ? <LegendClouds compact /> : null}
+              </>
+            )}
           </>
         ) : (
           <div className="flex items-center gap-2">
@@ -164,13 +200,15 @@ export function RainRadarLegend({ mapFirst, atmosphereOn, cloudsOn }: RainRadarL
                 gestapeld, zodat de rij met de Legenda-knop in de
                 legendacel past zonder over de modelknop te lopen. */}
             <div className="flex w-14 shrink-0 flex-col gap-1">
-              <div
-                className="rain-radar-legend-strip h-2 w-full shrink-0 rounded-sm border border-[var(--border)]"
-                style={{ background: gradient }}
-                role="img"
-                aria-hidden
-                data-testid="rain-radar-legend-strip"
-              />
+              {showPrecipLegend ? (
+                <div
+                  className="rain-radar-legend-strip h-2 w-full shrink-0 rounded-sm border border-[var(--border)]"
+                  style={{ background: gradient }}
+                  role="img"
+                  aria-hidden
+                  data-testid="rain-radar-legend-strip"
+                />
+              ) : null}
               {cloudsOn ? (
                 <div
                   className="cloud-cover-scale rain-radar-legend-clouds-strip h-2 w-full shrink-0 rounded-sm border border-[var(--border)]"

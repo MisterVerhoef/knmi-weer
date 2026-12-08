@@ -22,6 +22,9 @@ for (const scheme of ["light", "dark"] as const) {
 
       test("themaknop toont een zichtbare focusring na toetsenbordfocus", async ({ page }) => {
         await open(page, scheme, width);
+        if (width < 1024) {
+          await page.getByTestId("theme-appearance-trigger").click();
+        }
         const toggle = page.locator('[data-testid="theme-toggle"]:visible').first();
         await toggle.scrollIntoViewIfNeeded();
         const option = toggle.locator('[role="radio"][aria-checked="true"]');
