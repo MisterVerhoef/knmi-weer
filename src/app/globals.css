@@ -2715,6 +2715,13 @@ body {
       margin: 0;
       padding-right: 8rem;
     }
+
+    /* D6-04: in de lege peek-stand (geen plaats gekozen) zweeft de
+       «Meer weer»-knop boven de tekst; reserveer rechts ruimte voor de knop
+       (112px >= ca. 96px knopbreedte + 12px), de tekst wrap dan ernaast. */
+    .weather-bottom-sheet--peek .weather-bottom-sheet__prompt {
+      padding-right: 7rem;
+    }
   }
 
   /* Korte schermen (bijv. 375×667): alleen de «7 dagen»-rij blijft in de

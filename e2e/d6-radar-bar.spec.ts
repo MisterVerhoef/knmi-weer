@@ -150,6 +150,67 @@ for (const viewport of SHORT_VIEWPORTS) {
   });
 }
 
+/**
+ * D6-04: lege peek-stand (geen plaats gekozen) — de alinea «Zoek een plaats… »
+ * mag niet onder de zwevende «Meer weer»-knop lopen: 0px overlap tussen de
+ * tekst-rect van de alinea en de knop-rect, in donker en licht thema.
+ */
+const PEEK_VIEWPORTS: ViewportSize[] = [
+  { width: 375, height: 667 },
+  { width: 390, height: 844 },
+];
+const THEMES = ["dark", "light"] as const;
+const THEME_KEY = "knmi-weer:theme";
+
+for (const viewport of PEEK_VIEWPORTS) {
+  test.describe(`D6-04 lege peek ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    for (const theme of THEMES) {
+      test(`tekst overlapt «Meer weer» niet (${theme})`, async ({
+        page,
+      }, testInfo) => {
+        test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project");
+        await page.addInitScript(
+          ([key, value]) => localStorage.setItem(key, value),
+          [THEME_KEY, theme],
+        );
+        await registerBaselineMocks(page);
+        // Eerste bezoek: geen ?lat/?lon en geen favorieten → lege peek-stand.
+        await page.goto("/");
+
+        const prompt = page.getByTestId("weather-prompt");
+        await expect(prompt).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByTestId("weather-sheet-expand")).toBeVisible();
+
+        // Meet de tekst-rect van de alinea (Range), niet de rand incl. padding.
+        const overlapPx2 = await page.evaluate(() => {
+          const promptEl = document.querySelector<HTMLElement>(
+            '[data-testid="weather-prompt"]',
+          )!;
+          const range = document.createRange();
+          range.selectNodeContents(promptEl);
+          const textRect = range.getBoundingClientRect();
+          const btnRect = document
+            .querySelector<HTMLElement>('[data-testid="weather-sheet-expand"]')!
+            .getBoundingClientRect();
+          const width =
+            Math.min(textRect.right, btnRect.right) -
+            Math.max(textRect.left, btnRect.left);
+          const height =
+            Math.min(textRect.bottom, btnRect.bottom) -
+            Math.max(textRect.top, btnRect.top);
+          return width > 0 && height > 0 ? width * height : 0;
+        });
+        expect(
+          overlapPx2,
+          `tekst «Zoek een plaats…» loopt ${overlapPx2}px² onder de «Meer weer»-knop (${theme})`,
+        ).toBe(0);
+      });
+    }
+  });
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`viewport ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });

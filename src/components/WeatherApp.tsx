@@ -858,7 +858,7 @@ export function WeatherApp() {
               />
             ) : (
               <p
-                className="px-4 py-3 text-sm text-[var(--muted)]"
+                className="weather-bottom-sheet__prompt px-4 py-3 text-sm text-[var(--muted)]"
                 data-testid="weather-prompt"
               >
                 Zoek een plaats of gebruik je locatie om het actuele weer te zien.
