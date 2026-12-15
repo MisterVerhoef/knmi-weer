@@ -208,4 +208,30 @@ test.describe("D6-S2: basemap volgt het aufgeloste thema", () => {
     await (visibleOption(page, "light")).click();
     await expect(map).toHaveAttribute("data-basemap-theme", "light");
   });
+
+  test('dark→light→dark: data-basemap-pdok-brightness-min wisselt 0.9 → 0 → 0.9', async ({
+    page,
+  }) => {
+    await registerBaselineMocks(page);
+    await page.goto(URL);
+    await ensureWeatherDetailsVisible(page);
+    const map = page.getByTestId("rain-radar-map");
+    // Zonder opgeslagen keuze start de kaart donker.
+    await expect(map).toHaveAttribute("data-basemap-theme", "dark");
+    await expect(map).toHaveAttribute("data-basemap-pdok-brightness-min", "0.9");
+
+    if (isMobile(page)) {
+      await openThemeMenu(page);
+    }
+    await (visibleOption(page, "light")).click();
+    await expect(map).toHaveAttribute("data-basemap-theme", "light");
+    // Alle vijf de raster-sleutels worden expliciet gezet, dus de donkere
+    // brightness-min reset naar de MapLibre-default 0 (geen dark restant).
+    await expect(map).toHaveAttribute("data-basemap-pdok-brightness-min", "0");
+
+    // Het Weergave-menu blijft open na een keuze; direct terug naar donker.
+    await (visibleOption(page, "dark")).click();
+    await expect(map).toHaveAttribute("data-basemap-theme", "dark");
+    await expect(map).toHaveAttribute("data-basemap-pdok-brightness-min", "0.9");
+  });
 });

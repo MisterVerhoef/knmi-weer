@@ -109,13 +109,20 @@ describe("basemapPaint", () => {
       [PDOK_LAYER_ID]: asNums(raw[PDOK_LAYER_ID]),
     };
     expect(paint[OSM_LAYER_ID]).toEqual({
+      "raster-opacity": 1,
       "raster-saturation": -1,
       "raster-brightness-min": 0.1,
       "raster-brightness-max": 1,
       "raster-contrast": -0.12,
     });
+    // PDOK light = de MapLibre-defaults expliciet gezet, zodat een
+    // dark→light wissel de donkere waarden reset.
     expect(paint[PDOK_LAYER_ID]).toEqual({
       "raster-opacity": 0.9,
+      "raster-saturation": 0,
+      "raster-brightness-min": 0,
+      "raster-brightness-max": 1,
+      "raster-contrast": 0,
     });
     // Light theme van buildMapStyle moet exact gelijk zijn aan de oude style.
     expect(layerPaint(buildMapStyle("light"), OSM_LAYER_ID)).toEqual(
@@ -133,6 +140,7 @@ describe("basemapPaint", () => {
     const raw = basemapPaint("dark");
     const osm = asNums(raw[OSM_LAYER_ID]);
     const pdok = asNums(raw[PDOK_LAYER_ID]);
+    expect(osm["raster-opacity"]).toBe(1);
     expect(osm["raster-saturation"]).toBe(-1);
     expect(osm["raster-brightness-min"]).toBeGreaterThan(osm["raster-brightness-max"]);
     expect(osm["raster-brightness-min"]).toBeCloseTo(0.92);
@@ -146,6 +154,25 @@ describe("basemapPaint", () => {
     expect(pdok["raster-contrast"]).toBeCloseTo(-0.05);
     // Ook in dark blijft de OSM-onderlaag grijs (data-basemap-grey).
     expect(layerPaint(buildMapStyle("dark"), OSM_LAYER_ID)["raster-saturation"]).toBe(-1);
+  });
+
+  it("beide thema's zetten voor elke laag exact dezelfde set sleutels", () => {
+    // MapLibre houdt een paint-waarde vast als een sleutel bij een runtime
+    // wissel niet opnieuw wordt gezet; beide thema's moeten daarom per laag
+    // exact dezelfde vijf sleutels definiëren.
+    const fiveKeys = [
+      "raster-opacity",
+      "raster-saturation",
+      "raster-brightness-min",
+      "raster-brightness-max",
+      "raster-contrast",
+    ];
+    for (const layerId of [OSM_LAYER_ID, PDOK_LAYER_ID] as const) {
+      const lightKeys = Object.keys(asNums(basemapPaint("light")[layerId])).sort();
+      const darkKeys = Object.keys(asNums(basemapPaint("dark")[layerId])).sort();
+      expect(lightKeys).toEqual([...fiveKeys].sort());
+      expect(darkKeys).toEqual(lightKeys);
+    }
   });
 });
 

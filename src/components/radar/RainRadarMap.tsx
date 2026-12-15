@@ -21,6 +21,7 @@ import {
   maplibreZoomToApp,
   OSM_LAYER_ID,
   padBBox,
+  PDOK_LAYER_ID,
   radarImageCoordinates,
   RADAR_LAYER_ID,
   RADAR_OVERLAY_OPACITY,
@@ -818,6 +819,11 @@ function applyBasemapTheme(
         map.setPaintProperty(layerId, property, value);
       }
     }
+    // Read-only debug/e2e: de toegepast brightness-min van de PDOK-laag
+    // (0.9 in dark, 0 in light) om een dark→light wissel te verifiëren.
+    container.dataset.basemapPdokBrightnessMin = String(
+      map.getPaintProperty(PDOK_LAYER_ID, "raster-brightness-min"),
+    );
   } catch {
     // Style not loaded yet — re-applied on the map "load" event.
   }

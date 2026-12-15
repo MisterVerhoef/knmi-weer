@@ -99,6 +99,13 @@ type RasterPaint = RasterLayerSpecification["paint"];
  * Paint values for the two basemap layers (OSM underlay + PDOK BRT grijs).
  * Light keeps the original grey map; dark inverts brightness (min > max) so
  * the white land of the light basemap becomes near-black while staying grey.
+ *
+ * Elk thema zet ALLE vijf de raster-sleutels expliciet op BEIDE lagen:
+ * bij een runtime wissel (applyBasemapTheme) houdt MapLibre anders de
+ * vorige waarde van een sleutel die niet opnieuw wordt gezet, waardoor een
+ * dark→light wissel donkere brightness/saturation/contrast zou houden.
+ * De light-waarden zijn exact de MapLibre-defaults (PDOK) resp. de oude
+ * waarden (OSM), zodat light er identiek uitziet als bij direct laden.
  */
 export function basemapPaint(theme: BasemapTheme): {
   [OSM_LAYER_ID]: RasterPaint;
@@ -107,6 +114,7 @@ export function basemapPaint(theme: BasemapTheme): {
   if (theme === "dark") {
     return {
       [OSM_LAYER_ID]: {
+        "raster-opacity": 1,
         "raster-saturation": -1,
         "raster-brightness-min": 0.92,
         "raster-brightness-max": 0.08,
@@ -124,13 +132,19 @@ export function basemapPaint(theme: BasemapTheme): {
   return {
     [OSM_LAYER_ID]: {
       // Fully grey underlay (replaces the old CSS filter on the basemap pane).
+      "raster-opacity": 1,
       "raster-saturation": -1,
       "raster-brightness-min": 0.1,
       "raster-brightness-max": 1,
       "raster-contrast": -0.12,
     },
     [PDOK_LAYER_ID]: {
+      // MapLibre-defaults expliciet, zodat een dark→light wissel ze reset.
       "raster-opacity": 0.9,
+      "raster-saturation": 0,
+      "raster-brightness-min": 0,
+      "raster-brightness-max": 1,
+      "raster-contrast": 0,
     },
   };
 }
