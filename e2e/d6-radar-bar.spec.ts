@@ -178,6 +178,93 @@ for (const viewport of SHORT_VIEWPORTS) {
 }
 
 /**
+ * D6-03c: op korte schermen scrollt de uitgeklapte radarbalk intern
+ * (max-height + overflow-y). Als de legenda open klapt, moet de balk zelf
+ * scrollen zodat het legendapaneel («Legenda»-kop + kleurbalk) binnen het
+ * zichtbare deel van de balk valt; de kier op de 3D-knop blijft >= 8px.
+ */
+for (const viewport of SHORT_VIEWPORTS) {
+  test.describe(`D6-03c kort scherm ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport, storageState: EXPANDED_STORAGE_STATE });
+
+    test("open legenda is volledig zichtbaar binnen de scrollende radarbalk (regen)", async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project");
+      await registerBaselineMocks(page);
+      await registerRainFrameMocks(page);
+      await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
+      await ensureBarExpanded(page);
+      await expect(page.getByTestId("rain-radar-map")).toHaveAttribute(
+        "data-radar-frame",
+        "loaded",
+        { timeout: 45_000 },
+      );
+      // Wacht tot de pin-regen gesampled is en de mm/u-schaal toont.
+      await expect(page.locator(".rain-radar-scale-row")).toBeVisible({
+        timeout: 45_000,
+      });
+
+      await page.getByTestId("rain-radar-legend-toggle").click();
+      await expect(
+        page.locator('[data-testid="rain-radar-legend"] button[aria-expanded="true"]'),
+      ).toBeVisible({ timeout: 15_000 });
+
+      const m = await page.evaluate(() => {
+        const chrome = document.querySelector<HTMLElement>(
+          '[data-testid="rain-radar-chrome"]',
+        )!;
+        const legend = chrome.querySelector<HTMLElement>('[data-testid="rain-radar-legend"]')!;
+        const heading = [...legend.querySelectorAll("span")].find(
+          (span) => span.textContent === "Legenda",
+        )!;
+        // De kleurbalk van de open legenda (regen, compact). De desktop-
+        // variant zit in een `hidden lg:contents`-wrapper (rect 0x0 op mobiel),
+        // dus pak de zichtbare balk.
+        const bar = [...legend.querySelectorAll<HTMLElement>('div[role="img"]')].find(
+          (el) => el.getBoundingClientRect().height > 0,
+        )!;
+        const chromeRect = chrome.getBoundingClientRect();
+        const within = (el: HTMLElement) => {
+          const rect = el.getBoundingClientRect();
+          return (
+            rect.top >= chromeRect.top &&
+            rect.bottom <= chromeRect.bottom &&
+            rect.left >= chromeRect.left &&
+            rect.right <= chromeRect.right
+          );
+        };
+        const button3dBottom = document
+          .querySelector<HTMLElement>('[data-testid="map-3d-toggle"]')!
+          .getBoundingClientRect().bottom;
+        return {
+          cardScrolls: chrome.scrollHeight > chrome.clientHeight,
+          headingWithin: within(heading),
+          barWithin: within(bar),
+          gap3d: chromeRect.top - button3dBottom,
+        };
+      });
+      // Het scenario uit de bug: de balk scrollt intern.
+      expect(m.cardScrolls, "radarbalk scrollt niet intern op dit scherm").toBe(true);
+      expect(m.headingWithin, "«Legenda»-kop valt buiten de zichtbare balk").toBe(true);
+      expect(m.barWithin, "legendakleurbalk valt buiten de zichtbare balk").toBe(true);
+      expect(m.gap3d, "3D-knop overlapt de balk").toBeGreaterThanOrEqual(8);
+
+      // Sluiten herstelt de scroll naar boven.
+      await page.getByRole("button", { name: "Sluiten" }).click();
+      await expect(
+        page.locator('[data-testid="rain-radar-legend"] button[aria-expanded="true"]'),
+      ).toHaveCount(0, { timeout: 15_000 });
+      const scrollTop = await page.evaluate(
+        () =>
+          document.querySelector<HTMLElement>('[data-testid="rain-radar-chrome"]')!.scrollTop,
+      );
+      expect(scrollTop, "scroll niet hersteld naar boven na sluiten").toBe(0);
+    });
+  });
+}
+
+/**
  * D6-04: lege peek-stand (geen plaats gekozen) — de alinea «Zoek een plaats… »
  * mag niet onder de zwevende «Meer weer»-knop lopen: 0px overlap tussen de
  * tekst-rect van de alinea en de knop-rect, in donker en licht thema.

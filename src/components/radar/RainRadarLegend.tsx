@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   ATMOSPHERE_TEMP_STOPS,
@@ -173,6 +173,49 @@ export function RainRadarLegend({
 }: RainRadarLegendProps) {
   const [open, setOpen] = useState(false);
   const gradient = buildRadarLegendGradient();
+  const figureRef = useRef<HTMLElement>(null);
+
+  // D6-03c: op korte schermen is de radarbalk (max-height + overflow-y) de
+  // scrollcontainer. Bij het openen van de legenda renderet het paneel onder
+  // het zichtbare deel van de balk — scroll de balk dan precies ver genoeg om
+  // het hele legendapaneel in beeld te brengen (de kaart zelf beweegt niet).
+  // Bij sluiten zet de balk de scroll terug naar boven.
+  useEffect(() => {
+    const figure = figureRef.current;
+    if (!mapFirst || !figure) {
+      return;
+    }
+    // Zoek de eerste intern scrollende voorouder (de radarbalk). Bij een balk
+    // zonder interne scroll (tallere schermen) verandert er niets.
+    let card: HTMLElement | null = figure.parentElement;
+    while (card && card !== document.body) {
+      const overflowY = getComputedStyle(card).overflowY;
+      if (
+        (overflowY === "auto" || overflowY === "scroll") &&
+        card.scrollHeight > card.clientHeight
+      ) {
+        break;
+      }
+      card = card.parentElement;
+    }
+    if (!card || card === document.body) {
+      return;
+    }
+    if (!open) {
+      card.scrollTop = 0;
+      return;
+    }
+    const cardRect = card.getBoundingClientRect();
+    const legendRect = figure.getBoundingClientRect();
+    if (legendRect.height > card.clientHeight) {
+      // Paneel hoger dan de balk: bovenaan uitlijnen.
+      card.scrollTop += legendRect.top - cardRect.top;
+    } else if (legendRect.bottom > cardRect.bottom) {
+      card.scrollTop += legendRect.bottom - cardRect.bottom;
+    } else if (legendRect.top < cardRect.top) {
+      card.scrollTop += legendRect.top - cardRect.top;
+    }
+  }, [open, mapFirst]);
 
   if (!mapFirst) {
     return (
@@ -187,7 +230,7 @@ export function RainRadarLegend({
   const showLegendToggle = rain || Boolean(atmosphereOn) || Boolean(cloudsOn);
 
   return (
-    <figure className="flex flex-col gap-2" data-testid="rain-radar-legend">
+    <figure ref={figureRef} className="flex flex-col gap-2" data-testid="rain-radar-legend">
       <div className="hidden lg:contents">
         <LegendFull atmosphereOn={atmosphereOn} cloudsOn={cloudsOn} rain={rain} />
       </div>
