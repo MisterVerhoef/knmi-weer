@@ -1331,15 +1331,24 @@ body {
   transform: translateX(-100%);
 }
 
-/* Headline in de ingeklapte mini-balk: kort na de klok, afgekapt. */
-.rain-radar-mini-headline {
+/* D6-02: tekstkolom in de ingeklapte mini-balk tussen play- en uitklapknop:
+   klok op de eerste regel, kop eronder. De kolom krimpt mee, de klok houdt
+   zijn natuurlijke breedte (flex-none) en de kop mag wrappen. */
+.rain-radar-mini-text {
+  display: flex;
   flex: 1 1 0;
+  flex-direction: column;
+  justify-content: center;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+/* Headline in de ingeklapte mini-balk: volle breedte van de tekstkolom,
+   mag over meerdere regels lopen (nooit afgekapt met ellips). */
+.rain-radar-mini-headline {
+  min-width: 0;
   font-size: 12px;
   font-weight: 500;
+  line-height: 1.25;
   color: var(--muted);
 }
 

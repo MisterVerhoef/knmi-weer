@@ -1,0 +1,109 @@
+import { expect, test, type Page, type ViewportSize } from "@playwright/test";
+
+import { registerRainFrameMocks } from "./helpers/rain-mocks";
+import { registerBaselineMocks } from "./helpers/weather-mocks";
+
+/**
+ * D6-02: ingeklapte mini-radarbalk — klok en kop mogen niet afkappen of over
+ * elkaar heen lopen, en de balk blijft ≤ 76px hoog.
+ */
+
+const HEADLINES = [
+  "Geen regen verwacht",
+  "Het blijft voorlopig regenen",
+  "Regen stopt over ongeveer 2 uur",
+  "Regen verwacht over ongeveer 45 min",
+];
+const CLOCK_TEXT = "08:05 · 103 min geleden";
+
+const VIEWPORTS: ViewportSize[] = [
+  { width: 375, height: 667 },
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+];
+
+// Realistische eerste bezoek: niets opgeslagen → de radarbalk start ingeklapt.
+test.use({ storageState: { cookies: [], origins: [] } });
+
+/**
+ * Zet de teksten en meet in één evaluate: de mini-balk rendert elke 30 s
+ * opnieuw (klok-tick), dus tekst zetten en meten mag niet in aparte stappen.
+ * De vier headlines komen uit echte pin-regenstates die we hier niet per stuk
+ * kunnen opwekken, daarom overschrijven we bewust de textContent van de
+ * twee elementen vóór het meten.
+ */
+async function setTextsAndMeasure(page: Page, headline: string) {
+  return page.evaluate(
+    ({ headlineText, clockText }) => {
+      const clock = document.querySelector<HTMLElement>(
+        '[data-testid="rain-radar-mini-clock"]',
+      )!;
+      const clockLabel = clock.querySelector<HTMLElement>('span[aria-hidden="true"]')!;
+      const heading = document.querySelector<HTMLElement>(
+        '[data-testid="rain-radar-mini-headline"]',
+      )!;
+      const chrome = document.querySelector<HTMLElement>('[data-testid="rain-radar-chrome"]')!;
+      clockLabel.textContent = clockText;
+      heading.textContent = headlineText;
+
+      const clockRect = clock.getBoundingClientRect();
+      const headingRect = heading.getBoundingClientRect();
+      const overlaps =
+        clockRect.left < headingRect.right &&
+        headingRect.left < clockRect.right &&
+        clockRect.top < headingRect.bottom &&
+        headingRect.top < clockRect.bottom;
+      return {
+        clockFits: clock.scrollWidth <= clock.clientWidth,
+        headingFits: heading.scrollWidth <= heading.clientWidth,
+        overlaps,
+        chromeHeight: chrome.getBoundingClientRect().height,
+      };
+    },
+    { headlineText: headline, clockText: CLOCK_TEXT },
+  );
+}
+
+for (const viewport of VIEWPORTS) {
+  test.describe(`viewport ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("klok en kop passen zonder afkappen in de ingeklapte mini-balk", async ({
+      page,
+    }, testInfo) => {
+      test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project");
+      await registerBaselineMocks(page);
+      // Regenframe over de pin → de mini-balk krijgt een regen-headline.
+      await registerRainFrameMocks(page);
+      await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
+
+      const chrome = page.getByTestId("rain-radar-chrome");
+      await expect(chrome).toHaveAttribute("data-collapsed", "true", { timeout: 30_000 });
+      await expect(page.getByTestId("rain-radar-map")).toHaveAttribute(
+        "data-radar-frame",
+        "loaded",
+        { timeout: 45_000 },
+      );
+      // Wacht tot de pin-regen gesampled is en de headline rendert.
+      await expect(page.getByTestId("rain-radar-mini-headline")).toBeVisible({
+        timeout: 45_000,
+      });
+
+      // De 44px-tap targets van play en uitklappen blijven staan.
+      for (const id of ["rain-radar-mini-play", "rain-radar-bar-toggle"]) {
+        const box = await page.getByTestId(id).boundingBox();
+        expect(box, id).not.toBeNull();
+        expect(Math.round(box!.width)).toBeGreaterThanOrEqual(44);
+        expect(Math.round(box!.height)).toBeGreaterThanOrEqual(44);
+      }
+
+      for (const headline of HEADLINES) {
+        const m = await setTextsAndMeasure(page, headline);
+        expect(m.clockFits, `klok afgekapt bij «${headline}»`).toBe(true);
+        expect(m.headingFits, `kop afgekapt bij «${headline}»`).toBe(true);
+        expect(m.overlaps, `klok en kop overlappen bij «${headline}»`).toBe(false);
+        expect(m.chromeHeight, `balk te hoog bij «${headline}»`).toBeLessThanOrEqual(76);
+      }
+    });
+  });
+}
