@@ -572,14 +572,16 @@ body {
       display: none;
     }
 
-    /* D6-03: de uitgeklapte radarbalk mag de zoom/3D-bediening rechtsboven
-       niet raken. De control-stack staat op top: 14rem met daaronder 147px
-       (3 ctrl-groups van 29px knoppen + 1px border + 3×10px marge: zoom,
-       3D en Terug-naar-locatie). Cap de hoogte op de ruimte die overblijft
-       tussen die stack en de bottom-sheet, en laat de inhoud intern scrollen. */
+    /* D6-03/D6-03b: de uitgeklapte radarbalk mag de zoom/3D-bediening
+       rechtsboven niet raken. Gemeten (375×667 en 360×640): de control-stack
+       staat op top: 14rem (224px) en de 3D-knop — de laagste van zoom-in,
+       zoom-out en 3D — eindigt daar 107px lager (10px marge + 58px zoom-groep
+       + 10px marge + 29px 3D-knop = 331px). Cap de hoogte exact op die stack
+       plus een 12px kier, zodat de bovenkant van de balk op 3D-bottom + 12px
+       landt (target 8–16px) en de inhoud intern scrollt. */
     .rain-radar-chrome-overlay--map-first {
       max-height: calc(
-        100dvh - var(--weather-chrome-bottom, 7rem) - 0.25rem - 14rem - 147px - 8px
+        100dvh - var(--weather-chrome-bottom, 7rem) - 0.25rem - 14rem - 107px - 12px
       );
       overflow-y: auto;
       overscroll-behavior: contain;
@@ -619,6 +621,25 @@ body {
       "atmosphere clouds"
       "toggle toggle"
       "legend legend";
+  }
+
+  /* D6-03b: op korte schermen geldt dezelfde cap óók als de legenda open is.
+     De :has(…[aria-expanded="true"])-regel hierboven heeft een hogere
+     specificiteit en zou de D6-03-cap anders overschrijven, waardoor de kaart
+     de zoom/3D-bediening weer overlapt. Gelijke specificiteit + latere
+     bronvolgorde wint; op schermen ≥ 741px blijft de regel hierboven leidend. */
+  @media (max-height: 740px) {
+    .rain-radar-chrome-overlay--map-first:has(
+        [data-testid="rain-radar-legend-toggle"][aria-expanded="true"]
+      ),
+    .rain-radar-chrome-overlay--map-first:has(
+        [data-testid="rain-radar-legend"] button[aria-expanded="true"]
+      ) {
+      max-height: calc(
+        100dvh - var(--weather-chrome-bottom, 7rem) - 0.25rem - 14rem - 107px - 12px
+      );
+      overflow-y: auto;
+    }
   }
 
   .map-first-app[data-sheet-snap="expanded"] .rain-radar-chrome-overlay {

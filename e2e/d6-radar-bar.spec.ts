@@ -65,8 +65,9 @@ async function setTextsAndMeasure(page: Page, headline: string) {
 }
 
 /**
- * D6-03: uitgeklapte radarbalk mag op korte schermen de zoom/3D-bediening van
- * de kaart (top-rechts) niet overlappen — in droge en in regenstaat.
+ * D6-03/D6-03b: uitgeklapte radarbalk mag op korte schermen de zoom/3D-bediening
+ * van de kaart (top-rechts) niet overlappen — in droge en in regenstaat, met de
+ * legenda dicht én open. De kier op de 3D-knop moet 8–20px zijn (target 8–16px).
  */
 const SHORT_VIEWPORTS: ViewportSize[] = [
   { width: 375, height: 667 },
@@ -116,36 +117,62 @@ for (const viewport of SHORT_VIEWPORTS) {
     test.use({ viewport, storageState: EXPANDED_STORAGE_STATE });
 
     for (const rain of [false, true]) {
-      test(`balk staat los van zoom/3D-bediening (${rain ? "regen" : "droog"})`, async ({
-        page,
-      }, testInfo) => {
-        test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project");
-        await registerBaselineMocks(page);
-        if (rain) {
-          await registerRainFrameMocks(page);
-        }
-        await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
-        await ensureBarExpanded(page);
-        await expect(page.getByTestId("rain-radar-map")).toHaveAttribute(
-          "data-radar-frame",
-          "loaded",
-          { timeout: 45_000 },
-        );
-        await expect(page.getByTestId("rain-radar-legend")).toBeVisible({
-          timeout: 45_000,
-        });
-        if (rain) {
-          // Wacht tot de pin-regen gesampled is en de mm/u-schaal toont.
-          await expect(page.locator(".rain-radar-scale-row")).toBeVisible({
+      for (const legendOpen of [false, true]) {
+        test(`balk staat los van zoom/3D-bediening (${rain ? "regen" : "droog"}, legenda ${legendOpen ? "open" : "dicht"})`, async ({
+          page,
+        }, testInfo) => {
+          test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project");
+          await registerBaselineMocks(page);
+          if (rain) {
+            await registerRainFrameMocks(page);
+          }
+          await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
+          await ensureBarExpanded(page);
+          await expect(page.getByTestId("rain-radar-map")).toHaveAttribute(
+            "data-radar-frame",
+            "loaded",
+            { timeout: 45_000 },
+          );
+          await expect(page.getByTestId("rain-radar-legend")).toBeVisible({
             timeout: 45_000,
           });
-        }
+          if (rain) {
+            // Wacht tot de pin-regen gesampled is en de mm/u-schaal toont.
+            await expect(page.locator(".rain-radar-scale-row")).toBeVisible({
+              timeout: 45_000,
+            });
+          }
+          if (legendOpen) {
+            if (!rain) {
+              // Droog zonder lagen is er geen «Legenda»-knop: zet de
+              // atmosfeerlaag aan zodat de legenda te openen is.
+              await page.getByTestId("atmosphere-toggle").click();
+              await expect(page.getByTestId("atmosphere-toggle")).toHaveAttribute(
+                "aria-pressed",
+                "true",
+                { timeout: 15_000 },
+              );
+            }
+            await page.getByTestId("rain-radar-legend-toggle").click();
+            await expect(
+              page.locator('[data-testid="rain-radar-legend"] button[aria-expanded="true"]'),
+            ).toBeVisible({ timeout: 15_000 });
+            // De open legenda toont een «Sluiten»-knop.
+            await expect(page.getByRole("button", { name: "Sluiten" })).toBeVisible({
+              timeout: 15_000,
+            });
+          }
 
-        const gaps = await measureControlGaps(page);
-        expect(gaps.gap3d, `3D-knop overlapt de balk (${rain ? "regen" : "droog"})`).toBeGreaterThanOrEqual(8);
-        expect(gaps.gapZoomIn, `zoom-in overlapt de balk (${rain ? "regen" : "droog"})`).toBeGreaterThanOrEqual(0);
-        expect(gaps.gapZoomOut, `zoom-out overlapt de balk (${rain ? "regen" : "droog"})`).toBeGreaterThanOrEqual(0);
-      });
+          const gaps = await measureControlGaps(page);
+          const state = `${rain ? "regen" : "droog"}, legenda ${legendOpen ? "open" : "dicht"}`;
+          // D6-03b: de kier op de laagste bediening (3D-knop) is exact:
+          // minstens 8px vrij, en hooguit 20px (target 8–16px).
+          expect(gaps.gap3d, `3D-knop overlapt de balk (${state})`).toBeGreaterThanOrEqual(8);
+          expect(gaps.gap3d, `3D-knop staat te ver boven de balk (${state})`).toBeLessThanOrEqual(20);
+          expect(gaps.gapZoomIn, `zoom-in overlapt de balk (${state})`).toBeGreaterThanOrEqual(0);
+          expect(gaps.gapZoomOut, `zoom-out overlapt de balk (${state})`).toBeGreaterThanOrEqual(0);
+        });
+      }
     }
   });
 }
