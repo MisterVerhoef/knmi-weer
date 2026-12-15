@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatAmsterdamClock,
+  formatAmsterdamDayClockNl,
   formatDistanceKmNl,
   formatIntegerNl,
   formatMeasuredClock,
@@ -150,6 +151,20 @@ describe("formatAmsterdamClock", () => {
 
   it("formats measured clock from UTC", () => {
     expect(formatMeasuredClock("2026-11-19T18:20:00Z")).toBe("gemeten 19:20");
+  });
+});
+
+describe("formatAmsterdamDayClockNl", () => {
+  it("formatteert datum en klok in Europe/Amsterdam (winter)", () => {
+    expect(formatAmsterdamDayClockNl("2026-12-08T09:45:00Z")).toBe("di 8 dec · 10:45");
+  });
+
+  it("formatteert zomerzeit correct (CEST)", () => {
+    expect(formatAmsterdamDayClockNl("2026-07-19T18:20:00Z")).toBe("zo 19 jul · 20:20");
+  });
+
+  it("geeft een streepje bij een ongeldige tijd", () => {
+    expect(formatAmsterdamDayClockNl("geen-datum")).toBe("—");
   });
 });
 

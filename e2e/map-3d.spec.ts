@@ -59,24 +59,24 @@ test.describe("B1: 3D-stand", () => {
     await expect.poll(() => bearingOf(page)).toBe(0);
   });
 
-  test("active 3D button stays blue with white text, also while hovered", async ({ page }) => {
+  test("active 3D button keeps its accent fill with on-accent text, also while hovered", async ({ page }) => {
     await openAmsterdamOnMap(page);
     await toggle(page).click();
     await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
     await expect(map(page)).toHaveAttribute("data-map3d", "on");
 
-    // Pointer away from the button: on-state must paint accent blue.
+    // Pointer away from the button: on-state must paint the accent colour.
     await page.mouse.move(0, 0);
-    await expect(toggle(page)).toHaveCSS("background-color", "rgb(0, 102, 161)");
-    await expect(toggle(page)).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(toggle(page)).toHaveCSS("background-color", "rgb(139, 58, 18)");
+    await expect(toggle(page)).toHaveCSS("color", "rgb(255, 246, 234)");
 
     // Pointer on the button itself: MapLibre's own
     // `.maplibregl-ctrl button:not(:disabled):hover` must not override it.
     const box = await toggle(page).boundingBox();
     expect(box).toBeTruthy();
     await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
-    await expect(toggle(page)).toHaveCSS("background-color", "rgb(0, 102, 161)");
-    await expect(toggle(page)).toHaveCSS("color", "rgb(255, 255, 255)");
+    await expect(toggle(page)).toHaveCSS("background-color", "rgb(139, 58, 18)");
+    await expect(toggle(page)).toHaveCSS("color", "rgb(255, 246, 234)");
     await expect(toggle(page)).toHaveAttribute("aria-pressed", "true");
     await expect(map(page)).toHaveAttribute("data-map3d", "on");
   });

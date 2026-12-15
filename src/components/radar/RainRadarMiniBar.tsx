@@ -14,6 +14,8 @@ type RainRadarMiniBarProps = {
   playing: boolean;
   playDisabled: boolean;
   lagNotice?: string | null;
+  /** Rain headline for the pin («Regen verwacht over …»), truncated after the clock. */
+  headline?: string | null;
   onTogglePlay: () => void;
   onExpand: () => void;
   controlsId: string;
@@ -25,6 +27,7 @@ export function RainRadarMiniBar({
   playing,
   playDisabled,
   lagNotice,
+  headline,
   onTogglePlay,
   onExpand,
   controlsId,
@@ -50,19 +53,31 @@ export function RainRadarMiniBar({
           {playing ? <path d="M6 5h4v14H6zm8 0h4v14h-4z" /> : <path d="M8 5v14l11-7z" />}
         </svg>
       </button>
-      <time
-        className={`min-w-0 flex-1 whitespace-nowrap text-sm font-semibold tabular-nums ${
-          entry?.phase === "forecast" ? "radar-timeline-clock--forecast" : ""
-        }`}
-        dateTime={entry?.time ?? undefined}
-        data-testid="rain-radar-mini-clock"
-      >
-        <span aria-hidden>{entry ? formatTimelineLabelCompact(entry, now) : "—"}</span>
-        <span className="sr-only">{entry ? formatTimelineLabel(entry, now) : "—"}</span>
-        {lagNotice ? (
-          <span className="ml-1.5 text-xs font-medium text-[var(--stale-fg)]">· achter</span>
+      {/* D6-02: klok en kop elk op eigen regel in een tekstkolom; side-by-side
+          past bij 375/390 px niet (klok alleen al ~161px), dus stacken we. */}
+      <div className="rain-radar-mini-text">
+        <time
+          className={`flex-none whitespace-nowrap text-sm font-semibold tabular-nums ${
+            entry?.phase === "forecast" ? "radar-timeline-clock--forecast" : ""
+          }`}
+          dateTime={entry?.time ?? undefined}
+          data-testid="rain-radar-mini-clock"
+        >
+          <span aria-hidden>{entry ? formatTimelineLabelCompact(entry, now) : "—"}</span>
+          <span className="sr-only">{entry ? formatTimelineLabel(entry, now) : "—"}</span>
+          {lagNotice ? (
+            <span className="ml-1.5 text-xs font-medium text-[var(--stale-fg)]">· achter</span>
+          ) : null}
+        </time>
+        {headline ? (
+          <span
+            className="rain-radar-mini-headline"
+            data-testid="rain-radar-mini-headline"
+          >
+            {headline}
+          </span>
         ) : null}
-      </time>
+      </div>
       <button
         type="button"
         className="map-first-chrome-icon-button map-first-chrome-icon-button--bottom focus-ring"

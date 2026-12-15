@@ -52,7 +52,7 @@ export function ModelLayerToggle({
     >
       <button
         type="button"
-        className="model-layer-toggle focus-ring"
+        className={`model-layer-toggle focus-ring ${mapFirst ? "glass-chip" : ""}`}
         aria-pressed={on}
         aria-describedby="model-layer-caption"
         onClick={onToggle}

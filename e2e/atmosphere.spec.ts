@@ -274,7 +274,18 @@ test.describe("B4: atmosfeer op hoogte", () => {
     const box = await map(page).boundingBox();
     expect(box).not.toBeNull();
     const cx = box!.x + box!.width / 2;
-    const cy = box!.y + box!.height / 2;
+    let cy = box!.y + box!.height / 2;
+    // Mobile (D6): the radar card and the sheet cover the lower half of the
+    // canvas, so scan around the centre of the map strip that is visible
+    // between the search card and the radar card.
+    const chrome = page.getByTestId("rain-radar-chrome");
+    if ((page.viewportSize()?.width ?? 1280) < 1024 && (await chrome.isVisible())) {
+      const searchBox = await page.getByTestId("location-search-input").boundingBox();
+      const chromeBox = await chrome.boundingBox();
+      expect(searchBox).not.toBeNull();
+      expect(chromeBox).not.toBeNull();
+      cy = (searchBox!.y + searchBox!.height + chromeBox!.y) / 2;
+    }
     const tip = page.getByTestId("atmosphere-tooltip");
 
     // Scan the centre area until a (mock) arrow is hit — the grid has a point
