@@ -110,6 +110,30 @@ describe("WeatherNowPlate", () => {
     );
   });
 
+  it("toont in de neerslagrij in alle states een druppel en geen zon-icoon", () => {
+    const states: (PinRainState | null)[] = [
+      null,
+      { now: null, headline: "Geen regen verwacht" },
+      { now: 4, headline: "Het blijft voorlopig regenen" },
+      { now: "unknown", headline: null },
+    ];
+    const sunRays = "M12 2v2M12 20v2";
+    for (const pinRain of states) {
+      const { unmount } = render(<WeatherNowPlate {...baseProps} pinRain={pinRain} />);
+      const plate = screen.getByTestId("weather-now-plate");
+      const rain = within(plate).getByTestId("weather-now-plate-rain");
+      // De neerslagrij gebruikt het druppel-icoon (data-icon="droplet").
+      expect(rain.querySelector('svg[data-icon="droplet"]')).toBeTruthy();
+      // Ergens in de plaat mag geen zon met stralen (sun rays path) voorkomen.
+      const paths = Array.from(plate.querySelectorAll("path"));
+      expect(
+        paths.some((path) => path.getAttribute("d")?.includes(sunRays)),
+      ).toBe(false);
+      unmount();
+    }
+    cleanup();
+  });
+
   it("toont de gedeelde-momenttijd in plaats van de huidige tijd", () => {
     render(
       <WeatherNowPlate

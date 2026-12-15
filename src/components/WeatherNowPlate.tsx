@@ -14,7 +14,7 @@ import type { WarningColor } from "@/lib/warnings/types";
 
 import {
   IconCloud,
-  IconPrecipitation,
+  IconDroplet,
   IconWind,
   WeatherConditionIcon,
 } from "./icons/WeatherIcons";
@@ -117,7 +117,8 @@ export function WeatherNowPlate({
             className="inline-flex items-center gap-1.5"
             data-testid="weather-now-plate-rain"
           >
-            <IconPrecipitation className="h-3.5 w-3.5 text-[var(--muted)]" />
+            {/* Druppel (geen zon) in alle states: droog, bucket of onbekend. */}
+            <IconDroplet className="h-3.5 w-3.5 text-[var(--muted)]" />
             <span className="whitespace-nowrap tabular-nums">{rainLabel}</span>
           </li>
           {hasCloudCover ? (
