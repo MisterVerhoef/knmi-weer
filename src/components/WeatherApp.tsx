@@ -262,6 +262,20 @@ export function WeatherApp() {
     // bump the layout (RainRadarMap decides whether that padding refits).
   }, [layoutReady, isDesktopLayout, panelOpen, chromeBottomPx, plateRightPx, bumpLayout]);
 
+  // De hoogte van de radarkaart is pas bekend zodra de kaart-chrome mount.
+  // Komt die hoogte te laat (na de eerste fit van de kaart), dan mag de layout
+  // één keer bumpen zodat de kaart nogmaals fit met de echte kaart-hoogte;
+  // latere hoogtewijzigingen (legenda open/dicht) bumpen niet.
+  const radarChromeAnnouncedRef = useRef(false);
+  useEffect(() => {
+    if (isDesktopLayout || radarChromePx <= 0 || radarChromeAnnouncedRef.current) {
+      return;
+    }
+    radarChromeAnnouncedRef.current = true;
+    const id = window.requestAnimationFrame(() => bumpLayout());
+    return () => window.cancelAnimationFrame(id);
+  }, [isDesktopLayout, radarChromePx, bumpLayout]);
+
   useEffect(() => {
     forecastRef.current = forecast;
   }, [forecast]);

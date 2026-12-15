@@ -2049,11 +2049,32 @@ export function RainRadarMap({
       last.preferNlFill === preferNlFill &&
       fitPadding &&
       last.padding &&
-      sameFitPaddingExceptBottom(last.padding, fitPadding) &&
-      (last.padding.bottom === fitPadding.bottom || !isAutoFitView(map))
+      sameFitPaddingExceptBottom(last.padding, fitPadding)
     ) {
-      // Same values, or only the overlay height below changed after the user
-      // moved the map: keep their view (the next real fit uses the new padding).
+      if (last.padding.bottom === fitPadding.bottom) {
+        // Same values: nothing to do.
+        return;
+      }
+      // Alleen de hoogte van de overlay onderaan wijzigde (bijv. de legenda
+      // van de radarkaart open of dicht): herfit de kaart niet opnieuw, anders
+      // verschuift het hele beeld (centrum én zoom) bij elke legenda-aktie.
+      // Houd wel de locatiestip boven de (hogere) radarkaart: als de stip onder
+      // de kaart dreigt te vallen, pan dan verticaal net genoeg — zonder zoom
+      // — om de stip zichtbaar te houden. Een door de gebruiker verschoven kaart
+      // wordt nooit overschreven.
+      if (isAutoFitView(map)) {
+        const { latitude, longitude } = locationRef.current;
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            keepMarkerClearOfChrome(map, container, latitude, longitude);
+          });
+        });
+      }
+      lastFitRef.current = {
+        layoutEpoch,
+        padding: fitPaddingRef.current,
+        preferNlFill: preferNlFillRef.current,
+      };
       return;
     }
     window.requestAnimationFrame(() => {
