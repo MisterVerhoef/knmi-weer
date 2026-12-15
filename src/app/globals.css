@@ -571,6 +571,19 @@ body {
     .rain-radar-chrome-overlay--map-first > [data-testid="radar-headline"] {
       display: none;
     }
+
+    /* D6-03: de uitgeklapte radarbalk mag de zoom/3D-bediening rechtsboven
+       niet raken. De control-stack staat op top: 14rem met daaronder 147px
+       (3 ctrl-groups van 29px knoppen + 1px border + 3×10px marge: zoom,
+       3D en Terug-naar-locatie). Cap de hoogte op de ruimte die overblijft
+       tussen die stack en de bottom-sheet, en laat de inhoud intern scrollen. */
+    .rain-radar-chrome-overlay--map-first {
+      max-height: calc(
+        100dvh - var(--weather-chrome-bottom, 7rem) - 0.25rem - 14rem - 147px - 8px
+      );
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
   }
 
   /* Ingeklapte mini-balk: de chip staat op een eigen volle rij boven de

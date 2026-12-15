@@ -64,6 +64,92 @@ async function setTextsAndMeasure(page: Page, headline: string) {
   );
 }
 
+/**
+ * D6-03: uitgeklapte radarbalk mag op korte schermen de zoom/3D-bediening van
+ * de kaart (top-rechts) niet overlappen — in droge en in regenstaat.
+ */
+const SHORT_VIEWPORTS: ViewportSize[] = [
+  { width: 375, height: 667 },
+  { width: 360, height: 640 },
+];
+
+// Expliciet uitgeklapt starten (de standaard storageState uit
+// playwright.config.ts doet dat ook, maar mobile-collapse-tests resetten
+// 'm, dus zet dit hier nogmaals hard neer).
+const EXPANDED_STORAGE_STATE = {
+  cookies: [],
+  origins: [
+    {
+      origin: "http://127.0.0.1:3100",
+      localStorage: [{ name: "knmi-weer:radar-bar-collapsed", value: "0" }],
+    },
+  ],
+};
+
+/** Zorg dat de balk uitgeklapt is: klik de toggle als hij toch ingeklapt is. */
+async function ensureBarExpanded(page: Page) {
+  const chrome = page.getByTestId("rain-radar-chrome");
+  await expect(chrome).toBeVisible({ timeout: 30_000 });
+  if ((await chrome.getAttribute("data-collapsed")) === "true") {
+    await page.getByTestId("rain-radar-bar-toggle").click();
+  }
+  await expect(chrome).toHaveAttribute("data-collapsed", "false", { timeout: 15_000 });
+}
+
+/** Meet de ruimte tussen de bovenkant van de radarbalk en de kaartbediening. */
+async function measureControlGaps(page: Page) {
+  return page.evaluate(() => {
+    const rect = (selector: string) =>
+      document.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
+    const chromeTop = rect('[data-testid="rain-radar-chrome"]').top;
+    const buttonBottom = (selector: string) => rect(selector).bottom;
+    return {
+      gap3d: chromeTop - buttonBottom('[data-testid="map-3d-toggle"]'),
+      gapZoomIn: chromeTop - buttonBottom(".maplibregl-ctrl-zoom-in"),
+      gapZoomOut: chromeTop - buttonBottom(".maplibregl-ctrl-zoom-out"),
+    };
+  });
+}
+
+for (const viewport of SHORT_VIEWPORTS) {
+  test.describe(`D6-03 kort scherm ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport, storageState: EXPANDED_STORAGE_STATE });
+
+    for (const rain of [false, true]) {
+      test(`balk staat los van zoom/3D-bediening (${rain ? "regen" : "droog"})`, async ({
+        page,
+      }, testInfo) => {
+        test.skip(testInfo.project.name !== "mobile-chrome", "Alleen op mobiel project");
+        await registerBaselineMocks(page);
+        if (rain) {
+          await registerRainFrameMocks(page);
+        }
+        await page.goto("/?lat=52.37&lon=4.9&naam=Amsterdam");
+        await ensureBarExpanded(page);
+        await expect(page.getByTestId("rain-radar-map")).toHaveAttribute(
+          "data-radar-frame",
+          "loaded",
+          { timeout: 45_000 },
+        );
+        await expect(page.getByTestId("rain-radar-legend")).toBeVisible({
+          timeout: 45_000,
+        });
+        if (rain) {
+          // Wacht tot de pin-regen gesampled is en de mm/u-schaal toont.
+          await expect(page.locator(".rain-radar-scale-row")).toBeVisible({
+            timeout: 45_000,
+          });
+        }
+
+        const gaps = await measureControlGaps(page);
+        expect(gaps.gap3d, `3D-knop overlapt de balk (${rain ? "regen" : "droog"})`).toBeGreaterThanOrEqual(8);
+        expect(gaps.gapZoomIn, `zoom-in overlapt de balk (${rain ? "regen" : "droog"})`).toBeGreaterThanOrEqual(0);
+        expect(gaps.gapZoomOut, `zoom-out overlapt de balk (${rain ? "regen" : "droog"})`).toBeGreaterThanOrEqual(0);
+      });
+    }
+  });
+}
+
 for (const viewport of VIEWPORTS) {
   test.describe(`viewport ${viewport.width}x${viewport.height}`, () => {
     test.use({ viewport });
