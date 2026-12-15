@@ -184,24 +184,17 @@ export function describeWeather(code: number): WeatherDescription {
 
 /**
  * «Nu»-conditie op de pin: de radar is de waarheid. Als de radarpixel op de
- * pin een neerslagbucket is (een getal) en het model een «droog» icoon gaf
- * (clear / partly-cloudy / cloudy / fog), dan is het nu «Regen» met een
- * regenicoon. In alle andere gevallen blijft het model ongemoeid, zodat
- * rijkere labels als «Zware regen», «Buien», «Onweer» of «Sneeuw» blijven.
+ * pin een neerslagbucket is (een getal), dan is het nu altijd «Regen» met een
+ * regenicoon — ook als het model een rijker label gaf («Lichte motregen»,
+ * «Buien», «Zware regen», «Onweer», «Sneeuw»), zodat plaat en «Nu»-chip
+ * altijd overeenkomen. Bij een niet-numerieke pin (null, "unknown", undefined)
+ * blijft de model-conditie ongemoeid.
  */
 export function describeWeatherWithPinRain(
   base: WeatherDescription,
   pinNow: number | null | "unknown" | undefined,
 ): WeatherDescription {
   if (typeof pinNow !== "number") {
-    return base;
-  }
-  const dry =
-    base.icon === "clear" ||
-    base.icon === "partly-cloudy" ||
-    base.icon === "cloudy" ||
-    base.icon === "fog";
-  if (!dry) {
     return base;
   }
   return { code: 63, label: "Regen", icon: "rain" };

@@ -88,6 +88,23 @@ describe("WeatherNowPlate", () => {
     expect(icon?.getAttribute("data-glyph")).toBe("rain");
   });
 
+  it("toont «Regen» in plaats van het model-label «Motregen» bij regen op de pin", () => {
+    const pinRain: PinRainState = { now: 4, headline: "Het blijft voorlopig regenen" };
+    render(
+      <WeatherNowPlate
+        {...baseProps}
+        forecast={makeForecast({ weatherCode: 53 })}
+        pinRain={pinRain}
+      />,
+    );
+    const plate = screen.getByTestId("weather-now-plate");
+    const description = within(plate).getByTestId("weather-peek-description");
+    expect(description.textContent).toContain("Regen");
+    expect(description.textContent).not.toContain("Motregen");
+    const icon = plate.querySelector("svg[data-glyph]");
+    expect(icon?.getAttribute("data-glyph")).toBe("rain");
+  });
+
   it("houdt de model-conditie «Bewolkt» zonder regen op de pin", () => {
     render(<WeatherNowPlate {...baseProps} pinRain={null} />);
     const plate = screen.getByTestId("weather-now-plate");

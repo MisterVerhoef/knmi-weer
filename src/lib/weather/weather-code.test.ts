@@ -48,11 +48,17 @@ describe("describeWeatherWithPinRain", () => {
     expect(describeWeatherWithPinRain(cloudy, undefined)).toBe(cloudy);
   });
 
-  it("houdt rijkere model-labels als «Zware regen», «Buien», «Onweer» en «Sneeuw»", () => {
-    expect(describeWeatherWithPinRain(describeWeather(65), 4).label).toBe("Zware regen");
-    expect(describeWeatherWithPinRain(describeWeather(81), 4).label).toBe("Buien");
-    expect(describeWeatherWithPinRain(describeWeather(95), 4).icon).toBe("thunder");
-    expect(describeWeatherWithPinRain(describeWeather(73), 4).icon).toBe("snow");
+  it("zet élke model-conditie om in «Regen» met een regenicoon bij een regenbucket op de pin", () => {
+    // Ook rijkere labels als «Lichte motregen», «Zware regen», «Buien»,
+    // «Onweer» en «Sneeuw» gaan naar «Regen», zodat plaat en «Nu»-chip
+    // altijd overeenkomen.
+    for (const code of [51, 53, 55, 61, 63, 65, 80, 81, 82, 85, 86, 95, 96, 99, 73, 75]) {
+      expect(describeWeatherWithPinRain(describeWeather(code), 4)).toEqual({
+        code: 63,
+        label: "Regen",
+        icon: "rain",
+      });
+    }
   });
 
   it("zet ook andere «droge» iconen (helder, halfbewolkt, mist) om bij regen op de pin", () => {
