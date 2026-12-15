@@ -84,6 +84,33 @@ describe("WeatherPeekBar", () => {
     expect(screen.getByText("Komende uren")).toBeTruthy();
   });
 
+  it("toont «Regen» met een regenicoon op de «Nu»-kaart bij regen op de pin", () => {
+    render(
+      <WeatherPeekBar
+        forecast={makeForecast()}
+        onOpenDays={() => {}}
+        pinRainNow={4}
+      />,
+    );
+    const cards = within(screen.getByTestId("peek-hours")).getAllByRole("listitem");
+    // De sr-only label van de «Nu»-kaart zegt «Regen».
+    const nowCard = cards[0];
+    const srOnly = nowCard.querySelector(".sr-only");
+    expect(srOnly?.textContent).toBe("Regen");
+    // Het icoon van de «Nu»-kaart is het regen-glyph.
+    expect(nowCard.querySelector("svg[data-glyph]")?.getAttribute("data-glyph")).toBe("rain");
+    // Latere uurkaarten blijven model-only (bewolkt).
+    expect(cards[1].querySelector(".sr-only")?.textContent).toBe("Bewolkt");
+    expect(cards[1].querySelector("svg[data-glyph]")?.getAttribute("data-glyph")).toBe("cloudy");
+  });
+
+  it("houdt de model-conditie op de «Nu»-kaart zonder pin-rain", () => {
+    render(<WeatherPeekBar forecast={makeForecast()} onOpenDays={() => {}} />);
+    const cards = within(screen.getByTestId("peek-hours")).getAllByRole("listitem");
+    expect(cards[0].querySelector(".sr-only")?.textContent).toBe("Bewolkt");
+    expect(cards[0].querySelector("svg[data-glyph]")?.getAttribute("data-glyph")).toBe("cloudy");
+  });
+
   it("roept onOpenDays aan bij «7 dagen»", () => {
     const onOpenDays = vi.fn();
     render(<WeatherPeekBar forecast={makeForecast()} onOpenDays={onOpenDays} />);

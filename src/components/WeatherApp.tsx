@@ -850,6 +850,7 @@ export function WeatherApp() {
             location && forecast ? (
               <WeatherPeekBar
                 forecast={forecast}
+                pinRainNow={pinRain?.now}
                 onOpenDays={() => {
                   setSheetSnap("expanded");
                   window.requestAnimationFrame(() => bumpLayout());

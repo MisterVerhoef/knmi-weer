@@ -76,6 +76,27 @@ describe("WeatherNowPlate", () => {
     expect(plate.textContent).not.toContain("Bft");
   });
 
+  it("toont «Regen» met een regenicoon als de radarpixel op de pin regen is", () => {
+    const pinRain: PinRainState = { now: 4, headline: "Het blijft voorlopig regenen" };
+    render(<WeatherNowPlate {...baseProps} pinRain={pinRain} />);
+    const plate = screen.getByTestId("weather-now-plate");
+    const description = within(plate).getByTestId("weather-peek-description");
+    expect(description.textContent).toContain("Regen");
+    expect(description.textContent).not.toContain("Bewolkt");
+    // Het plaat-icoon is het regen-glyph (niet de wolk).
+    const icon = plate.querySelector("svg[data-glyph]");
+    expect(icon?.getAttribute("data-glyph")).toBe("rain");
+  });
+
+  it("houdt de model-conditie «Bewolkt» zonder regen op de pin", () => {
+    render(<WeatherNowPlate {...baseProps} pinRain={null} />);
+    const plate = screen.getByTestId("weather-now-plate");
+    const description = within(plate).getByTestId("weather-peek-description");
+    expect(description.textContent).toContain("Bewolkt");
+    const icon = plate.querySelector("svg[data-glyph]");
+    expect(icon?.getAttribute("data-glyph")).toBe("cloudy");
+  });
+
   it("leest de «nu»-neerslag uit de radarpixel: bucketlabel", () => {
     const pinRain: PinRainState = { now: 4, headline: "Het blijft voorlopig regenen" };
     render(<WeatherNowPlate {...baseProps} pinRain={pinRain} />);

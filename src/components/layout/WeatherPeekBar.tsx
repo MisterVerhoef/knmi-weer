@@ -1,6 +1,10 @@
 import { takeNextHours } from "@/lib/weather/hourly";
 import { formatTempIntegerNl } from "@/lib/weather/format";
-import { describeWeather, weatherCodeForFrost } from "@/lib/weather/weather-code";
+import {
+  describeWeather,
+  describeWeatherWithPinRain,
+  weatherCodeForFrost,
+} from "@/lib/weather/weather-code";
 import type {
   WeatherConditions,
   WeatherForecastResponse,
@@ -16,6 +20,8 @@ type WeatherPeekBarProps = {
   forecast: WeatherForecastResponse;
   /** Opens the expanded sheet (the «7 dagen» details). */
   onOpenDays: () => void;
+  /** Rain bucket at the pin for the «Nu» card, from the radar pixel (model stays for later hours). */
+  pinRainNow?: number | null | "unknown";
 };
 
 /**
@@ -23,7 +29,11 @@ type WeatherPeekBarProps = {
  * «7 dagen» row that expands the sheet. The place/temperature moved to the
  * weather plate on the map (WeatherNowPlate).
  */
-export function WeatherPeekBar({ forecast, onOpenDays }: WeatherPeekBarProps) {
+export function WeatherPeekBar({
+  forecast,
+  onOpenDays,
+  pinRainNow,
+}: WeatherPeekBarProps) {
   // The hourly series starts at local midnight: begin at the current hour
   // (model-local ISO times, compared on "YYYY-MM-DDTHH").
   const currentHour = forecast.current.time.slice(0, 13);
@@ -41,7 +51,12 @@ export function WeatherPeekBar({ forecast, onOpenDays }: WeatherPeekBarProps) {
         data-testid="peek-hours"
       >
         {hours.map((hour, index) => (
-          <PeekHourCard key={hour.time} hour={hour} isNow={index === 0} />
+          <PeekHourCard
+            key={hour.time}
+            hour={hour}
+            isNow={index === 0}
+            pinRainNow={index === 0 ? pinRainNow : undefined}
+          />
         ))}
       </ol>
       <button
@@ -60,12 +75,17 @@ export function WeatherPeekBar({ forecast, onOpenDays }: WeatherPeekBarProps) {
 function PeekHourCard({
   hour,
   isNow,
+  pinRainNow,
 }: {
   hour: WeatherConditions;
   isNow: boolean;
+  /** Alleen voor de «Nu»-kaart: radar-bucket op de pin (anders model). */
+  pinRainNow?: number | null | "unknown";
 }) {
-  const weather = describeWeather(
-    weatherCodeForFrost(hour.weatherCode, hour.temperature2m),
+  // Alleen de «Nu»-kaart volgt de radar op de pin; latere uren blijven model.
+  const weather = describeWeatherWithPinRain(
+    describeWeather(weatherCodeForFrost(hour.weatherCode, hour.temperature2m)),
+    isNow ? pinRainNow : undefined,
   );
   const hourMatch = hour.time.match(/T(\d{2})/);
   const label = isNow ? "Nu" : `${hourMatch?.[1] ?? "—"}u`;

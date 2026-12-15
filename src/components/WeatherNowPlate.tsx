@@ -8,7 +8,7 @@ import {
   windDirectionToCompass,
 } from "@/lib/weather/format";
 import type { WeatherForecastResponse } from "@/lib/weather/types";
-import { describeWeather } from "@/lib/weather/weather-code";
+import { describeWeather, describeWeatherWithPinRain } from "@/lib/weather/weather-code";
 import { warningColorLabelNl } from "@/lib/warnings/format";
 import type { WarningColor } from "@/lib/warnings/types";
 
@@ -56,7 +56,12 @@ export function WeatherNowPlate({
   warningColor = null,
 }: WeatherNowPlateProps) {
   const { current } = forecast;
-  const weather = describeWeather(current.weatherCode);
+  // De radar op de pin is de waarheid voor «nu»: bij regen op de radarpixel
+  // toont de plaat «Regen» met een regenicoon in plaats van het model-icoon.
+  const weather = describeWeatherWithPinRain(
+    describeWeather(current.weatherCode),
+    pinRain?.now,
+  );
   const temp = formatTempIntegerNl(current.temperature2m);
   const dateTime = formatAmsterdamDayClockNl(
     sharedMoment ?? new Date().toISOString(),

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DRY_ICON_MAX_RAIN_CHANCE_PCT,
   describeWeather,
+  describeWeatherWithPinRain,
   resolveDailyWeatherCode,
   resolveWeatherCode,
   weatherCodeForFrost,
@@ -34,6 +35,33 @@ describe("describeWeather", () => {
     expect(describeWeather(0).icon).toBe("clear");
   });
 });
+describe("describeWeatherWithPinRain", () => {
+  it("zet een bewolkte model-conditie om in «Regen» bij een regenbucket op de pin", () => {
+    const result = describeWeatherWithPinRain(describeWeather(3), 4);
+    expect(result).toEqual({ code: 63, label: "Regen", icon: "rain" });
+  });
+
+  it("laat de model-conditie ongemoeid bij null, «unknown» of undefined", () => {
+    const cloudy = describeWeather(3);
+    expect(describeWeatherWithPinRain(cloudy, null)).toBe(cloudy);
+    expect(describeWeatherWithPinRain(cloudy, "unknown")).toBe(cloudy);
+    expect(describeWeatherWithPinRain(cloudy, undefined)).toBe(cloudy);
+  });
+
+  it("houdt rijkere model-labels als «Zware regen», «Buien», «Onweer» en «Sneeuw»", () => {
+    expect(describeWeatherWithPinRain(describeWeather(65), 4).label).toBe("Zware regen");
+    expect(describeWeatherWithPinRain(describeWeather(81), 4).label).toBe("Buien");
+    expect(describeWeatherWithPinRain(describeWeather(95), 4).icon).toBe("thunder");
+    expect(describeWeatherWithPinRain(describeWeather(73), 4).icon).toBe("snow");
+  });
+
+  it("zet ook andere «droge» iconen (helder, halfbewolkt, mist) om bij regen op de pin", () => {
+    expect(describeWeatherWithPinRain(describeWeather(0), 2).icon).toBe("rain");
+    expect(describeWeatherWithPinRain(describeWeather(2), 0).label).toBe("Regen");
+    expect(describeWeatherWithPinRain(describeWeather(45), 8).icon).toBe("rain");
+  });
+});
+
 describe("weatherGlyphFor", () => {
   it("draws the sun by day and the moon at night when clear", () => {
     expect(weatherGlyphFor(describeWeather(0).icon, true)).toBe("sun");
